@@ -139,6 +139,19 @@ fi
 limits_set="$(cast_flat "$REACTIVE" "limitsSet()(bool)" --rpc-url "$LASNA_RPC" | awk '{print $1}')"
 [[ "$limits_set" == "true" ]] && pass "the enforcer has the envelope" || fail "the enforcer has no envelope"
 
+# The economic veto compares the fee edge against the lending rate. The enforcer learns that
+# rate from the pool's `RateUpdated` event, and the mock's constructor emits nothing, so a
+# deployment can look correct while the mirror is still zero. Check the mirror against the
+# pool itself rather than against the deployment record.
+pool_rate="$(cast_flat "$LENDING" "rateBps()(uint256)" --rpc-url "$BASE_RPC" | awk '{print $1}')"
+mirror_rate="$(cast_flat "$REACTIVE" "rateBps()(uint256)" --rpc-url "$LASNA_RPC" | awk '{print $1}')"
+if [[ -n "$pool_rate" && "$mirror_rate" == "$pool_rate" ]]; then
+  pass "the enforcer's lending-rate mirror matches the pool ($mirror_rate bps)"
+else
+  fail "the enforcer's lending-rate mirror is stale" \
+    "pool: ${pool_rate:-?} bps, enforcer: ${mirror_rate:-?} bps — re-announce with 'cast send $LENDING \"setRate(uint256)\" ${pool_rate:-<rate>}'"
+fi
+
 section "4. the deployed bytecode is the committed artifact"
 
 if "$PYTHON" "$ROOT/scripts/verify-bytecode.py" \

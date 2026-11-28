@@ -64,6 +64,14 @@ tx "$TOKEN" "mint(address,uint256)" "$DEPLOYER_ADDR" "$INTEREST_BUFFER"
 tx "$TOKEN" "approve(address,uint256)" "$LENDING" "$INTEREST_BUFFER"
 tx "$LENDING" "fundInterest(uint256)" "$INTEREST_BUFFER"
 
+say "3c. announcing the lending rate to the enforcer"
+# The mock's constructor sets the rate but emits nothing. The enforcer learns the rate from
+# the `RateUpdated` event, so without this call its mirror stays zero and the economic veto
+# compares the fee edge against nothing instead of against the lending rate. Re-announcing
+# the current rate is idempotent: it emits the event and changes no state that matters.
+LENDING_RATE_NOW="$(cast call "$LENDING" "rateBps()(uint256)" --rpc-url "$BASE_RPC" | awk '{print $1}')"
+tx "$LENDING" "setRate(uint256)" "$LENDING_RATE_NOW"
+
 say "4. minting market-maker USD and approving the pool"
 tx "$TOKEN" "mint(address,uint256)" "$DEPLOYER_ADDR" "$MARKET_MAKER"
 tx "$TOKEN" "approve(address,uint256)" "$LP_POOL" "$MARKET_MAKER"
