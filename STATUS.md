@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: 2026-11-28 (Step 3 complete)
+Last updated: 2026-11-28 (Step 4 complete)
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -14,8 +14,8 @@ Usefulness, Craft (1–5 each, equal weight).
 | 1 | Agent + data: C6, C7, H8, H9 | done | `5ba22d2` | 56 Python tests; receipt/retry/freshness/live-state regressions |
 | 2 | Vault math: C1–C4, H1–H3, H6 | done | `73392dd` | 46 Foundry tests; 7 new tests fail on HEAD and pass now |
 | 3 | Enforcer mirror: C5, H5 (+H4) | done | `5f7ee0b` | 51 Foundry tests; 3 behavior-only tests fail on HEAD and pass now |
-| 4 | Mock lending interest: C8 | **next** | — | — |
-| 5 | Keys: C10 (new v2 deployer/agent) | todo | — | — |
+| 4 | Mock lending interest: C8 | done | `b3aa7f2` | 54 Foundry tests; both interest tests fail on HEAD and pass now |
+| 5 | Keys: C10 (new v2 deployer/agent) | **next** | — | — |
 | 6 | Redeploy v2 (vault, enforcer, Lasna reactive) | todo | — | — |
 | 7 | Restart agent + watchdog against v2 | todo | — | target ≥24 h continuous, 72 h if clock allows |
 | 8 | Honesty: C9, H10–H12, evidence at HEAD | todo | — | — |
@@ -26,7 +26,7 @@ Usefulness, Craft (1–5 each, equal weight).
 ## Test counts
 
 - Python (`agent/`): **56 passed** (`pytest tests`, 2026-11-28).
-- Foundry (`contracts/`): **51 passed** (`forge test`, 2026-11-28).
+- Foundry (`contracts/`): **54 passed** (`forge test`, 2026-11-28).
 
 ## Agent
 
@@ -66,9 +66,10 @@ faucet will be used.
 
 ## Next action
 
-Step 4: make `MockLendingPool.accrue` grow `balanceOf` so the vault's
-`totalValueUsd` sees accrued interest (C8), with a regression test. Then Step 5
-(keys) and Step 6 (v2 redeploy). Judge run #1 is due now that Step 3 is in.
+Step 5: move `deploy-keys/` out of the working tree to `~/.helm/keys`, generate
+fresh v2 deployer and agent keys, fund them from the old keys, and publish the new
+public addresses. Then Step 6 (v2 redeploy). Judge run #1 is due now that Step 3
+is in.
 
 ## Blockers
 
