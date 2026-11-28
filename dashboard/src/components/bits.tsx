@@ -118,19 +118,14 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
   );
 }
 
-export function timeLabel(ms: number): string {
-  if (!ms) return "—";
-  return new Date(ms).toISOString().replace("T", " ").slice(0, 19) + "Z";
-}
-
-export function pct(value: number, digits = 2): string {
-  return `${(value * 100).toFixed(digits)}%`;
-}
-
-export function usd(value: number): string {
-  return `$${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-}
-
-export function bpsPct(value: number, digits = 2): string {
-  return `${(value / 100).toFixed(digits)}%`;
-}
+/**
+ * A UTC timestamp, to the second.
+ *
+ * The agent's ledger and the chain events both record Unix seconds, while the page's
+ * own clock is in milliseconds. Accepting either keeps a timestamp from being rendered
+ * as a date in 1970 — which looks like a broken page rather than a unit mistake.
+ *
+ * The implementation lives in `src/lib/format.ts` so it can be unit-tested without a
+ * browser; it is re-exported here because the pages already import it from this file.
+ */
+export { bpsPct, pct, timeLabel, usd } from "@/lib/format";

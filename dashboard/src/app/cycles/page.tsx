@@ -1,5 +1,12 @@
 import Link from "next/link";
-import { loadChainCycles, loadCycles, loadDeployment } from "@/lib/deployment";
+import {
+  loadChainCycles,
+  loadCycles,
+  loadDeployment,
+  loadScenarios,
+  scenarioForChainCycle,
+  scenarioLabel,
+} from "@/lib/deployment";
 import { clampNames, rejectNames } from "@/lib/clamps";
 import { SplitBar } from "@/components/split-bar";
 import { Badge, EmptyState, Panel, TxLink, bpsPct, timeLabel } from "@/components/bits";
@@ -30,8 +37,11 @@ function outcomeOf(cycle: {
 
 export default async function CyclesPage() {
   const deployment = await loadDeployment();
-  const cycles = await loadCycles();
-  const chainCycles = await loadChainCycles();
+  const [cycles, chainCycles, scenarios] = await Promise.all([
+    loadCycles(deployment),
+    loadChainCycles(),
+    loadScenarios(),
+  ]);
   const clampedCount = cycles.filter((c) => outcomeOf(c).kind === "clamp").length;
 
   const chainSummary = {
@@ -50,7 +60,7 @@ export default async function CyclesPage() {
     <>
       <div className="section-head">
         <div>
-          <div className="eyebrow">agent ledger · agent/ledger/cycles.jsonl</div>
+          <div className="eyebrow">agent ledger · {deployment.ledger}</div>
           <h1 style={{ fontSize: 22 }}>Cycle log</h1>
         </div>
         <div className="row">
@@ -66,7 +76,7 @@ export default async function CyclesPage() {
         <Panel title="Nothing logged yet">
           <EmptyState title="The ledger is empty">
             The agent writes one JSON object per cycle to{" "}
-            <code>agent/ledger/cycles.jsonl</code>. Each entry carries the cycle id, the
+            <code>{deployment.ledger}</code>. Each entry carries the cycle id, the
             decision-request transaction, the raw model number, the contract&apos;s
             verdict and the transaction hash of the rebalance.
           </EmptyState>
@@ -212,7 +222,7 @@ export default async function CyclesPage() {
 
       <p className="small faint" style={{ marginTop: "var(--space-5)" }}>
         The same records are committed to the repository, so this page can be checked
-        against the file with <code>git log -p agent/ledger/cycles.jsonl</code>.{" "}
+        against the file with <code>git log -p {deployment.ledger}</code>.{" "}
         <Link href="/policy">What the contract checked on each cycle →</Link>
       </p>
 
@@ -252,6 +262,7 @@ export default async function CyclesPage() {
                   <th>Outcome</th>
                   <th>Model → enforced</th>
                   <th>Reason</th>
+                  <th>Events on chain</th>
                   <th>Opened</th>
                   <th>Result</th>
                 </tr>
@@ -264,6 +275,7 @@ export default async function CyclesPage() {
                     const evaluated = cycle.evaluated;
                     const resultTx = cycle.rebalanced?.txHash ?? cycle.noTrade?.txHash ?? cycle.rejected?.txHash;
                     const resultExplorer = cycle.rebalanced ? deployment.explorer : deployment.reactive.explorer;
+                    const scenario = scenarioForChainCycle(cycle, scenarios);
                     const reason = cycle.rejected
                       ? `refused: ${cycle.rejected.reasonNames.join(", ")}`
                       : cycle.autonomousExit
@@ -290,6 +302,11 @@ export default async function CyclesPage() {
                           >
                             {cycle.outcome.replace("_", " ")}
                           </Badge>
+                          {scenario ? (
+                            <div style={{ marginTop: 6 }}>
+                              <Badge kind="veto">{scenarioLabel(scenario)}</Badge>
+                            </div>
+                          ) : null}
                         </td>
                         <td className="num">
                           {evaluated
@@ -299,6 +316,24 @@ export default async function CyclesPage() {
                               : "—"}
                         </td>
                         <td className="small dim">{reason}</td>
+                        <td className="small dim">
+                          {[
+                            cycle.opened ? "CycleOpened" : null,
+                            cycle.requested ? "DecisionRequested" : null,
+                            cycle.posted ? "ProposalPosted" : null,
+                            cycle.evaluated ? "ProposalEvaluated" : null,
+                            cycle.evaluated && cycle.evaluated.clampMask !== 0
+                              ? "ProposalClamped"
+                              : null,
+                            cycle.rejected ? "ProposalRejected" : null,
+                            cycle.noTrade ? "NoTrade" : null,
+                            cycle.rebalanced ? "Rebalanced" : null,
+                            cycle.autonomousExit ? "AutonomousExit" : null,
+                            cycle.expired ? "CycleExpired" : null,
+                          ]
+                            .filter(Boolean)
+                            .join(", ") || "—"}
+                        </td>
                         <td>
                           {cycle.opened ? (
                             <TxLink
@@ -322,6 +357,16 @@ export default async function CyclesPage() {
                           ) : (
                             <span className="faint">—</span>
                           )}
+                          {cycle.rejected && cycle.noTrade ? (
+                            <div style={{ marginTop: 6 }}>
+                              <TxLink
+                                href=""
+                                hash={cycle.rejected.txHash}
+                                explorer={deployment.reactive.explorer}
+                              />
+                              <span className="small dim"> · the refusal</span>
+                            </div>
+                          ) : null}
                         </td>
                       </tr>
                     );

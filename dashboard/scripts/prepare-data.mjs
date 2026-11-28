@@ -10,7 +10,7 @@
  * The copies are build output and are not committed. The source of truth stays in the
  * repository, one copy per file.
  */
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,10 +21,10 @@ const publicDir = path.join(appRoot, "public");
 
 const files = [
   ["deployments/base-sepolia.json", "base-sepolia.json"],
-  ["agent/ledger/cycles.jsonl", "cycles.jsonl"],
   ["agent/ledger/chain-events.jsonl", "chain-events.jsonl"],
   ["agent/models/metrics.json", "metrics.json"],
   ["docs/BENCHMARK.md", "BENCHMARK.md"],
+  ["deployments/scenarios.json", "scenarios.json"],
 ];
 
 await mkdir(outDir, { recursive: true });
@@ -40,6 +40,29 @@ for (const [from, to] of files) {
     // state for it and says so on the page.
     console.warn(`skipped ${from}: ${error.message}`);
   }
+}
+
+// The agent's ledger is named by the deployment record, not by a filename written down
+// twice. A hard-coded name is how the dashboard ended up serving v1's ledger while the
+// live run wrote v2's: the copy was silently missing and the page showed nothing.
+const deployment = JSON.parse(
+  await readFile(path.join(repoRoot, "deployments", "base-sepolia.json"), "utf8"),
+);
+if (!deployment.ledger) {
+  console.error(
+    "deployments/base-sepolia.json does not name its ledger; refusing to build a dashboard with no cycle log",
+  );
+  process.exit(1);
+}
+try {
+  await copyFile(
+    path.join(repoRoot, deployment.ledger),
+    path.join(outDir, "cycles.jsonl"),
+  );
+  console.log(`copied ${deployment.ledger} -> data/cycles.jsonl`);
+} catch (error) {
+  console.error(`cannot copy ${deployment.ledger}: ${error.message}`);
+  process.exit(1);
 }
 
 // The demo video is committed once, at `docs/helm-demo.mp4`. The hosted build copies it

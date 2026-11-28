@@ -17,6 +17,7 @@ export type Deployment = {
   explorer: string;
   deployer: string;
   agent: string;
+  ledger: string;
   token: string;
   lpPool: string;
   lendingPool: string;
@@ -71,13 +72,13 @@ export const DEPLOYMENT_PATH = firstExisting([
   path.join(REPO_ROOT, "deployments", "base-sepolia.json"),
   path.join(REPO_ROOT, "data", "base-sepolia.json"),
 ]);
-export const LEDGER_PATH = firstExisting([
-  path.join(APP_ROOT, "data", "cycles.jsonl"),
-  path.join(REPO_ROOT, "agent", "ledger", "cycles.jsonl"),
-]);
 export const CHAIN_EVENTS_PATH = firstExisting([
   path.join(APP_ROOT, "data", "chain-events.jsonl"),
   path.join(REPO_ROOT, "agent", "ledger", "chain-events.jsonl"),
+]);
+export const SCENARIOS_PATH = firstExisting([
+  path.join(APP_ROOT, "data", "scenarios.json"),
+  path.join(REPO_ROOT, "deployments", "scenarios.json"),
 ]);
 export const METRICS_PATH = firstExisting([
   path.join(APP_ROOT, "data", "metrics.json"),
@@ -87,6 +88,26 @@ export const BENCHMARK_PATH = firstExisting([
   path.join(APP_ROOT, "data", "BENCHMARK.md"),
   path.join(REPO_ROOT, "docs", "BENCHMARK.md"),
 ]);
+
+/**
+ * The agent's ledger for a deployment.
+ *
+ * The deployment record names the ledger, so the dashboard, the evidence collector and
+ * the supervisor cannot end up reading three different files and calling them "the run".
+ * A record without a ledger is a broken record: the dashboard says so instead of
+ * quietly showing an empty cycle log that looks like a quiet day on chain.
+ */
+export function ledgerPathFor(deployment: Deployment): string {
+  if (!deployment.ledger) {
+    throw new Error(
+      "the deployment record does not name its ledger; the dashboard cannot tell which file is this run's record",
+    );
+  }
+  return firstExisting([
+    path.join(REPO_ROOT, deployment.ledger),
+    path.join(APP_ROOT, "data", "cycles.jsonl"),
+  ]);
+}
 
 export async function loadDeployment(): Promise<Deployment> {
   const raw = await readFile(DEPLOYMENT_PATH, "utf8");
@@ -192,10 +213,10 @@ export type Cycle = {
   };
 };
 
-export async function loadCycles(): Promise<Cycle[]> {
+export async function loadCycles(deployment: Deployment): Promise<Cycle[]> {
   let raw: string;
   try {
-    raw = await readFile(LEDGER_PATH, "utf8");
+    raw = await readFile(ledgerPathFor(deployment), "utf8");
   } catch {
     return [];
   }
@@ -246,6 +267,14 @@ export type ChainCycle = {
     blockNumber: number;
     txHash: string;
   };
+  extraPosted?: Array<{
+    proposer?: string;
+    lpShareBps: number;
+    rangeWidthBps: number;
+    proposedAt: number;
+    blockNumber: number;
+    txHash: string;
+  }>;
   evaluated?: {
     modelLpShareBps: number;
     finalLpShareBps: number;
@@ -254,6 +283,15 @@ export type ChainCycle = {
     clampMask: number;
     clampNames: string[];
     evaluatedAt: number;
+    blockNumber: number;
+    txHash: string;
+  };
+  /** The `ProposalClamped` event, when the contract emitted one. */
+  clamped?: {
+    modelLpShareBps: number;
+    finalLpShareBps: number;
+    clampMask: number;
+    clampNames: string[];
     blockNumber: number;
     txHash: string;
   };
@@ -326,6 +364,141 @@ export async function loadChainCycles(): Promise<ChainCycle[]> {
     }
   }
   return cycles.sort((a, b) => a.cycleId - b.cycleId);
+}
+
+/**
+ * A scripted move the operator made on purpose.
+ *
+ * The registry is `deployments/scenarios.json`, the same file the evidence collector and
+ * the claims generator read. A testnet has no organic market: the swaps that give the
+ * pool flow, the stale proposal that shows the refusal guard and the price shock that
+ * triggers the autonomous exit were all made by the operator. The dashboard has to say
+ * so wherever one of them shows up, or the numbers it prints look like performance.
+ */
+export type Scenario = {
+  id: string;
+  kind: "price_shock" | "market_maker_swap" | "rejected_proposal";
+  shockBps?: number;
+  amountUsd?: number;
+  cycleId?: number;
+  note?: string;
+  base?: { txHash?: string; blockNumber?: number };
+  lasna?: { txHash?: string; blockNumber?: number };
+};
+
+export async function loadScenarios(): Promise<Scenario[]> {
+  let raw: string;
+  try {
+    raw = await readFile(SCENARIOS_PATH, "utf8");
+  } catch {
+    return [];
+  }
+  try {
+    const parsed = JSON.parse(raw) as { scenarios?: Scenario[] } | Scenario[];
+    const records = Array.isArray(parsed) ? parsed : (parsed.scenarios ?? []);
+    return records.filter((record) => record && typeof record.id === "string");
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The scenario a transaction belongs to, if any.
+ *
+ * The match is by transaction hash, never by time: a cycle is labelled scripted only
+ * when one of its own transactions is the transaction the registry recorded.
+ */
+export function scenarioForHash(
+  txHash: string | undefined,
+  scenarios: Scenario[],
+): Scenario | null {
+  if (!txHash) return null;
+  const wanted = txHash.toLowerCase();
+  for (const scenario of scenarios) {
+    for (const side of ["base", "lasna"] as const) {
+      const hash = scenario[side]?.txHash;
+      if (hash && hash.toLowerCase() === wanted) return scenario;
+    }
+  }
+  return null;
+}
+
+/** The scripted scenario a chain cycle belongs to, by transaction hash. */
+export function scenarioForChainCycle(
+  cycle: ChainCycle,
+  scenarios: Scenario[],
+): Scenario | null {
+  const hashes: string[] = [];
+  const push = (value?: { txHash?: string }) => {
+    if (value?.txHash) hashes.push(value.txHash);
+  };
+  push(cycle.opened);
+  push(cycle.requested);
+  push(cycle.posted);
+  for (const extra of cycle.extraPosted ?? []) push(extra);
+  push(cycle.evaluated);
+  push(cycle.rejected);
+  push(cycle.noTrade);
+  push(cycle.rebalanced);
+  push(cycle.autonomousExit);
+  for (const hash of hashes) {
+    const scenario = scenarioForHash(hash, scenarios);
+    if (scenario) return scenario;
+  }
+  return null;
+}
+
+/** A short label for a scripted move, for a badge. */
+export function scenarioLabel(scenario: Scenario): string {
+  if (scenario.kind === "price_shock") {
+    return `scripted shock ${(scenario.shockBps ?? 0).toLocaleString("en-US")} bps`;
+  }
+  if (scenario.kind === "market_maker_swap") {
+    return `scripted swap $${(scenario.amountUsd ?? 0).toLocaleString("en-US")}`;
+  }
+  if (scenario.kind === "rejected_proposal") {
+    return `scripted refusal (cycle ${scenario.cycleId ?? "?"})`;
+  }
+  return "scripted";
+}
+
+/**
+ * How old the agent's last answer is, and whether that is stale.
+ *
+ * The contract opens a cycle every 1,000 Lasna blocks — about 17 minutes — and refuses
+ * a proposal that arrives after 600 seconds. An agent that has not answered for more
+ * than two cron periods is not quiet, it is behind, and the dashboard says so instead of
+ * showing the last cycle as if it were the current one.
+ *
+ * The ledger records Unix seconds and the page's clock is milliseconds, so the
+ * comparison is made in seconds.
+ */
+export const STALE_AFTER_SEC = 45 * 60;
+
+export function ledgerFreshness(
+  cycles: Cycle[],
+  nowMs: number,
+  staleAfterSec = STALE_AFTER_SEC,
+): { ageSec: number | null; stale: boolean } {
+  if (cycles.length === 0) return { ageSec: null, stale: true };
+  const last = cycles[cycles.length - 1];
+  const at = last.posted?.at ?? last.openedAt;
+  if (!at) return { ageSec: null, stale: true };
+  const ageSec = Math.max(0, Math.round(nowMs / 1000 - at));
+  return { ageSec, stale: ageSec > staleAfterSec };
+}
+
+/** How old the committed chain record is, against the chain's own cycle counter. */
+export function evidenceFreshness(
+  chainCycles: ChainCycle[],
+  liveCycleId: number | null,
+  nowMs: number,
+): { ageSec: number | null; behindCycles: number; stale: boolean } {
+  const newest = chainCycles.length > 0 ? chainCycles[chainCycles.length - 1] : null;
+  const at = newest?.opened?.openedAt ?? newest?.requested?.requestedAt ?? 0;
+  const ageSec = at ? Math.max(0, Math.round(nowMs / 1000 - at)) : null;
+  const behindCycles = liveCycleId != null && newest ? Math.max(0, liveCycleId - newest.cycleId) : 0;
+  return { ageSec, behindCycles, stale: behindCycles > 0 || (ageSec != null && ageSec > STALE_AFTER_SEC) };
 }
 
 export type StrategyMetrics = {

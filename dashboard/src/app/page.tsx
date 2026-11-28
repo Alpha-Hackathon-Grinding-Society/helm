@@ -1,9 +1,17 @@
 import Link from "next/link";
 import {
+  loadChainCycles,
   loadCycles,
   loadDeployment,
   loadMetrics,
+  loadScenarios,
+  ledgerFreshness,
+  evidenceFreshness,
+  scenarioForChainCycle,
+  scenarioLabel,
+  type ChainCycle,
   type Cycle,
+  type Scenario,
 } from "@/lib/deployment";
 import { readChainStateWithTimeout } from "@/lib/chain";
 import { SplitBar } from "@/components/split-bar";
@@ -38,13 +46,52 @@ function outcomeOf(cycle: Cycle): { label: string; kind: "ok" | "clamp" | "veto"
   return { label: "posted", kind: "plain" };
 }
 
+/** Why the contract refused, in plain English. */
+const REFUSAL_PLAIN_ENGLISH: Record<string, string> = {
+  UNKNOWN_AGENT:
+    "The proposal did not come from the registered agent, so the contract never considered it.",
+  CYCLE_MISMATCH:
+    "The proposal answered a cycle that was already over. The contract refuses it before it can touch anything, and the vault does not move.",
+  STALE:
+    "The proposal arrived after the freshness window closed, so its price was already history.",
+  NO_LIMITS:
+    "The owner had not approved a risk envelope yet, so there was nothing to clamp against.",
+  PAUSED: "The vault was paused, so no money could move.",
+  REPLAY: "That cycle had already been spent. A cycle id can only be used once.",
+  BAD_INPUT:
+    "The proposal was malformed, or it was prepared before the cycle opened.",
+};
+
+/** Why the contract changed the model's number, in plain English. */
+const CLAMP_PLAIN_ENGLISH: Record<string, string> = {  LP_ABOVE_MAX:
+    "The model wanted more of the vault in the liquidity position than the owner approved, so the contract cut it back to the owner's maximum.",
+  LP_BELOW_MIN:
+    "The model wanted less of the vault in the liquidity position than the owner approved, so the contract raised it to the owner's minimum.",
+  RANGE_ABOVE_MAX:
+    "The model's range was wider than the owner approved, so the contract narrowed it.",
+  RANGE_BELOW_MIN:
+    "The model's range was narrower than the owner approved, so the contract widened it.",
+  VOLATILITY_EXIT:
+    "The volatility the contract measured on-chain was over the exit level, so the contract pulled the vault out of the liquidity position without asking the model.",
+  ECONOMIC_VETO:
+    "The fee flow the contract measured in the pool did not beat the lending rate by the required margin, so the contract kept the vault out of the liquidity position.",
+  NO_TRADE:
+    "The change was smaller than the minimum trade size, so the contract did nothing.",
+};
+
 export default async function OverviewPage() {
   const deployment = await loadDeployment();
-  const [cycles, metrics, snapshot] = await Promise.all([
-    loadCycles(),
+  const [cycles, chainCycles, metrics, scenarios, snapshot] = await Promise.all([
+    loadCycles(deployment),
+    loadChainCycles(),
     loadMetrics(),
+    loadScenarios(),
     readChainStateWithTimeout(deployment),
   ]);
+
+  const nowMs = snapshot.fetchedAt;
+  const freshness = ledgerFreshness(cycles, nowMs);
+  const evidence = evidenceFreshness(chainCycles, snapshot.reactive?.cycleId ?? null, nowMs);
 
   const latest = cycles.length > 0 ? cycles[cycles.length - 1] : null;
   const clampedCycles = cycles.filter((cycle) => {
@@ -56,11 +103,31 @@ export default async function OverviewPage() {
     );
   });
   const executedCycles = cycles.filter((cycle) => cycle.chain.rebalance).length;
-
+  void executedCycles;
   const vault = snapshot.vault;
   const reactive = snapshot.reactive;
   const modelStrategy = metrics?.strategies.model;
   const baseline = metrics?.strategies.best_rate_now;
+
+  // The vault holds the money, so the vault is the truth about the position. The
+  // enforcer keeps a cache of it, updated only when the vault confirms the move.
+  const mirrorAgrees =
+    vault && reactive ? vault.currentLpShareBps === reactive.currentLpShareBps : true;
+
+  // A scripted price shock changed what the mock pool is worth. The vault's value
+  // carries that effect, and saying so here is the difference between a number and a
+  // claim.
+  const shocks = scenarios.filter((scenario) => scenario.kind === "price_shock");
+  const swaps = scenarios.filter((scenario) => scenario.kind === "market_maker_swap");
+
+  // Two decisions the contract made on chain, for the demo and for a judge: one where
+  // it changed the model's number and moved the money, and one where it refused the
+  // proposal outright. Both are picked from the chain record, so the page cannot show
+  // a decision that did not happen.
+  const clampedShowcase = [...chainCycles]
+    .reverse()
+    .find((cycle) => cycle.clamped && cycle.rebalanced && cycle.rebalanced.action === 0);
+  const refusedShowcase = [...chainCycles].reverse().find((cycle) => cycle.rejected);
 
   return (
     <>
@@ -102,15 +169,19 @@ export default async function OverviewPage() {
 
           {vault ? (
             <dl className="kv">
-              <dt>Vault value</dt>
+              <dt>
+                Vault value <span className="faint">(source of truth)</span>
+              </dt>
               <dd>{usd(vault.totalValueUsd / 1e18)}</dd>
-              <dt>LP / lending</dt>
+              <dt>
+                LP / lending <span className="faint">(source of truth)</span>
+              </dt>
               <dd>
                 {bpsPct(vault.currentLpShareBps)} / {bpsPct(10000 - vault.currentLpShareBps)}
               </dd>
               <dt>Cycles requested</dt>
               <dd>{vault.lastRequestedCycleId}</dd>
-              <dt>Cycles executed</dt>
+              <dt>Cycles acted on</dt>
               <dd>{vault.lastExecutedCycleId}</dd>
               <dt>Vault</dt>
               <dd>
@@ -132,6 +203,17 @@ export default async function OverviewPage() {
               <dd>
                 {reactive.cycleId} <span className="faint">(pending {reactive.pendingCycleId})</span>
               </dd>
+              <dt>
+                Enforcer position <span className="faint">(cache, not the truth)</span>
+              </dt>
+              <dd>
+                {bpsPct(reactive.currentLpShareBps)}{" "}
+                {mirrorAgrees ? (
+                  <span className="faint">· agrees with the vault</span>
+                ) : (
+                  <StatusDot state="warn">· the vault has moved since</StatusDot>
+                )}
+              </dd>
               <dt>Fee edge</dt>
               <dd>
                 {reactive.feeEdgeMeasured ? `${reactive.feeEdgeBps} bps` : "not measured"}
@@ -151,6 +233,41 @@ export default async function OverviewPage() {
             </EmptyState>
           )}
 
+          <p className="tiny faint" style={{ marginTop: "var(--space-3)" }}>
+            The vault holds the money, so the vault is the truth about the position. The
+            enforcer keeps a cache of it and updates it only when the vault confirms the
+            move, so it can be one cycle behind without either card being wrong.
+          </p>
+
+          {freshness.stale ? (
+            <div className="note error" style={{ marginTop: "var(--space-3)" }}>
+              <strong>
+                <StatusDot state="bad">stale</StatusDot>
+              </strong>{" "}
+              {cycles.length === 0
+                ? "No cycle has been answered yet in this run."
+                : `The agent's last answer was ${
+                    freshness.ageSec != null ? Math.round(freshness.ageSec / 60) : "?"
+                  } minutes ago.`}{" "}
+              The contract opens a cycle every 1,000 Lasna blocks — about 17 minutes — and
+              refuses a proposal that arrives after 600 seconds.{" "}
+              {evidence.behindCycles > 0
+                ? `The chain has opened ${evidence.behindCycles} more ${
+                    evidence.behindCycles === 1 ? "cycle" : "cycles"
+                  } since the committed record was written.`
+                : ""}
+            </div>
+          ) : (
+            <p className="tiny faint" style={{ marginTop: "var(--space-3)" }}>
+              <StatusDot state="live">fresh</StatusDot> The agent answered{" "}
+              {freshness.ageSec != null ? `${Math.round(freshness.ageSec / 60)} minutes` : "a moment"}{" "}
+              ago.
+              {evidence.behindCycles > 0
+                ? ` The committed chain record is ${evidence.behindCycles} cycles behind the chain.`
+                : ""}
+            </p>
+          )}
+
           <p className="tiny faint" style={{ marginTop: "var(--space-4)" }}>
             Read at {timeLabel(snapshot.fetchedAt)} from {deployment.chain} and{" "}
             {deployment.reactive.network}.
@@ -163,17 +280,25 @@ export default async function OverviewPage() {
           <Stat
             label="Vault value"
             value={vault ? usd(vault.totalValueUsd / 1e18) : "—"}
-            note="Base Sepolia, live"
+            note={
+              shocks.length > 0
+                ? "includes a scripted price shock — not yield"
+                : "Base Sepolia, live"
+            }
           />
           <Stat
             label="Current LP share"
             value={vault ? bpsPct(vault.currentLpShareBps) : "—"}
-            note={vault ? `range ${bpsPct(vault.currentRangeWidthBps)}` : undefined}
+            note={vault ? `range ${bpsPct(vault.currentRangeWidthBps)} · from the vault` : undefined}
           />
           <Stat
-            label="Cycles in the log"
+            label="Cycles the agent answered"
             value={cycles.length}
-            note={`${executedCycles} executed`}
+            note={
+              reactive
+                ? `of ${reactive.cycleId} opened on chain`
+                : `ledger ${deployment.ledger.split("/").pop()}`
+            }
           />
           <Stat
             label="Clamped by contract"
@@ -182,6 +307,27 @@ export default async function OverviewPage() {
           />
         </div>
       </section>
+
+      {shocks.length > 0 || swaps.length > 0 ? (
+        <section className="section">
+          <div className="note error">
+            <strong>Scripted market.</strong> A testnet has no organic market. The
+            operator made the moves below on purpose so the contract would have something
+            to measure and react to:{" "}
+            {swaps.length > 0
+              ? `${swaps.length} market-maker ${
+                  swaps.length === 1 ? "swap" : "swaps"
+                } gave the mock pool flow,`
+              : ""}
+            {shocks.length > 0
+              ? ` and a ${shocks[0].shockBps?.toLocaleString("en-US")} bps price shock
+                  triggered the autonomous exit.`
+              : ""}{" "}
+            The vault&apos;s value above carries the effect of that shock. It is not
+            yield, and no performance number on this site is computed from it.
+          </div>
+        </section>
+      ) : null}
 
       <section className="section">
         <Panel
@@ -239,7 +385,7 @@ export default async function OverviewPage() {
             </>
           ) : (
             <EmptyState title="No cycle has run yet">
-              The agent writes one line per cycle to <code>agent/ledger/cycles.jsonl</code>.
+              The agent writes one line per cycle to <code>{deployment.ledger}</code>.
               Run <code>python -m helm_agent.cli --cycles 12</code> and this page fills in.
             </EmptyState>
           )}
@@ -248,8 +394,145 @@ export default async function OverviewPage() {
 
       <section className="section">
         <Panel
+          title="Two decisions the contract made"
+          eyebrow="read back off the chain, this run"
+        >
+          <p className="small dim" style={{ marginBottom: "var(--space-4)" }}>
+            The model only ever writes down a number. The contract is the one that
+            decides. Here are two of its decisions from this run, with the transactions
+            that prove them — one where it changed the model&apos;s number and moved the
+            money, and one where it refused the proposal outright.
+          </p>
+          <div className="grid grid-2">
+            {clampedShowcase?.clamped && clampedShowcase.evaluated ? (
+              <div className="state" style={{ padding: 0 }}>
+                <div className="row" style={{ marginBottom: "var(--space-3)" }}>
+                  <Badge kind="clamp">clamped</Badge>
+                  <span className="small faint">
+                    cycle {clampedShowcase.cycleId} · the contract moved the money
+                  </span>
+                </div>
+                <div className="grid grid-2" style={{ marginBottom: "var(--space-3)" }}>
+                  <div>
+                    <div className="eyebrow">model asked for</div>
+                    <div className="num" style={{ fontSize: 20 }}>
+                      {bpsPct(clampedShowcase.evaluated.modelLpShareBps)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="eyebrow">contract allowed</div>
+                    <div className="num" style={{ fontSize: 20 }}>
+                      {bpsPct(clampedShowcase.evaluated.finalLpShareBps)}
+                    </div>
+                  </div>
+                </div>
+                <ul className="plain-list small">
+                  {clampedShowcase.clamped.clampNames.map((name) => (
+                    <li key={name}>
+                      <code>{name}</code> — {CLAMP_PLAIN_ENGLISH[name] ?? name}
+                    </li>
+                  ))}
+                </ul>
+                <div className="small dim" style={{ marginTop: "var(--space-3)" }}>
+                  The model&apos;s number was a suggestion. The contract&apos;s number is
+                  what happened.
+                </div>
+                <dl className="kv" style={{ marginTop: "var(--space-3)" }}>
+                  <dt>
+                    <code>ProposalClamped</code> <span className="faint">(Lasna)</span>
+                  </dt>
+                  <dd>
+                    <TxLink
+                      href=""
+                      hash={clampedShowcase.clamped.txHash}
+                      explorer={deployment.reactive.explorer}
+                    />
+                  </dd>
+                  <dt>
+                    <code>Rebalanced</code> <span className="faint">(Base Sepolia)</span>
+                  </dt>
+                  <dd>
+                    <TxLink
+                      href=""
+                      hash={clampedShowcase.rebalanced?.txHash ?? ""}
+                      explorer={deployment.explorer}
+                    />
+                  </dd>
+                </dl>
+              </div>
+            ) : (
+              <EmptyState title="No clamped proposal yet">
+                The contract has not had to change a number in this run.
+              </EmptyState>
+            )}
+
+            {refusedShowcase?.rejected ? (
+              <div className="state" style={{ padding: 0 }}>
+                <div className="row" style={{ marginBottom: "var(--space-3)" }}>
+                  <Badge kind="veto">refused</Badge>
+                  <span className="small faint">
+                    cycle {refusedShowcase.cycleId} · the vault did not move
+                  </span>
+                </div>
+                <div style={{ marginBottom: "var(--space-3)" }}>
+                  <div className="eyebrow">the contract said</div>
+                  <div className="small" style={{ fontSize: 15 }}>
+                    {refusedShowcase.rejected.reasonNames.map((name) => (
+                      <span key={name}>
+                        <code>{name}</code>{" "}
+                        {REFUSAL_PLAIN_ENGLISH[name] ?? name}{" "}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <ul className="plain-list small">
+                  <li>
+                    The proposal was well-formed and it came from the registered agent.
+                    It was still refused, because the contract checks the cycle id and
+                    the clock before it checks anything the model wrote.
+                  </li>
+                </ul>
+                <dl className="kv" style={{ marginTop: "var(--space-3)" }}>
+                  <dt>
+                    <code>ProposalPosted</code> <span className="faint">(Base Sepolia)</span>
+                  </dt>
+                  <dd>
+                    <TxLink
+                      href=""
+                      hash={
+                        refusedShowcase.extraPosted?.[0]?.txHash ??
+                        refusedShowcase.posted?.txHash ??
+                        ""
+                      }
+                      explorer={deployment.explorer}
+                    />
+                  </dd>
+                  <dt>
+                    <code>ProposalRejected</code>{" "}
+                    <span className="faint">(Lasna)</span>
+                  </dt>
+                  <dd>
+                    <TxLink
+                      href=""
+                      hash={refusedShowcase.rejected.txHash}
+                      explorer={deployment.reactive.explorer}
+                    />
+                  </dd>
+                </dl>
+              </div>
+            ) : (
+              <EmptyState title="No refused proposal yet">
+                Nothing has been refused in this run.
+              </EmptyState>
+            )}
+          </div>
+        </Panel>
+      </section>
+
+      <section className="section">
+        <Panel
           title="Recent cycles"
-          eyebrow="agent ledger"
+          eyebrow={`agent ledger · ${deployment.ledger}`}
           flush
           actions={
             <Link className="button" href="/cycles">
@@ -259,7 +542,7 @@ export default async function OverviewPage() {
         >
           {cycles.length === 0 ? (
             <EmptyState title="The ledger is empty">
-              Every cycle the agent runs is appended to <code>agent/ledger/cycles.jsonl</code>,
+              Every cycle the agent runs is appended to <code>{deployment.ledger}</code>,
               with the decision request, the proposal, the verdict and the transaction
               hashes.
             </EmptyState>
@@ -319,6 +602,77 @@ export default async function OverviewPage() {
                 </tbody>
               </table>
             </div>
+          )}
+        </Panel>
+      </section>
+
+      <section className="section">
+        <Panel
+          title="Scripted scenarios"
+          eyebrow="deployments/scenarios.json"
+          flush
+        >
+          {scenarios.length === 0 ? (
+            <EmptyState title="Nothing scripted">
+              No operator-made moves are recorded for this deployment. Every number on
+              this page is either live chain state or the agent&apos;s own decision.
+            </EmptyState>
+          ) : (
+            <>
+              <div className="panel-body">
+                <p className="small dim">
+                  A testnet has no organic market. These moves were made by the operator
+                  on purpose, so the contract would have something to measure and react
+                  to. Each one is a real transaction, and the registry — read by the
+                  evidence collector, the claims generator and this page — is the same
+                  file, so the labels cannot drift apart.
+                </p>
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>What</th>
+                      <th>Size</th>
+                      <th>Base transaction</th>
+                      <th>Contract&apos;s reaction</th>
+                      <th>Why</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {scenarios.map((scenario) => (
+                      <tr key={scenario.id}>
+                        <td>
+                          <Badge kind="veto">{scenarioLabel(scenario)}</Badge>
+                        </td>
+                        <td className="num">
+                          {scenario.kind === "price_shock"
+                            ? `${(scenario.shockBps ?? 0).toLocaleString("en-US")} bps`
+                            : scenario.kind === "market_maker_swap"
+                              ? `$${(scenario.amountUsd ?? 0).toLocaleString("en-US")}`
+                              : `cycle ${scenario.cycleId ?? "?"}`}
+                        </td>
+                        <td>
+                          <TxLink
+                            href=""
+                            hash={scenario.base?.txHash ?? ""}
+                            explorer={deployment.explorer}
+                          />
+                        </td>
+                        <td>
+                          <TxLink
+                            href=""
+                            hash={scenario.lasna?.txHash ?? ""}
+                            explorer={deployment.reactive.explorer}
+                          />
+                        </td>
+                        <td className="small dim">{scenario.note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </Panel>
       </section>

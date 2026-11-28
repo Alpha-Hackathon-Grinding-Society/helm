@@ -1,0 +1,170 @@
+/**
+ * Regression tests for the dashboard's data layer.
+ *
+ * The dashboard had no tests, and it was serving the wrong run: it read a ledger named
+ * in the source (`agent/ledger/cycles.jsonl`) instead of the ledger the deployment
+ * record names, so the live v2 run showed as an empty cycle log while the v1 file was
+ * the only thing it could find. It also mixed units — the ledger records Unix seconds,
+ * the page's clock is milliseconds — so every timestamp rendered as a date in 1970 and
+ * the freshness check reported an age of 1.8 billion seconds.
+ *
+ * These tests pin the behaviour that was wrong:
+ *
+ *   * the ledger comes from the deployment record, and a record without one is an error;
+ *   * timestamps and ages are read in seconds;
+ *   * a scripted move is identified by its transaction hash, never by time.
+ *
+ * Run with `npm test` from `dashboard/`.
+ */
+import { strict as assert } from "node:assert";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+const APP_ROOT = process.cwd();
+const REPO_ROOT = path.resolve(APP_ROOT, "..");
+
+// Imported dynamically so a missing export fails as an assertion with a readable
+// message rather than as a link-time error that takes the whole file down. The
+// specifiers are held in variables because Node needs the file extension and the
+// project's TypeScript configuration does not allow extensions in import paths.
+const deploymentSpec = "../src/lib/deployment.ts";
+const formatSpec = "../src/lib/format.ts";
+const deploymentModule = await import(deploymentSpec);
+const formatModule = await import(formatSpec);
+
+const {
+  ledgerPathFor,
+  ledgerFreshness,
+  evidenceFreshness,
+  scenarioForHash,
+  scenarioForChainCycle,
+  scenarioLabel,
+  loadScenarios,
+} = deploymentModule as any;
+
+const { timeLabel } = formatModule as any;
+
+function liveRecord(): any {
+  return JSON.parse(
+    readFileSync(path.join(REPO_ROOT, "deployments", "base-sepolia.json"), "utf8"),
+  );
+}
+
+function readJsonl(file: string): any[] {
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line));
+}
+
+test("the dashboard reads the ledger the deployment record names", () => {
+  assert.equal(typeof ledgerPathFor, "function", "ledgerPathFor is missing");
+
+  const record = liveRecord();
+  assert.ok(record.ledger, "the deployment record does not name its ledger");
+
+  const resolved = ledgerPathFor(record);
+  assert.equal(
+    path.basename(resolved),
+    path.basename(record.ledger),
+    "the loader resolved to a file the deployment record does not name",
+  );
+  assert.ok(
+    existsSync(path.join(REPO_ROOT, record.ledger)),
+    `the named ledger ${record.ledger} is not in the repository`,
+  );
+  assert.ok(
+    !resolved.endsWith("agent/ledger/cycles.jsonl"),
+    "the loader fell back to a hard-coded filename instead of the named ledger",
+  );
+});
+
+test("a deployment record without a ledger is an error, not a silent default", () => {
+  assert.throws(
+    () => ledgerPathFor({}),
+    /does not name its ledger/,
+    "a record with no ledger must not quietly resolve to some other file",
+  );
+});
+
+test("the ledger's timestamps are Unix seconds and are rendered as dates", () => {
+  const record = liveRecord();
+  const rows = readJsonl(path.join(REPO_ROOT, record.ledger));
+  assert.ok(rows.length > 0, "the live ledger is empty");
+
+  const postedAt = rows[rows.length - 1].posted?.at ?? rows[rows.length - 1].openedAt;
+  assert.ok(postedAt > 1_000_000_000, "the ledger timestamp is not Unix seconds");
+
+  const rendered = timeLabel(postedAt);
+  assert.match(rendered, /^20\d\d-\d\d-\d\d \d\d:\d\d:\d\dZ$/);
+  assert.ok(!rendered.startsWith("1970"), "a Unix-second timestamp rendered as 1970");
+});
+
+test("freshness is measured in seconds, not in milliseconds", () => {
+  assert.equal(typeof ledgerFreshness, "function", "ledgerFreshness is missing");
+
+  const nowMs = 1_795_846_434_000; // a fixed "now" in milliseconds
+  const oneMinuteAgo = [{ posted: { at: nowMs / 1000 - 60 } }];
+  const threeHoursAgo = [{ posted: { at: nowMs / 1000 - 3 * 3600 } }];
+
+  const fresh = ledgerFreshness(oneMinuteAgo, nowMs);
+  assert.equal(fresh.stale, false, "a cycle answered a minute ago is not stale");
+  assert.ok(
+    fresh.ageSec != null && fresh.ageSec >= 55 && fresh.ageSec <= 65,
+    `the age is ${fresh.ageSec}s, expected about 60s`,
+  );
+
+  const old = ledgerFreshness(threeHoursAgo, nowMs);
+  assert.equal(old.stale, true, "a cycle answered three hours ago is stale");
+});
+
+test("an empty ledger is stale rather than fresh", () => {
+  const result = ledgerFreshness([], 1_795_846_434_000);
+  assert.equal(result.stale, true, "no cycles at all must not read as fresh");
+});
+
+test("the committed chain record reports how far it is behind the chain", () => {
+  assert.equal(typeof evidenceFreshness, "function", "evidenceFreshness is missing");
+
+  const chainCycles = [
+    { cycleId: 4, opened: { openedAt: 1_795_800_000 } },
+    { cycleId: 5, opened: { openedAt: 1_795_810_000 } },
+  ];
+  const behind = evidenceFreshness(chainCycles, 7, 1_795_846_434_000);
+  assert.equal(behind.behindCycles, 2, "the record must say how many cycles it is behind");
+  assert.equal(behind.stale, true, "a record behind the chain is stale");
+});
+
+test("a scripted move is identified by its transaction hash, not by time", async () => {
+  const scenarios = await loadScenarios();
+  assert.ok(scenarios.length > 0, "the scenario registry is empty");
+
+  const refused = scenarios.find((s: any) => s.kind === "rejected_proposal");
+  assert.ok(refused, "no refused-proposal scenario is registered");
+  const refusalTx = refused.lasna?.txHash;
+  assert.ok(refusalTx, "the refused scenario has no reaction transaction");
+
+  const byHash = scenarioForHash(refusalTx, scenarios);
+  assert.equal(byHash?.id, refused.id, "the refusal was not found by its transaction hash");
+  assert.equal(
+    scenarioForHash("0x" + "11".repeat(32), scenarios),
+    null,
+    "an unknown transaction must not be labelled scripted",
+  );
+
+  const chainRows = readJsonl(path.join(REPO_ROOT, "agent", "ledger", "chain-events.jsonl"));
+  const cycle = chainRows.find((row: any) => row.rejected?.txHash);
+  assert.ok(cycle, "the chain record has no refused cycle");
+  const labelled = scenarioForChainCycle(cycle, scenarios);
+  assert.equal(labelled?.id, refused.id, "the refused cycle was not labelled by hash");
+});
+
+test("every scripted scenario has a label a reader can act on", async () => {
+  const scenarios = await loadScenarios();
+  for (const scenario of scenarios) {
+    const label = scenarioLabel(scenario);
+    assert.ok(label && label.length > 0, `${scenario.id} has no label`);
+    assert.match(label, /scripted/, `${scenario.id} is not labelled as scripted`);
+  }
+});
