@@ -17,7 +17,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$PATH:/home/unify/.foundry/bin"
 
 BASE_RPC="${BASE_RPC:-https://base-sepolia-rpc.publicnode.com}"
-KEYS="$ROOT/deploy-keys/addresses.txt"
+KEYS="${HELM_KEYS:-$HOME/.helm/keys}/addresses.txt"
 DEPLOYER_KEY="$(grep '^DEPLOYER_PRIVATE_KEY=' "$KEYS" | cut -d= -f2)"
 
 BPS="${1:-1800}"

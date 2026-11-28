@@ -10,8 +10,9 @@ import subprocess
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEYS = os.path.join(ROOT, "deploy-keys", "addresses.txt")
-OUT = os.path.join(ROOT, "deploy-keys", "faucet-claims.json")
+KEYS_DIR = os.environ.get("HELM_KEYS", os.path.join(os.path.expanduser("~"), ".helm", "keys"))
+KEYS = os.path.join(KEYS_DIR, "addresses.txt")
+OUT = os.path.join(KEYS_DIR, "faucet-claims.json")
 RPC = "https://base-sepolia-rpc.publicnode.com"
 GAS_BUFFER = 250_000_000_000  # 2.5e11 wei, comfortably above the ~1.3e11 wei a Base Sepolia send costs
 

@@ -37,7 +37,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export PATH="$PATH:/home/unify/.foundry/bin"
 
-KEYS="$ROOT/deploy-keys/addresses.txt"
+KEYS="${HELM_KEYS:-$HOME/.helm/keys}/addresses.txt"
 BASE_RPC="${BASE_RPC:-https://base-sepolia-rpc.publicnode.com}"
 LASNA_RPC="${LASNA_RPC:-https://lasna-rpc.rnk.dev}"
 

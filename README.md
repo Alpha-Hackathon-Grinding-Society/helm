@@ -422,8 +422,9 @@ bash scripts/setup-vault.sh     # fund the vault, the market maker and the callb
 bash scripts/topup-lreact.sh    # keep the enforcer's lREACT reserve alive
 ```
 
-`scripts/deploy.sh` needs a funded Sepolia key in `deploy-keys/addresses.txt`; the lREACT
-comes from the Reactive faucet at 100 lREACT per ETH.
+`scripts/deploy.sh` needs a funded Sepolia key in `~/.helm/keys/addresses.txt` (outside the
+working tree; override the directory with `HELM_KEYS`); the lREACT comes from the Reactive
+faucet at 100 lREACT per ETH.
 
 ---
 

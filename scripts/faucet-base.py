@@ -15,8 +15,9 @@ import urllib.request
 
 CLAIM_URL = "https://a2awire.com/agents/faucet/invoke"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KEYS = os.path.join(ROOT, "deploy-keys", "addresses.txt")
-OUT = os.path.join(ROOT, "deploy-keys", "faucet-claims.json")
+KEYS_DIR = os.environ.get("HELM_KEYS", os.path.join(os.path.expanduser("~"), ".helm", "keys"))
+KEYS = os.path.join(KEYS_DIR, "addresses.txt")
+OUT = os.path.join(KEYS_DIR, "faucet-claims.json")
 
 
 def rpc(method, params, url):

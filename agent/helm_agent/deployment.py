@@ -1,7 +1,7 @@
 """The live deployment: where the contracts are, and which key talks to them.
 
 The addresses live in `deployments/base-sepolia.json`, which the deployment script writes.
-The keys live outside the repository, in `deploy-keys/addresses.txt` or in the environment.
+The keys live outside the repository, in `~/.helm/keys/addresses.txt` or in the environment.
 Nothing here ever prints a key.
 """
 from __future__ import annotations
@@ -13,7 +13,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_DEPLOYMENT = REPO_ROOT / "deployments" / "base-sepolia.json"
-DEFAULT_KEYS = REPO_ROOT / "deploy-keys" / "addresses.txt"
+# The keys live outside the working tree. `HELM_KEYS` points at the directory that holds
+# `addresses.txt`; the default is ~/.helm/keys.
+DEFAULT_KEYS = Path(os.environ.get("HELM_KEYS", Path.home() / ".helm" / "keys")) / "addresses.txt"
 
 
 def _load_keys(path: Path = DEFAULT_KEYS) -> dict[str, str]:

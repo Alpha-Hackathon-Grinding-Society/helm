@@ -139,7 +139,8 @@ No real money is deposited, lent or moved by this deployment, and the test token
 
 `scripts/deploy.sh` sends transactions, so use only a dedicated testnet key.
 It needs Foundry and `cast`, Python, access to Reactive Lasna and Base Sepolia, and Base Sepolia ETH.
-It also needs `deploy-keys/addresses.txt` with `DEPLOYER_PRIVATE_KEY`, `DEPLOYER_ADDRESS` and `AGENT_ADDRESS`.
+It also needs `~/.helm/keys/addresses.txt` (outside the working tree; set `HELM_KEYS` to
+override the directory) with `DEPLOYER_PRIVATE_KEY`, `DEPLOYER_ADDRESS` and `AGENT_ADDRESS`.
 Unless `--skip-lreact` is passed, it uses Ethereum Sepolia ETH to obtain lREACT for the enforcer on Reactive Lasna.
 
 The one-command flow is:

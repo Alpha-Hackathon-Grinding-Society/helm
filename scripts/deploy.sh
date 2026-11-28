@@ -12,7 +12,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONTRACTS="$ROOT/contracts"
-KEYS="$ROOT/deploy-keys/addresses.txt"
+KEYS="${HELM_KEYS:-$HOME/.helm/keys}/addresses.txt"
 
 export PATH="$PATH:/home/unify/.foundry/bin"
 
