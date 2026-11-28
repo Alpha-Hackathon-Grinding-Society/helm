@@ -575,11 +575,32 @@ contract HelmReactiveTest is Test {
 
         vm.expectEmit(true, true, true, true, address(helm));
         emit HelmReactive.ProposalEvaluated(1, 9000, 6000, 1000, 1000, HelmClamp.LP_ABOVE_MAX, block.timestamp);
+        vm.expectEmit(true, true, true, true, address(helm));
+        emit HelmReactive.ProposalClamped(1, 9000, 6000, HelmClamp.LP_ABOVE_MAX);
         _deliver(_proposal(agent, 1, 9000, 1000, 100, 300));
         assertEq(helm.currentLpShareBps(), 0, "the mirror moved before the vault confirmed");
 
         _deliverPosition(1, 6000, 1000);
         assertEq(helm.currentLpShareBps(), 6000);
+    }
+
+    /// @dev A proposal that breaks no rule must not be announced as clamped. The event has to
+    ///      mean something, or a judge cannot use it as evidence.
+    function test_AnUnclampedProposalDoesNotEmitTheClampEvent() public {
+        _setLimits(0, 6000, 500, 4000, 60, 1_000_000, 200, 600);
+        _observeHealthyMarket();
+        _deliver(_cron());
+
+        vm.recordLogs();
+        _deliver(_proposal(agent, 1, 100, 1000, 100, 300));
+
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i = 0; i < logs.length; i++) {
+            assertTrue(
+                logs[i].emitter != address(helm) || logs[i].topics[0] != HelmReactive.ProposalClamped.selector,
+                "a proposal that broke no rule was announced as clamped"
+            );
+        }
     }
 
     function test_LpShareBelowTheMinimumIsClamped() public {

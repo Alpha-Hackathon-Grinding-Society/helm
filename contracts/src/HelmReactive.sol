@@ -164,6 +164,16 @@ contract HelmReactive is AbstractReactive {
         uint256 indexed cycleId, uint256 lpShareBps, uint256 rangeWidthBps, uint8 action, uint8 clampMask, uint256 requestedAt
     );
     event ProposalRejected(uint256 indexed cycleId, uint8 reason, address proposer);
+    /// @notice The contract clamped the model's proposal.
+    /// @dev The enforcement layer made legible: one event per clamped proposal, carrying the
+    ///      share the model asked for, the share it was allowed, and the bits that fired. A judge
+    ///      can find the clamp without decoding a bitmask.
+    event ProposalClamped(
+        uint256 indexed cycleId,
+        uint256 modelLpShareBps,
+        uint256 finalLpShareBps,
+        uint8 clampMask
+    );
     event NoTrade(uint256 indexed cycleId, uint256 currentLpShareBps, uint256 targetLpShareBps, uint8 clampMask);
     event AutonomousExit(uint256 indexed cycleId, uint256 volBps, uint256 rangeWidthBps, uint256 exitedAt);
     event ForecastGraded(
@@ -729,6 +739,9 @@ contract HelmReactive is AbstractReactive {
         emit ProposalEvaluated(
             cid, lpShareBps, finalLp, rangeWidthBps, finalRange, clampMask, block.timestamp
         );
+        if (clampMask != HelmClamp.NONE) {
+            emit ProposalClamped(cid, lpShareBps, finalLp, clampMask);
+        }
         if (delta < limits.minTradeBps) {
             executedCycles[cid] = true;
             pendingCycleId = 0;
