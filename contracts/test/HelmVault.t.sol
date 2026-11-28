@@ -268,4 +268,49 @@ contract HelmVaultTest is Test {
         vault.rebalance(helm, 1, 0, 2_000, 0, 0);
         assertEq(vault.currentLpShareBps(), 0);
     }
+
+    /* ------------------------------------------------------------------------------------------- */
+    /*                                   Lending interest (C8)                                        */
+    /* ------------------------------------------------------------------------------------------- */
+
+    function test_LendingInterestReachesTheVaultsBalance() public {
+        _deposit(1_000e18);
+        uint256 before = vault.totalValueUsd();
+
+        vm.warp(block.timestamp + 365 days);
+        lendingPool.accrue();
+
+        // 300 bps simple interest on 1,000 for one year is 30.
+        assertApproxEqAbs(lendingPool.balanceOf(address(vault)), 1_030e18, 1e15);
+        assertApproxEqAbs(vault.totalValueUsd() - before, 30e18, 1e15, "the interest is invisible to the vault");
+    }
+
+    function test_RequestingADecisionAccruesTheInterest() public {
+        _deposit(1_000e18);
+        vm.warp(block.timestamp + 365 days);
+
+        // No external accrue call: the vault does it before it publishes the position.
+        vm.prank(helm);
+        vault.requestDecision(helm, 1, 2_000e18, 300, 100);
+
+        assertApproxEqAbs(vault.totalValueUsd(), 1_030e18, 1e15);
+    }
+
+    function test_AccruedInterestIsWithdrawableWhenTheBufferIsFunded() public {
+        _deposit(1_000e18);
+        vm.warp(block.timestamp + 365 days);
+        lendingPool.accrue();
+
+        // The pool's cash is the principal. The operator funds the 30 of interest it promised.
+        vm.prank(owner);
+        usd.mint(address(this), 30e18);
+        usd.approve(address(lendingPool), 30e18);
+        lendingPool.fundInterest(30e18);
+
+        vm.prank(owner);
+        vault.withdraw(1_030e18, owner);
+
+        assertEq(usd.balanceOf(owner), 1_030e18, "the owner could not withdraw the accrued interest");
+        assertEq(vault.totalValueUsd(), 0);
+    }
 }

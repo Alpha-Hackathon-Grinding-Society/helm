@@ -338,6 +338,9 @@ contract HelmVault is AbstractCallback {
     ) external onlyReactive(reactive_) whenNotPaused {
         if (cycleId <= lastRequestedCycleId) revert StaleCycle(cycleId, lastRequestedCycleId);
         lastRequestedCycleId = cycleId;
+        // Credit the lending interest before the enforcer and the agent read the position.
+        // Without this the 300 bps lending leg is invisible until someone touches the pool.
+        lendingPool.accrue();
         emit DecisionRequested(
             cycleId, priceE18, rateBps, volBps, lpShareBps(), totalValueUsd(), block.timestamp
         );
@@ -388,6 +391,8 @@ contract HelmVault is AbstractCallback {
         usedCycleId[cycleId] = true;
         lastExecutedCycleId = cycleId;
 
+        // Credit the interest this position earned before measuring what the vault is worth.
+        lendingPool.accrue();
         uint256 total = totalValueUsd();
         if (total == 0) revert ZeroAmount();
 

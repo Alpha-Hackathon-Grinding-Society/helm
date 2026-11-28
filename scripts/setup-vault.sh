@@ -44,6 +44,15 @@ tx "$TOKEN" "approve(address,uint256)" "$VAULT" "$VAULT_FUNDING"
 say "3. depositing the vault funding"
 tx "$VAULT" "deposit(uint256)" "$VAULT_FUNDING"
 
+say "3b. funding the lending interest buffer"
+# The vault's lending leg earns 300 bps. The pool's cash is the depositors' principal, so the
+# operator has to fund the interest it promises; otherwise a withdrawal that includes accrued
+# interest reverts. 1% of principal covers many years at this rate.
+INTEREST_BUFFER="1000000000000000000000"   # 1,000 USD
+tx "$TOKEN" "mint(address,uint256)" "$DEPLOYER_ADDR" "$INTEREST_BUFFER"
+tx "$TOKEN" "approve(address,uint256)" "$LENDING" "$INTEREST_BUFFER"
+tx "$LENDING" "fundInterest(uint256)" "$INTEREST_BUFFER"
+
 say "4. minting market-maker USD and approving the pool"
 tx "$TOKEN" "mint(address,uint256)" "$DEPLOYER_ADDR" "$MARKET_MAKER"
 tx "$TOKEN" "approve(address,uint256)" "$LP_POOL" "$MARKET_MAKER"
