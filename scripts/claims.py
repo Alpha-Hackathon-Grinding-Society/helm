@@ -135,6 +135,56 @@ def count_tests() -> tuple[str, str]:
     return pytest_count or "?", forge_count or "?"
 
 
+def compiler_version_from_artifact(artifact_path: Path | None = None) -> str:
+    """The compiler that built the committed artifact, read out of the artifact itself.
+
+    The system `solc` is not the compiler that built the contracts: the Foundry artifact
+    carries the exact version in its metadata, and that is the version a judge can check by
+    rebuilding. If the artifact is missing there is nothing honest to print, so this fails
+    loudly instead of falling back to a binary that may not exist or may not be the one
+    that produced the bytecode on the chain.
+    """
+    artifact = artifact_path or (
+        ROOT / "contracts" / "out" / "HelmVault.sol" / "HelmVault.json"
+    )
+    if not artifact.exists():
+        raise SystemExit(
+            f"Foundry artifact missing: {artifact}. "
+            "Run 'cd contracts && forge build' before generating the claims registry."
+        )
+    try:
+        data = json.loads(artifact.read_text())
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"Foundry artifact is not readable JSON: {artifact} ({exc})") from exc
+    version = (data.get("metadata") or {}).get("compiler", {}).get("version", "")
+    if not version:
+        raise SystemExit(
+            f"Foundry artifact carries no compiler version: {artifact}. "
+            "The claims registry cannot say which compiler produced the deployed bytecode."
+        )
+    return version
+
+
+def expected_solc_version(foundry_toml: str) -> str | None:
+    """The compiler version `contracts/foundry.toml` pins, if it pins one."""
+    match = re.search(r'^\s*solc(?:_version)?\s*=\s*"([^"]+)"', foundry_toml, re.M)
+    return match.group(1) if match else None
+
+
+def check_compiler_matches(artifact_version: str, foundry_toml: str) -> None:
+    """Fail loudly when the artifact and the build settings disagree.
+
+    A registry that prints both numbers and lets the reader spot the difference is a
+    registry that is already wrong. The artifact and `foundry.toml` have to agree.
+    """
+    expected = expected_solc_version(foundry_toml)
+    if expected and not artifact_version.startswith(expected):
+        raise SystemExit(
+            f"the artifact was built with {artifact_version} but contracts/foundry.toml pins "
+            f"solc {expected}. Rebuild with 'cd contracts && forge build' or fix the pin."
+        )
+
+
 def toolchain_versions() -> dict[str, str]:
     versions: dict[str, str] = {}
     _, forge = run(["forge", "--version"])
@@ -142,9 +192,6 @@ def toolchain_versions() -> dict[str, str]:
     if not match:
         match = re.search(r"forge\s+(\S+)", forge)
     versions["forge"] = match.group(1) if match else "not installed"
-    _, solc = run(["solc", "--version"])
-    match = re.search(r"Version:\s*(\S+)", solc)
-    versions["solc"] = match.group(1) if match else "not installed"
     _, python = run([python_exe(), "--version"])
     versions["python"] = python.strip().splitlines()[0] if python.strip() else "unknown"
     return versions
@@ -167,10 +214,16 @@ def main(argv: list[str] | None = None) -> int:
     except OSError:
         pass
 
+    # The compiler row is read from the artifact, not from a binary on this machine, and it
+    # has to agree with the version `foundry.toml` pins.
+    artifact_compiler = compiler_version_from_artifact()
+    check_compiler_matches(artifact_compiler, foundry_toml)
+
     settings = {}
     for key in ("solc", "optimizer", "optimizer_runs", "evm_version", "via_ir"):
         match = re.search(rf"^\s*{key}\s*=\s*(.+)$", foundry_toml, re.M)
         settings[key] = match.group(1).strip() if match else "—"
+    settings["solc"] = artifact_compiler
 
     if args.skip_tests:
         pytest_count, forge_count = "skipped", "skipped"
@@ -178,6 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         pytest_count, forge_count = count_tests()
 
     versions = toolchain_versions()
+    versions["solc"] = artifact_compiler
     revision_code, revision = run(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT)
     if revision_code != 0:
         revision = "not committed yet"
