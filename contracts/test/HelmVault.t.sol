@@ -128,4 +128,119 @@ contract HelmVaultTest is Test {
         vault.setPaused(true);
         assertTrue(vault.paused());
     }
+
+    /* ------------------------------------------------------------------------------------------- */
+    /*                                 Position move regressions                                      */
+    /* ------------------------------------------------------------------------------------------- */
+
+    function _rebalance(uint256 cycleId, uint256 lpShare, uint256 rangeWidth) internal {
+        vm.prank(helm);
+        vault.rebalance(helm, cycleId, lpShare, rangeWidth, 0, 0);
+    }
+
+    function test_A40To30ReductionKeeps30PercentOfTheVaultInLp() public {
+        _deposit(1_000e18);
+        _rebalance(1, 4_000, 2_000);
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1);
+
+        _rebalance(2, 3_000, 2_000);
+
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 300e18, 1, "the position was reduced, not closed");
+        assertApproxEqAbs(vault.currentLpShareBps(), 3_000, 1);
+        assertEq(vault.currentLpShareBps(), vault.lpShareBps(), "the reported share is the actual share");
+    }
+
+    function test_AnIncreaseWithMoreIdleThanNeededAddsExactlyTheNeed() public {
+        _deposit(1_000e18);
+        _rebalance(1, 2_000, 2_000);
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 200e18, 1);
+
+        // Idle cash arrives outside deposit(), so the vault holds 1,500 total and needs 450 in LP.
+        vm.prank(owner);
+        usd.mint(address(vault), 500e18);
+        _rebalance(2, 3_000, 2_000);
+
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 450e18, 1, "exactly the need was added");
+        assertEq(usd.balanceOf(address(vault)), 0, "the rest was lent out, not stranded");
+        assertEq(vault.currentLpShareBps(), vault.lpShareBps());
+    }
+
+    function test_ARangeChangeReachesThePoolPosition() public {
+        _deposit(1_000e18);
+        _rebalance(1, 4_000, 4_000);
+        (,,, uint256 rangeBefore,,) = lpPool.positionOf(address(vault));
+        assertEq(rangeBefore, 4_000);
+
+        _rebalance(2, 4_000, 500);
+
+        (,,, uint256 rangeAfter,,) = lpPool.positionOf(address(vault));
+        assertEq(rangeAfter, 500, "the pool position moved to the new range");
+        assertEq(vault.currentRangeWidthBps(), 500);
+    }
+
+    function test_APartialWithdrawalKeepsTheLpPosition() public {
+        _deposit(1_000e18);
+        _rebalance(1, 4_000, 2_000);
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1);
+
+        vm.prank(owner);
+        vault.withdraw(100e18, owner);
+
+        assertEq(usd.balanceOf(owner), 100e18);
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1, "the LP position stayed open");
+        assertEq(vault.totalValueUsd(), 900e18);
+    }
+
+    function test_TheReportedShareIsTheActualShareAfterAWithdrawal() public {
+        _deposit(1_000e18);
+        _rebalance(1, 4_000, 2_000);
+
+        vm.prank(owner);
+        vault.withdraw(100e18, owner);
+
+        // 400 LP of 900 total is 4,444 bps, not the 4,000 bps the last callback asked for.
+        assertEq(vault.currentLpShareBps(), vault.lpShareBps());
+        assertApproxEqAbs(vault.currentLpShareBps(), 4_444, 1);
+    }
+
+    function test_AnOutOfOrderCycleRevertsInsteadOfOverwritingTheNewerPosition() public {
+        _deposit(1_000e18);
+        _rebalance(2, 4_000, 2_000);
+
+        vm.prank(helm);
+        vm.expectRevert(abi.encodeWithSelector(HelmVault.StaleCycle.selector, 1, 2));
+        vault.rebalance(helm, 1, 0, 2_000, 0, 0);
+
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1);
+    }
+
+    function test_ARequestForAnOlderCycleReverts() public {
+        vm.prank(helm);
+        vault.requestDecision(helm, 5, 2_000e18, 300, 100);
+
+        vm.prank(helm);
+        vm.expectRevert(abi.encodeWithSelector(HelmVault.StaleCycle.selector, 4, 5));
+        vault.requestDecision(helm, 4, 2_000e18, 300, 100);
+    }
+
+    function test_ARetryOfAnExecutedCycleDoesNotMoveTheMoneyTwice() public {
+        _deposit(1_000e18);
+        _rebalance(1, 4_000, 2_000);
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1);
+
+        _rebalance(1, 4_000, 2_000);
+
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1, "the retry was idempotent");
+    }
+
+    function test_AStrangerCannotForceCloseTheVaultsLpPosition() public {
+        _deposit(1_000e18);
+        _rebalance(1, 4_000, 2_000);
+
+        vm.prank(stranger);
+        vm.expectRevert("not authorized");
+        lpPool.withdrawLiquidity(address(vault));
+
+        assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1);
+    }
 }

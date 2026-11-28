@@ -191,6 +191,7 @@ contract MockEthUsdcPool is IMockEthUsdcPool {
 
     /// @notice Remove all of a provider's liquidity, paying them USD plus their settled fees.
     function withdrawLiquidity(address recipient) external returns (uint256 usdcOut) {
+        require(msg.sender == recipient || msg.sender == operator, "not authorized");
         Position storage p = positions[recipient];
         uint256 fees = _settleFees(recipient);
         uint256 value = _valueOf(p, _priceE18);

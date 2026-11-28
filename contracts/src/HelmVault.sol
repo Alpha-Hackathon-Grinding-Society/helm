@@ -2,6 +2,7 @@
 pragma solidity ^0.8.29;
 
 import { IERC20 } from "@openzeppelin/token/ERC20/IERC20.sol";
+import { SafeERC20 } from "@openzeppelin/token/ERC20/utils/SafeERC20.sol";
 import { AbstractCallback } from "@reactive/src/base/AbstractCallback.sol";
 import { IPayable } from "@reactive/src/interfaces/IPayable.sol";
 import { HelmClamp, HelmAction, HelmLimits } from "./HelmTypes.sol";
@@ -29,6 +30,8 @@ interface ILpPool {
 /// @dev Money-moving entry points accept two callers only: the Reactive callback proxy, and the
 ///      reactive contract itself. Both are pinned at construction; neither can be changed later.
 contract HelmVault is AbstractCallback {
+    using SafeERC20 for IERC20;
+
     /* ------------------------------------------------------------------------------------------- */
     /*                                        Events                                                    */
     /* ------------------------------------------------------------------------------------------- */
@@ -84,6 +87,16 @@ contract HelmVault is AbstractCallback {
     event Withdrawn(address indexed owner, uint256 amount, uint256 totalValueUsd);
     /// @notice The registered agent address changed.
     event AgentChanged(address indexed previous, address indexed current);
+    /// @notice The position after a move, with the *actual* values the vault holds.
+    /// @dev This is the event the enforcer mirrors. It is emitted after every move, including
+    ///      owner deposits and withdrawals (cycleId 0), so the mirror never has to guess.
+    event PositionSynced(
+        uint256 indexed cycleId,
+        uint256 lpShareBps,
+        uint256 rangeWidthBps,
+        uint256 lpValueUsd,
+        uint256 totalValueUsd
+    );
 
     /* ------------------------------------------------------------------------------------------- */
     /*                                        Errors                                                   */
@@ -93,10 +106,12 @@ contract HelmVault is AbstractCallback {
     error NotAgent(address caller);
     error VaultPaused();
     error CycleAlreadyUsed(uint256 cycleId);
+    error StaleCycle(uint256 cycleId, uint256 lastCycleId);
     error LimitsNotSet();
     error InvalidLimits();
     error InvalidAgent();
     error ZeroAmount();
+    error AmountTooLarge(uint256 amount, uint256 total);
 
     /* ------------------------------------------------------------------------------------------- */
     /*                                       Storage                                                   */
@@ -144,11 +159,6 @@ contract HelmVault is AbstractCallback {
         lendingPool = lendingPool_;
         lpPool = lpPool_;
         owner = owner_;
-
-        // The vault holds the only balance of funds it owns. It pre-approves exactly two venues and
-        // nothing else, so a compromised market contract cannot drain it.
-        asset.approve(address(lendingPool_), type(uint256).max);
-        asset.approve(address(lpPool_), type(uint256).max);
     }
 
     /* ------------------------------------------------------------------------------------------- */
@@ -229,31 +239,55 @@ contract HelmVault is AbstractCallback {
     /// @notice Add funds. They are lent out immediately.
     function deposit(uint256 amount) external onlyOwner whenNotPaused {
         if (amount == 0) revert ZeroAmount();
-        asset.transferFrom(msg.sender, address(this), amount);
-        lendingPool.deposit(amount);
+        asset.safeTransferFrom(msg.sender, address(this), amount);
+        _depositLending(amount);
+        currentLpShareBps = lpShareBps();
         emit Deposited(msg.sender, amount, totalValueUsd());
+        emit PositionSynced(
+            0, currentLpShareBps, currentRangeWidthBps, lpPool.lpValue(address(this)), totalValueUsd()
+        );
     }
 
     /// @notice Withdraw funds. The owner can leave at any time.
+    /// @dev The withdrawal is paid from idle cash and lending first. The LP position is only
+    ///      touched when those two cannot cover it, and even then the vault re-enters the same
+    ///      share of what remains, so a partial withdrawal never closes the position by surprise.
     function withdraw(uint256 amount, address to) external onlyOwner {
+        if (amount == 0) revert ZeroAmount();
         uint256 total = totalValueUsd();
-        if (amount > total) revert ZeroAmount();
-        // pull the liquidity out first so the lending pool can pay
-        uint256 lpValue = lpPool.lpValue(address(this));
-        if (lpValue > 0) {
-            lpPool.withdrawLiquidity(address(this));
-        }
-        // Top the idle balance up to the amount being withdrawn. The earlier version compared the
-        // amount with the *lending* balance and withdrew only the shortfall, which left the vault
-        // with nothing to transfer whenever the position was fully lent out — every withdrawal
-        // reverted. The test that covers this path is in `test/HelmVault.t.sol`.
+        if (amount > total) revert AmountTooLarge(amount, total);
+
+        uint256 lpShareBefore = lpShareBps();
         uint256 idle = asset.balanceOf(address(this));
-        uint256 need = amount > idle ? amount - idle : 0;
-        if (need > 0) {
-            lendingPool.withdraw(need);
+        uint256 fromLending = amount > idle ? amount - idle : 0;
+        uint256 lendingBalance = lendingPool.balanceOf(address(this));
+
+        if (fromLending <= lendingBalance) {
+            if (fromLending > 0) lendingPool.withdraw(fromLending);
+            asset.safeTransfer(to, amount);
+        } else {
+            lpPool.withdrawLiquidity(address(this));
+            uint256 available = asset.balanceOf(address(this));
+            uint256 stillNeeded = amount > available ? amount - available : 0;
+            if (stillNeeded > 0) lendingPool.withdraw(stillNeeded);
+            asset.safeTransfer(to, amount);
+
+            uint256 remainingTotal = totalValueUsd();
+            uint256 targetLp = (remainingTotal * lpShareBefore) / 10_000;
+            uint256 cash = asset.balanceOf(address(this));
+            uint256 toPool = targetLp < cash ? targetLp : cash;
+            if (toPool > 0 && currentRangeWidthBps > 0) {
+                _depositLp(toPool, currentRangeWidthBps);
+            }
+            uint256 leftover = asset.balanceOf(address(this));
+            if (leftover > 0) _depositLending(leftover);
         }
-        asset.transfer(to, amount);
+
+        currentLpShareBps = lpShareBps();
         emit Withdrawn(to, amount, totalValueUsd());
+        emit PositionSynced(
+            0, currentLpShareBps, currentRangeWidthBps, lpPool.lpValue(address(this)), totalValueUsd()
+        );
     }
 
     /* ------------------------------------------------------------------------------------------- */
@@ -300,6 +334,7 @@ contract HelmVault is AbstractCallback {
         uint256 rateBps,
         uint256 volBps
     ) external onlyReactive(reactive_) whenNotPaused {
+        if (cycleId <= lastRequestedCycleId) revert StaleCycle(cycleId, lastRequestedCycleId);
         lastRequestedCycleId = cycleId;
         emit DecisionRequested(
             cycleId, priceE18, rateBps, volBps, lpShareBps(), totalValueUsd(), block.timestamp
@@ -307,63 +342,115 @@ contract HelmVault is AbstractCallback {
     }
 
     /// @notice Move the position to the target split. The only path that moves funds.
+    /// @dev The callback can be retried by the enforcer after a lost receipt. A retry of a cycle
+    ///      that already executed re-emits the sync event when the position is already at the
+    ///      target; it never moves the money twice.
     function rebalance(
         address reactive_,
         uint256 cycleId,
-        uint256 lpShareBps,
+        uint256 lpShareBps_,
         uint256 rangeWidthBps,
         uint8 action,
         uint8 clampMask
     ) external onlyReactive(reactive_) whenNotPaused {
-        if (usedCycleId[cycleId]) revert CycleAlreadyUsed(cycleId);
+        if (usedCycleId[cycleId]) {
+            uint256 actual = lpShareBps();
+            uint256 diff = actual > lpShareBps_ ? actual - lpShareBps_ : lpShareBps_ - actual;
+            if (diff <= 50 && currentRangeWidthBps == rangeWidthBps) {
+                emit PositionSynced(
+                    cycleId, actual, rangeWidthBps, lpPool.lpValue(address(this)), totalValueUsd()
+                );
+                return;
+            }
+            revert CycleAlreadyUsed(cycleId);
+        }
+        // Callbacks can arrive out of order or be retried after a delay. A cycle older than the
+        // last executed one must never overwrite the newer position.
+        if (cycleId <= lastExecutedCycleId) revert StaleCycle(cycleId, lastExecutedCycleId);
         usedCycleId[cycleId] = true;
         lastExecutedCycleId = cycleId;
 
         uint256 total = totalValueUsd();
         if (total == 0) revert ZeroAmount();
 
-        uint256 targetLp = (total * lpShareBps) / 10_000;
         uint256 currentLp = lpPool.lpValue(address(this));
+
+        // A range change means leaving the position and entering it again at the new width: the
+        // mock pool keeps the range of an existing position, so a variable update would lie.
+        if (rangeWidthBps != currentRangeWidthBps && currentLp > 0) {
+            lpPool.withdrawLiquidity(address(this));
+            currentLp = 0;
+            total = totalValueUsd();
+        }
+
+        uint256 targetLp = (total * lpShareBps_) / 10_000;
 
         if (targetLp > currentLp) {
             uint256 need = targetLp - currentLp;
             uint256 idle = asset.balanceOf(address(this));
-            uint256 fromLending = need > idle ? need - idle : 0;
-            // The lending market pulls the tokens itself, so the vault never hands them over twice.
-            if (idle > 0) {
-                lendingPool.deposit(idle);
+            if (idle < need) {
+                lendingPool.withdraw(need - idle);
             }
-            if (fromLending > 0) {
-                lendingPool.withdraw(fromLending);
-            }
-            uint256 toPool = asset.balanceOf(address(this));
+            uint256 available = asset.balanceOf(address(this));
+            uint256 toPool = need < available ? need : available;
             if (toPool > 0) {
-                lpPool.depositLiquidity(toPool, rangeWidthBps, address(this));
+                _depositLp(toPool, rangeWidthBps);
+            }
+            uint256 leftover = asset.balanceOf(address(this));
+            if (leftover > 0) {
+                _depositLending(leftover);
             }
         } else if (targetLp < currentLp) {
+            // There is no partial exit in the pool interface, so leave and re-enter the target.
             lpPool.withdrawLiquidity(address(this));
             uint256 received = asset.balanceOf(address(this));
-            if (received > 0) {
-                lendingPool.deposit(received);
+            uint256 toPool = targetLp < received ? targetLp : received;
+            uint256 toLend = received - toPool;
+            if (toPool > 0) {
+                _depositLp(toPool, rangeWidthBps);
+            }
+            if (toLend > 0) {
+                _depositLending(toLend);
             }
         }
 
-        // Re-centre the range when the model asked for a different width. Re-centring means leaving the
-        // position and entering it again at the new width, which is what a range change really costs.
-        if (rangeWidthBps != currentRangeWidthBps) {
-            currentRangeWidthBps = rangeWidthBps;
-        }
-
-        currentLpShareBps = lpShareBps;
+        currentRangeWidthBps = rangeWidthBps;
+        // Report what the vault actually holds, not the target the callback asked for.
+        currentLpShareBps = lpShareBps();
+        emit PositionSynced(
+            cycleId,
+            currentLpShareBps,
+            currentRangeWidthBps,
+            lpPool.lpValue(address(this)),
+            totalValueUsd()
+        );
         emit Rebalanced(
             cycleId,
-            lpShareBps,
+            currentLpShareBps,
             rangeWidthBps,
             lpPool.lpValue(address(this)),
             totalValueUsd(),
             action,
             clampMask
         );
+    }
+
+    /* ------------------------------------------------------------------------------------------- */
+    /*                                      Internal helpers                                           */
+    /* ------------------------------------------------------------------------------------------- */
+
+    /// @dev Approve exactly what the venue is about to pull, then reset the allowance. A max
+    ///      approval would let a compromised venue drain the vault's whole balance.
+    function _depositLending(uint256 amount) internal {
+        asset.forceApprove(address(lendingPool), amount);
+        lendingPool.deposit(amount);
+        asset.forceApprove(address(lendingPool), 0);
+    }
+
+    function _depositLp(uint256 amount, uint256 rangeWidthBps) internal {
+        asset.forceApprove(address(lpPool), amount);
+        lpPool.depositLiquidity(amount, rangeWidthBps, address(this));
+        asset.forceApprove(address(lpPool), 0);
     }
 
     /* ------------------------------------------------------------------------------------------- */
