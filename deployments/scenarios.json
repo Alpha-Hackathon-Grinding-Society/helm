@@ -24,6 +24,39 @@
       "note": "25000 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
       "id": "market_maker_swap-2",
       "appliedAt": "2026-11-28T05:07:27.246227+00:00"
+    },
+    {
+      "kind": "rejected_proposal",
+      "shockBps": 0,
+      "amountUsd": 0,
+      "base": {
+        "txHash": "0x76546574a154352d1a6b902a3131bb5af966c802bc2057436f233ea484e029a1",
+        "blockNumber": 64605508
+      },
+      "cycleId": 5,
+      "note": "A well-formed proposal for spent cycle 5, posted on purpose so the contract's rejection guard is visible on chain. Not a failure of the agent.",
+      "id": "rejected_proposal-1",
+      "appliedAt": "2026-11-28T05:16:08.453233+00:00",
+      "lasna": {
+        "txHash": "0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711",
+        "blockNumber": 9432075
+      }
+    },
+    {
+      "kind": "price_shock",
+      "shockBps": 18000,
+      "amountUsd": 0,
+      "base": {
+        "txHash": "0x7500dfa2eec8d304f9f0cfbc0b49c6513c330f74ff7ab9c48454d76592a24598",
+        "blockNumber": 64605606
+      },
+      "note": "A 18000 bps price move applied to the mock pool by the operator. The contract's reaction is real; the market move is not.",
+      "id": "price_shock-1",
+      "appliedAt": "2026-11-28T05:16:28.013331+00:00",
+      "lasna": {
+        "txHash": "0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385",
+        "blockNumber": 9432093
+      }
     }
   ]
 }
