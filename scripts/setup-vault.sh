@@ -24,8 +24,19 @@ print(d['token'], d['lpPool'], d['lendingPool'], d['vault'])
 VAULT_FUNDING="100000000000000000000000"   # 100,000 USD into the vault
 MARKET_MAKER="10000000000000000000000000"  # 10,000,000 USD into the pool
 REPLAY_FUNDS="50000000000000000000000"     # 50,000 USD for the replay's market-making swaps
-AGENT_GAS="0.05ether"
-VAULT_GAS="0.15ether"
+
+# The vault pays the Reactive network for every callback it receives, and the payment comes
+# out of the vault's own ETH. The charge was measured on the first v2 run: 2.04e-6 ETH for
+# three cycles, about 0.7e-6 ETH per callback. The old 0.15 ETH reserve was two hundred
+# times the measured need, and because the vault has no ETH withdrawal path, every one of
+# those reserves was stranded on a chain the run had left behind. 0.005 ETH is about seven
+# thousand callbacks: a month of cycles at this cadence, for a hundredth of the ETH.
+VAULT_GAS="${VAULT_GAS:-0.005ether}"
+
+# The agent posts one proposal per cycle. A proposal on Base Sepolia costs about 1.6e-7 ETH,
+# so 0.02 ETH is a hundred thousand cycles of gas. Set AGENT_GAS=0 when the agent account is
+# already funded: the step is skipped instead of sending a useless zero-value transaction.
+AGENT_GAS="${AGENT_GAS:-0.02ether}"
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 tx() { cast send "$@" --rpc-url "$BASE_RPC" --private-key "$DEPLOYER_KEY" --legacy | grep -E "^(status|transactionHash)"; }
@@ -65,7 +76,11 @@ tx "$TOKEN" "mint(address,uint256)" "$DEPLOYER_ADDR" "$REPLAY_FUNDS"
 tx "$TOKEN" "approve(address,uint256)" "$LP_POOL" "$REPLAY_FUNDS"
 
 say "7. gas for the agent on Base Sepolia"
-tx "$AGENT_ADDR" --value "$AGENT_GAS"
+if [[ "$AGENT_GAS" != "0" && "$AGENT_GAS" != "0ether" ]]; then
+  tx "$AGENT_ADDR" --value "$AGENT_GAS"
+else
+  echo "skipped: the agent account is already funded"
+fi
 
 say "8. settling any callback fee the proxy already charged"
 # The proxy pulls this on its own once the vault holds ETH, but paying it explicitly means the

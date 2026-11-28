@@ -61,23 +61,33 @@ say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 tx_lasna() { cast send "$@" --rpc-url "$LASNA_RPC" --private-key "$DEPLOYER_KEY" --legacy | grep -E "^(status|transactionHash)"; }
 tx_base() { cast send "$@" --rpc-url "$BASE_RPC" --private-key "$DEPLOYER_KEY" --legacy | grep -E "^(status|transactionHash)"; }
 
+# The build comes first, and it is not optional: `scripts/verify-deployment.sh` compares the
+# runtime on the chain with the committed Foundry artifact, byte for byte outside the
+# immutable addresses. Deploying from a stale artifact would make that check fail for a
+# reason that has nothing to do with the deployment.
+say "0. building the contracts"
+(cd "$CONTRACTS" && forge build)
+
+# Each deployment prints the address, the creation block and the transaction hash. The
+# block is what the evidence collector starts from, so it is recorded rather than guessed.
+DEPLOY_JSON="$(mktemp)"
+trap 'rm -f "$DEPLOY_JSON"' EXIT
+
 deploy() {
   local target="$1"; shift
-  local out
-  out=$(cd "$CONTRACTS" && forge create "$target" \
+  (cd "$CONTRACTS" && forge create "$target" \
       --broadcast --rpc-url "$BASE_RPC" --private-key "$DEPLOYER_KEY" \
-      --legacy --json --constructor-args "$@")
-  echo "$out" | python3 -c 'import sys,json; print(json.load(sys.stdin)["deployedTo"])'
+      --legacy --json --constructor-args "$@") > "$DEPLOY_JSON"
+  python3 "$ROOT/scripts/deployment-block.py" --json "$DEPLOY_JSON" --rpc "$BASE_RPC"
 }
 
 deploy_lasna() {
   local target="$1"; shift
   local value="$1"; shift
-  local out
-  out=$(cd "$CONTRACTS" && forge create "$target" \
+  (cd "$CONTRACTS" && forge create "$target" \
       --broadcast --rpc-url "$LASNA_RPC" --private-key "$DEPLOYER_KEY" \
-      --legacy --json --value "$value" --constructor-args "$@")
-  echo "$out" | python3 -c 'import sys,json; print(json.load(sys.stdin)["deployedTo"])'
+      --legacy --json --value "$value" --constructor-args "$@") > "$DEPLOY_JSON"
+  python3 "$ROOT/scripts/deployment-block.py" --json "$DEPLOY_JSON" --rpc "$LASNA_RPC"
 }
 
 # --------------------------------------------------------------------------------------------------
@@ -106,22 +116,32 @@ fi
 # --------------------------------------------------------------------------------------------------
 say "2. deploying the Base Sepolia markets"
 TOKEN=$(deploy src/mocks/MockERC20.sol:MockERC20 "Helm USD" "HUSD" "$DEPLOYER_ADDR")
-echo "MockERC20          $TOKEN"
+TOKEN_BLOCK=$(echo "$TOKEN" | sed -n 2p)
+TOKEN=$(echo "$TOKEN" | sed -n 1p)
+echo "MockERC20          $TOKEN (block $TOKEN_BLOCK)"
 LP_POOL=$(deploy src/mocks/MockEthUsdcPool.sol:MockEthUsdcPool "$TOKEN" "$START_PRICE")
-echo "MockEthUsdcPool    $LP_POOL"
+LP_BLOCK=$(echo "$LP_POOL" | sed -n 2p)
+LP_POOL=$(echo "$LP_POOL" | sed -n 1p)
+echo "MockEthUsdcPool    $LP_POOL (block $LP_BLOCK)"
 LENDING=$(deploy src/mocks/MockLendingPool.sol:MockLendingPool "$TOKEN" "$LENDING_RATE" "$LENDING_UTIL")
-echo "MockLendingPool    $LENDING"
+LENDING_BLOCK=$(echo "$LENDING" | sed -n 2p)
+LENDING=$(echo "$LENDING" | sed -n 1p)
+echo "MockLendingPool    $LENDING (block $LENDING_BLOCK)"
 
 # --------------------------------------------------------------------------------------------------
 say "3. deploying HelmReactive on Lasna"
 # The contract starts with enough lREACT to pay the network for every cycle it reacts to.
 REACTIVE=$(deploy_lasna src/HelmReactive.sol:HelmReactive "$REACTIVE_FUNDING" "$DEPLOYER_ADDR" "$CRON_TOPIC")
-echo "HelmReactive       $REACTIVE"
+REACTIVE_BLOCK=$(echo "$REACTIVE" | sed -n 2p)
+REACTIVE=$(echo "$REACTIVE" | sed -n 1p)
+echo "HelmReactive       $REACTIVE (block $REACTIVE_BLOCK)"
 
 # --------------------------------------------------------------------------------------------------
 say "4. deploying HelmVault on Base Sepolia (callback sender pinned to the reactive contract)"
 VAULT=$(deploy src/HelmVault.sol:HelmVault "$CALLBACK_PROXY" "$REACTIVE" "$TOKEN" "$LENDING" "$LP_POOL" "$DEPLOYER_ADDR")
-echo "HelmVault          $VAULT"
+VAULT_BLOCK=$(echo "$VAULT" | sed -n 2p)
+VAULT=$(echo "$VAULT" | sed -n 1p)
+echo "HelmVault          $VAULT (block $VAULT_BLOCK)"
 
 # --------------------------------------------------------------------------------------------------
 say "5. wiring the reactive contract to the vault"
@@ -146,6 +166,13 @@ cat > "$ROOT/deployments/base-sepolia.json" <<JSON
   "lendingPool": "$LENDING",
   "vault": "$VAULT",
   "callbackProxy": "$CALLBACK_PROXY",
+  "deploymentBlock": $VAULT_BLOCK,
+  "blocks": {
+    "token": $TOKEN_BLOCK,
+    "lpPool": $LP_BLOCK,
+    "lendingPool": $LENDING_BLOCK,
+    "vault": $VAULT_BLOCK
+  },
   "limits": {
     "lpShareMinBps": $LP_MIN,
     "lpShareMaxBps": $LP_MAX,
@@ -162,6 +189,7 @@ cat > "$ROOT/deployments/base-sepolia.json" <<JSON
     "rpc": "$LASNA_RPC",
     "explorer": "https://lasna.reactscan.net/",
     "address": "$REACTIVE",
+    "deploymentBlock": $REACTIVE_BLOCK,
     "cronTopic": "$CRON_TOPIC",
     "systemContract": "0x8888888888888888888888888888888888888888"
   }
