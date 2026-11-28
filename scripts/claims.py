@@ -11,7 +11,7 @@ Each row below is read out of the artifact it describes:
 | --- | --- |
 | backtest numbers | `agent/models/metrics.json` |
 | on-chain evidence | `agent/ledger/chain-events.jsonl` |
-| the agent's own log | `agent/ledger/cycles.jsonl` |
+| the agent's own log | the file named by `deployment["ledger"]` |
 | deployed addresses | `deployments/base-sepolia.json` |
 | compiler settings | `contracts/foundry.toml` |
 | test counts | the suites, run right now |
@@ -204,6 +204,19 @@ def toolchain_versions() -> dict[str, str]:
     return versions
 
 
+def resolve_ledger(deployment: dict, root: Path = ROOT) -> Path:
+    """The agent's ledger for a deployment, named by the deployment record.
+
+    Reading a hard-coded filename reported zero answered cycles for a live run whose
+    ledger had a different name, which is exactly the kind of silent-wrong-number this
+    registry exists to prevent. A record without a ledger is an error, not a default.
+    """
+    relative = deployment.get("ledger")
+    if not relative:
+        raise ValueError("the deployment record does not name its ledger")
+    return root / relative
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "docs" / "CLAIMS.md")
@@ -213,7 +226,15 @@ def main(argv: list[str] | None = None) -> int:
     deployment = read_json(ROOT / "deployments" / "base-sepolia.json") or {}
     metrics = read_json(AGENT / "models" / "metrics.json") or {}
     chain_rows = read_jsonl(AGENT / "ledger" / "chain-events.jsonl")
-    ledger_rows = read_jsonl(AGENT / "ledger" / "cycles.jsonl")
+    # The deployment record names the agent's ledger. Reading a hard-coded filename reported
+    # zero answered cycles for a live run whose ledger had a different name, which is exactly
+    # the kind of silent-wrong-number this registry exists to prevent.
+    ledger_rel = deployment.get("ledger")
+    if not ledger_rel:
+        raise SystemExit(
+            "deployments/base-sepolia.json does not name its ledger; refusing to report 0 cycles"
+        )
+    ledger_rows = read_jsonl(resolve_ledger(deployment))
     scenarios = load_scenarios()
 
     foundry_toml = ""
@@ -525,7 +546,6 @@ def main(argv: list[str] | None = None) -> int:
     exit_row = first_where(lambda r: r.get("autonomousExit"))
     veto_row = first_where(
         lambda r: (r.get("evaluated") or {}).get("clampMask", 0) & (1 << 5)
-        and r.get("rebalanced")
     )
     timed = [r for r in full_cycles if latency_of(r) is not None]
     fastest_row = min(timed, key=latency_of) if timed else None
@@ -551,6 +571,47 @@ def main(argv: list[str] | None = None) -> int:
         opened = row.get("opened") or {}
         requested = row.get("requested") or {}
         posted = row.get("posted") or {}
+        if label == "the contract refused the proposal":
+            # The refusal is its own transaction, and the proposal that was refused is the
+            # operator's scripted one, not the cycle's normal answer. Showing the cycle's
+            # ordinary verdict here would point a reader at a transaction that says the
+            # opposite of the label.
+            rejected = row.get("rejected") or {}
+            scripted = next(
+                (
+                    s
+                    for s in scenarios
+                    if s.get("kind") == "rejected_proposal"
+                    and s.get("cycleId") == row.get("cycleId")
+                ),
+                None,
+            )
+            posted_hash = ((scripted or {}).get("base") or {}).get("txHash") or posted.get("txHash")
+            reason = ", ".join(rejected.get("reasonNames", [])) or "refused"
+            add(
+                f"| {label} | {row.get('cycleId')} "
+                f"| {link_of(opened.get('txHash'), lasna_explorer)} "
+                f"| {link_of(requested.get('txHash'), base_explorer)} "
+                f"| {link_of(posted_hash, base_explorer)} "
+                f"| {link_of(rejected.get('txHash'), lasna_explorer)} "
+                f"| refused: {reason} · {link_of(rejected.get('txHash'), lasna_explorer)} |"
+            )
+            continue
+        if label == "the contract acted with no proposal":
+            # The AutonomousExit is emitted on Lasna; the vault's withdrawal is the Base
+            # callback. Both are shown, because one is the decision and the other is the money.
+            exit_event = row.get("autonomousExit") or {}
+            callback = row.get("rebalanced") or {}
+            decision = (
+                f"autonomous exit at {exit_event.get('volBps')} bps of volatility, "
+                "no proposal involved"
+            )
+            add(
+                f"| {label} | {row.get('cycleId')} | — | — | — "
+                f"| {link_of(exit_event.get('txHash'), lasna_explorer)} "
+                f"| {decision} · {link_of(callback.get('txHash'), base_explorer)} |"
+            )
+            continue
         judged = row.get("evaluated") or row.get("rejected") or {}
         result = (
             row.get("rebalanced")

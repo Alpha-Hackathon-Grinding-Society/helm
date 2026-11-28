@@ -161,6 +161,7 @@ cat > "$ROOT/deployments/base-sepolia.json" <<JSON
   "explorer": "https://sepolia.basescan.org",
   "deployer": "$DEPLOYER_ADDR",
   "agent": "$AGENT_ADDR",
+  "ledger": "agent/ledger/cycles-v2.jsonl",
   "token": "$TOKEN",
   "lpPool": "$LP_POOL",
   "lendingPool": "$LENDING",

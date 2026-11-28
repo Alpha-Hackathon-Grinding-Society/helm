@@ -23,7 +23,22 @@ WATCHDOG_LOG="$LOG_DIR/watchdog.log"
 PID_FILE="$LOG_DIR/agent.pid"
 LOCK_FILE="$LOG_DIR/agent.lock"
 PYTHON="$ROOT/agent/.venv/bin/python"
-LEDGER="${HELM_LEDGER:-$ROOT/agent/ledger/cycles-v2.jsonl}"
+# The deployment record names the agent's ledger, so the supervisor and the evidence
+# generators cannot disagree about which file is the run's record. HELM_LEDGER overrides.
+if [[ -n "${HELM_LEDGER:-}" ]]; then
+  LEDGER="$HELM_LEDGER"
+else
+  LEDGER="$(python3 - "$ROOT/deployments/base-sepolia.json" <<'PY'
+import json, sys
+record = json.load(open(sys.argv[1]))
+ledger = record.get("ledger")
+if not ledger:
+    raise SystemExit("the deployment record does not name its ledger")
+print(ledger)
+PY
+)" || { printf 'cannot resolve the ledger path from the deployment record\n' >&2; exit 1; }
+  [[ "$LEDGER" = /* ]] || LEDGER="$ROOT/$LEDGER"
+fi
 RESTART_DELAY="${RESTART_DELAY:-10}"
 
 mkdir -p "$LOG_DIR"

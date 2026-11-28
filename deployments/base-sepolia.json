@@ -5,6 +5,7 @@
   "explorer": "https://sepolia.basescan.org",
   "deployer": "0x2B60BeD9D2a873813e5b334ecD8AAe10ac443De4",
   "agent": "0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682",
+  "ledger": "agent/ledger/cycles-v2.jsonl",
   "token": "0x741C2e0bF2C2B995e30Fe0DC9bDa95894a1922A4",
   "lpPool": "0x18191E5e0Ec17F02cAb661B988Ca18B87423A832",
   "lendingPool": "0x7567278Bdd40d967991e02464409407c1E8E2caf",
