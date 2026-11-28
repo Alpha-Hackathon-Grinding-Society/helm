@@ -106,6 +106,7 @@ contract HelmReactive is AbstractReactive {
     uint256 public constant TOPIC_LIMITS = uint256(keccak256("LimitsUpdated(uint256,uint256,uint256,uint256,uint256,uint256,uint256,uint256)"));
     uint256 public constant TOPIC_PAUSED = uint256(keccak256("Paused(address,bool)"));
     uint256 public constant TOPIC_AGENT = uint256(keccak256("AgentChanged(address,address)"));
+    uint256 public constant TOPIC_POSITION = uint256(keccak256("PositionSynced(uint256,uint256,uint256,uint256,uint256)"));
 
     /// @notice Owner of this contract. It can wire the vault and tune the economic parameters.
     address public owner;
@@ -169,6 +170,10 @@ contract HelmReactive is AbstractReactive {
         uint256 indexed cycleId, uint256 volErrBps, uint256 rateErrBps, uint256 realizedVolBps, uint256 realizedRateBps
     );
     event MarketObserved(uint256 priceE18, uint256 volBps, uint256 rateBps, uint256 feeAprBps);
+    /// @notice The enforcer mirrored a confirmed position from the vault.
+    event PositionMirrored(uint256 indexed cycleId, uint256 lpShareBps, uint256 rangeWidthBps);
+    /// @notice A callback could not be confirmed after the bounded retries.
+    event ExecutionUnresolved(uint256 indexed cycleId, uint256 attempts);
 
     /* ------------------------------------------------------------------------------------------- */
     /*                                          Errors                                                  */
@@ -236,6 +241,21 @@ contract HelmReactive is AbstractReactive {
     /// @notice Cycles that have already been spent.
     mapping(uint256 => bool) public executedCycles;
 
+    /// @notice The execution waiting for a PositionSynced confirmation. Zero means none.
+    uint256 public pendingExecutionCycleId;
+    /// @notice When the current execution attempt was requested.
+    uint256 public pendingExecutionAt;
+    /// @notice How many times the execution has been retried after the first attempt.
+    uint256 public pendingExecutionAttempts;
+    /// @notice The LP share the pending execution asked the vault to hold.
+    uint256 public pendingTargetLpShareBps;
+    /// @notice The range width the pending execution asked the vault to use.
+    uint256 public pendingTargetRangeWidthBps;
+    /// @notice The action carried by the pending execution.
+    uint8 public pendingExecutionAction;
+    /// @notice The clamp mask carried by the pending execution.
+    uint8 public pendingExecutionClampMask;
+
     /// @notice Running sum of absolute volatility forecast errors, in basis points.
     uint256 public volMaeAccum;
     /// @notice Running sum of absolute rate forecast errors, in basis points.
@@ -275,7 +295,8 @@ contract HelmReactive is AbstractReactive {
     /// @notice Point the contract at the vault and its markets, and subscribe to their events.
     /// @dev The subscriptions are pinned to these exact addresses. A proposal from any other contract
     ///      can never reach this code path.
-    function configure(address vault_, address lpPool_, address lendingPool_) external onlyOwner {        if (vault != address(0)) revert AlreadyConfigured();
+    function configure(address vault_, address lpPool_, address lendingPool_) external onlyOwner {
+        if (vault != address(0)) revert AlreadyConfigured();
         if (vault_ == address(0) || lpPool_ == address(0) || lendingPool_ == address(0)) revert NotConfigured();
 
         vault = vault_;
@@ -289,6 +310,7 @@ contract HelmReactive is AbstractReactive {
         SYSTEM.subscribe(DEST_CHAIN_ID, vault_, TOPIC_LIMITS, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(DEST_CHAIN_ID, vault_, TOPIC_PAUSED, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
         SYSTEM.subscribe(DEST_CHAIN_ID, vault_, TOPIC_AGENT, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
+        SYSTEM.subscribe(DEST_CHAIN_ID, vault_, TOPIC_POSITION, REACTIVE_IGNORE, REACTIVE_IGNORE, REACTIVE_IGNORE);
 
         emit VaultConfigured(vault_, lpPool_, lendingPool_);
     }
@@ -395,6 +417,8 @@ contract HelmReactive is AbstractReactive {
             _onPaused(log_);
         } else if (t0 == TOPIC_AGENT) {
             _onAgent(log_);
+        } else if (t0 == TOPIC_POSITION) {
+            _onPosition(log_);
         } else if (t0 == cronTopic) {
             _onCron(log_);
         }
@@ -435,7 +459,10 @@ contract HelmReactive is AbstractReactive {
         emit MarketObserved(price, volBps, rateBps, feeAprBps());
 
         // Layer 2: the contract acts on its own, without the model, when the market gets violent.
-        if (limitsSet && !paused && volBps > limits.volExitLevelBps && currentLpShareBps > 0) {
+        // While an exit is already pending, another breach must not open a second exit cycle.
+        bool exitPending =
+            pendingExecutionCycleId != 0 && pendingExecutionAction == HelmAction.AUTONOMOUS_EXIT;
+        if (limitsSet && !paused && volBps > limits.volExitLevelBps && currentLpShareBps > 0 && !exitPending) {
             _autonomousExit(volBps);
         }
     }
@@ -549,6 +576,31 @@ contract HelmReactive is AbstractReactive {
         emit AgentMirrored(agent);
     }
 
+    /// @dev The vault confirmed its position. This is the only place the mirror moves.
+    function _onPosition(LogRecord calldata log_) internal {
+        if (log_.contractAddress != vault) return;
+        uint256 cid = log_.topic1;
+        (uint256 lpShare, uint256 rangeWidth,,) = abi.decode(log_.data, (uint256, uint256, uint256, uint256));
+
+        currentLpShareBps = lpShare;
+        currentRangeWidthBps = rangeWidth;
+
+        if (cid == pendingExecutionCycleId) {
+            _clearPendingExecution();
+        }
+        emit PositionMirrored(cid, lpShare, rangeWidth);
+    }
+
+    function _clearPendingExecution() internal {
+        pendingExecutionCycleId = 0;
+        pendingExecutionAt = 0;
+        pendingExecutionAttempts = 0;
+        pendingTargetLpShareBps = 0;
+        pendingTargetRangeWidthBps = 0;
+        pendingExecutionAction = 0;
+        pendingExecutionClampMask = 0;
+    }
+
     /* ------------------------------------------------------------------------------------------- */
     /*                                      Cycle lifecycle                                            */
     /* ------------------------------------------------------------------------------------------- */
@@ -556,6 +608,30 @@ contract HelmReactive is AbstractReactive {
     /// @dev Cron tick: open a cycle if the user has approved an envelope and the cooldown is over.
     function _onCron(LogRecord calldata) internal {
         if (vault == address(0) || !limitsSet || paused) return;
+
+        // An execution the vault has not confirmed yet is retried before a new cycle opens.
+        // The retry is bounded: after three attempts the execution is written off loudly, so
+        // a permanently failing callback cannot freeze the loop for ever.
+        if (pendingExecutionCycleId != 0) {
+            if (block.timestamp <= pendingExecutionAt + limits.freshnessSec) return;
+
+            if (pendingExecutionAttempts < 3) {
+                pendingExecutionAttempts += 1;
+                pendingExecutionAt = block.timestamp;
+                _requestRebalance(
+                    pendingExecutionCycleId,
+                    pendingTargetLpShareBps,
+                    pendingTargetRangeWidthBps,
+                    pendingExecutionAction,
+                    pendingExecutionClampMask
+                );
+                return;
+            }
+
+            emit ExecutionUnresolved(pendingExecutionCycleId, pendingExecutionAttempts);
+            _clearPendingExecution();
+        }
+
         if (pendingCycleId != 0) {
             // A cycle the model never answered must not freeze the fund manager. When its freshness
             // window closes, the cycle is written off and a new one is opened.
@@ -665,8 +741,17 @@ contract HelmReactive is AbstractReactive {
         executedCycles[cid] = true;
         pendingCycleId = 0;
         lastExecutedCycleId = cid;
-        currentLpShareBps = finalLp;
-        currentRangeWidthBps = finalRange;
+
+        // The mirror does not move here. The callback can fail, and an optimistic mirror would
+        // make the enforcer believe in a position the vault never took. PositionSynced is the
+        // only confirmation that moves it.
+        pendingExecutionCycleId = cid;
+        pendingExecutionAt = block.timestamp;
+        pendingExecutionAttempts = 0;
+        pendingTargetLpShareBps = finalLp;
+        pendingTargetRangeWidthBps = finalRange;
+        pendingExecutionAction = HelmAction.FROM_MODEL;
+        pendingExecutionClampMask = clampMask;
 
         _storeForecast(cid, forecastVolBps, forecastYieldBps);
 
@@ -679,7 +764,14 @@ contract HelmReactive is AbstractReactive {
         pendingCycleId = 0;
         executedCycles[cid] = true;
         lastExecutedCycleId = cid;
-        currentLpShareBps = 0;
+
+        pendingExecutionCycleId = cid;
+        pendingExecutionAt = block.timestamp;
+        pendingExecutionAttempts = 0;
+        pendingTargetLpShareBps = 0;
+        pendingTargetRangeWidthBps = currentRangeWidthBps;
+        pendingExecutionAction = HelmAction.AUTONOMOUS_EXIT;
+        pendingExecutionClampMask = HelmClamp.VOLATILITY_EXIT;
 
         emit AutonomousExit(cid, volBps, currentRangeWidthBps, block.timestamp);
         _requestRebalance(cid, 0, currentRangeWidthBps, HelmAction.AUTONOMOUS_EXIT, HelmClamp.VOLATILITY_EXIT);

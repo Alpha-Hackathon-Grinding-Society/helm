@@ -112,6 +112,8 @@ contract HelmVault is AbstractCallback {
     error InvalidAgent();
     error ZeroAmount();
     error AmountTooLarge(uint256 amount, uint256 total);
+    error InvalidShare(uint256 lpShareBps);
+    error InvalidRange(uint256 rangeWidthBps);
 
     /* ------------------------------------------------------------------------------------------- */
     /*                                       Storage                                                   */
@@ -367,6 +369,22 @@ contract HelmVault is AbstractCallback {
         // Callbacks can arrive out of order or be retried after a delay. A cycle older than the
         // last executed one must never overwrite the newer position.
         if (cycleId <= lastExecutedCycleId) revert StaleCycle(cycleId, lastExecutedCycleId);
+
+        // The enforcer applies the envelope, but the vault holds the money. Checking the same
+        // envelope here makes one enforcer bug non-catastrophic. A zero LP share is always
+        // allowed: it is the safety exit.
+        if (limitsSet) {
+            if (
+                lpShareBps_ != 0
+                    && (lpShareBps_ < limits.lpShareMinBps || lpShareBps_ > limits.lpShareMaxBps)
+            ) {
+                revert InvalidShare(lpShareBps_);
+            }
+            if (rangeWidthBps < limits.rangeWidthMinBps || rangeWidthBps > limits.rangeWidthMaxBps) {
+                revert InvalidRange(rangeWidthBps);
+            }
+        }
+
         usedCycleId[cycleId] = true;
         lastExecutedCycleId = cycleId;
 

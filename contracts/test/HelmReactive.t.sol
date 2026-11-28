@@ -210,6 +210,38 @@ contract HelmReactiveTest is Test {
         vault.rebalance(address(helm), cid, lp, rangeWidth, action, mask);
     }
 
+    /// @dev The vault's confirmation, as the Reactive network would deliver it.
+    function _position(uint256 cid, uint256 lpShare, uint256 rangeWidth)
+        internal
+        view
+        returns (IReactive.LogRecord memory)
+    {
+        return _log(address(vault), helm.TOPIC_POSITION(), cid, 0, abi.encode(lpShare, rangeWidth, 0, 0));
+    }
+
+    function _deliverPosition(uint256 cid, uint256 lpShare, uint256 rangeWidth) internal {
+        _deliver(_position(cid, lpShare, rangeWidth));
+    }
+
+    /// @dev Execute a rebalance and feed the vault's own PositionSynced log back to the enforcer.
+    ///      This exercises the real event encoding, not a hand-built mirror value.
+    function _executeAndMirror(uint256 cid, uint256 lp, uint256 rangeWidth, uint8 action, uint8 mask) internal {
+        vm.recordLogs();
+        _executeVaultRebalance(cid, lp, rangeWidth, action, mask);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+
+        bool found;
+        for (uint256 i = 0; i < logs.length; i++) {
+            if (logs[i].emitter == address(vault) && uint256(logs[i].topics[0]) == helm.TOPIC_POSITION()) {
+                _deliver(
+                    _log(address(vault), helm.TOPIC_POSITION(), uint256(logs[i].topics[1]), 0, logs[i].data)
+                );
+                found = true;
+            }
+        }
+        assertTrue(found, "the vault did not emit PositionSynced");
+    }
+
     /* ------------------------------------------------------------------------------------------- */
     /*                                  Market and vault plumbing                                     */
     /* ------------------------------------------------------------------------------------------- */
@@ -351,10 +383,108 @@ contract HelmReactiveTest is Test {
         vm.expectEmit(true, true, true, true, address(helm));
         emit HelmReactive.ProposalEvaluated(1, 3000, 3000, 1000, 1000, HelmClamp.NONE, block.timestamp);
         _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
-
+        _deliverPosition(1, 3000, 1000);
         assertEq(helm.currentLpShareBps(), 3000);
         assertEq(helm.pendingCycleId(), 0);
         assertTrue(helm.executedCycles(1));
+    }
+
+    function test_APendingExecutionIsRetriedAfterTheFreshnessWindow() public {
+        _setLimits(1000, 6000, 500, 4000, 60, 1_000_000, 200, 600);
+        _observeHealthyMarket();
+        _deliver(_cron());
+        _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
+
+        MockSystem live = MockSystem(SYSTEM);
+        uint256 before = live.requestCount();
+
+        // Inside the freshness window the enforcer waits for the confirmation.
+        vm.warp(block.timestamp + 300);
+        _deliver(_cron());
+        assertEq(live.requestCount(), before, "the execution was retried before the window closed");
+
+        // After it, the same execution is requested again.
+        vm.warp(block.timestamp + 301);
+        _deliver(_cron());
+        assertEq(live.requestCount(), before + 1, "the unconfirmed execution was not retried");
+        assertEq(helm.pendingExecutionAttempts(), 1);
+        assertEq(live.payloadSelector(before), HelmVault.rebalance.selector);
+
+        (,,, bytes memory args) = live.requestAt(before);
+        (address slot, uint256 cid, uint256 lp, uint256 rangeWidth,,) =
+            abi.decode(args, (address, uint256, uint256, uint256, uint8, uint8));
+        assertEq(slot, address(0));
+        assertEq(cid, 1);
+        assertEq(lp, 3000);
+        assertEq(rangeWidth, 1000);
+
+        // The loop did not open a new cycle behind the unresolved execution.
+        assertEq(helm.cycleId(), 1);
+    }
+
+    function test_AnExecutionIsWrittenOffAfterThreeRetries() public {
+        _setLimits(1000, 6000, 500, 4000, 60, 1_000_000, 200, 600);
+        _observeHealthyMarket();
+        _deliver(_cron());
+        _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
+
+        for (uint256 i = 1; i <= 3; i++) {
+            vm.warp(block.timestamp + 601);
+            _deliver(_cron());
+            assertEq(helm.pendingExecutionAttempts(), i);
+        }
+
+        vm.warp(block.timestamp + 601);
+        vm.expectEmit(true, true, true, true, address(helm));
+        emit HelmReactive.ExecutionUnresolved(1, 3);
+        _deliver(_cron());
+
+        assertEq(helm.pendingExecutionCycleId(), 0, "the execution was not written off");
+        assertEq(helm.cycleId(), 2, "the loop did not resume after the write-off");
+    }
+
+    function test_AnOwnerPositionSyncMovesTheMirrorButDoesNotClearAPendingCycle() public {
+        _setLimits(1000, 6000, 500, 4000, 60, 1_000_000, 200, 600);
+        _observeHealthyMarket();
+        _deliver(_cron());
+        _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
+        assertEq(helm.pendingExecutionCycleId(), 1);
+
+        // An owner withdrawal emits PositionSynced with cycleId 0. It is a real position, so the
+        // mirror follows it, but it says nothing about the enforcer's cycle 1.
+        _deliverPosition(0, 500, 1000);
+        assertEq(helm.currentLpShareBps(), 500);
+        assertEq(helm.pendingExecutionCycleId(), 1, "an owner action cleared the pending cycle");
+    }
+
+    function test_ASecondVolatilityBreachDoesNotOpenASecondExitWhileOneIsPending() public {
+        _setLimits(1000, 6000, 500, 4000, 60, 100, 200, 600);
+        _observeHealthyMarket();
+        _deliver(_cron());
+        _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
+        _deliverPosition(1, 3000, 1000);
+
+        _deliver(_swap(lpPool.priceE18() * 130 / 100, 0));
+        assertEq(helm.cycleId(), 2);
+        assertEq(helm.pendingExecutionCycleId(), 2);
+
+        vm.recordLogs();
+        _deliver(_swap(lpPool.priceE18() * 130 / 100, 0));
+
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i = 0; i < logs.length; i++) {
+            assertTrue(
+                !(logs[i].emitter == address(helm) && logs[i].topics[0] == HelmReactive.AutonomousExit.selector),
+                "a second exit opened while one was pending"
+            );
+        }
+        assertEq(helm.cycleId(), 2, "a second exit cycle opened");
+        assertEq(helm.pendingExecutionCycleId(), 2);
+
+        // Once the exit is confirmed there is no LP left, so a further breach opens no cycle.
+        _deliverPosition(2, 0, 1000);
+        _deliver(_swap(lpPool.priceE18() * 130 / 100, 0));
+        assertEq(helm.cycleId(), 2);
     }
 
     function test_ProposalFromAStrangerIsRejected() public {
@@ -446,6 +576,9 @@ contract HelmReactiveTest is Test {
         vm.expectEmit(true, true, true, true, address(helm));
         emit HelmReactive.ProposalEvaluated(1, 9000, 6000, 1000, 1000, HelmClamp.LP_ABOVE_MAX, block.timestamp);
         _deliver(_proposal(agent, 1, 9000, 1000, 100, 300));
+        assertEq(helm.currentLpShareBps(), 0, "the mirror moved before the vault confirmed");
+
+        _deliverPosition(1, 6000, 1000);
         assertEq(helm.currentLpShareBps(), 6000);
     }
 
@@ -457,6 +590,9 @@ contract HelmReactiveTest is Test {
         vm.expectEmit(true, true, true, true, address(helm));
         emit HelmReactive.ProposalEvaluated(1, 100, 1000, 1000, 1000, HelmClamp.LP_BELOW_MIN, block.timestamp);
         _deliver(_proposal(agent, 1, 100, 1000, 100, 300));
+        assertEq(helm.currentLpShareBps(), 0, "the mirror moved before the vault confirmed");
+
+        _deliverPosition(1, 1000, 1000);
         assertEq(helm.currentLpShareBps(), 1000);
     }
 
@@ -468,6 +604,7 @@ contract HelmReactiveTest is Test {
         vm.expectEmit(true, true, true, true, address(helm));
         emit HelmReactive.ProposalEvaluated(1, 3000, 3000, 9000, 4000, HelmClamp.RANGE_ABOVE_MAX, block.timestamp);
         _deliver(_proposal(agent, 1, 3000, 9000, 100, 300));
+        _deliverPosition(1, 3000, 4000);
 
         vm.warp(block.timestamp + 3600);
         _deliver(_cron());
@@ -492,6 +629,7 @@ contract HelmReactiveTest is Test {
         _observeHealthyMarket();
         _deliver(_cron());
         _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
+        _deliverPosition(1, 3000, 1000);
         assertEq(helm.currentLpShareBps(), 3000);
 
         vm.warp(block.timestamp + 3600);
@@ -513,6 +651,7 @@ contract HelmReactiveTest is Test {
         _observeHealthyMarket();
         _deliver(_cron());
         _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
+        _deliverPosition(1, 3000, 1000);
         assertEq(helm.currentLpShareBps(), 3000);
 
         // a violent move: the price jumps by a third in one print
@@ -520,7 +659,9 @@ contract HelmReactiveTest is Test {
         vm.recordLogs();
         _deliver(_swap(violentPrice, 0));
 
-        assertEq(helm.currentLpShareBps(), 0, "the contract did not pull out of LP by itself");
+        // The exit has been requested but not confirmed, so the mirror still shows the old position.
+        assertEq(helm.currentLpShareBps(), 3000, "the mirror moved before the exit was confirmed");
+        assertEq(helm.pendingExecutionCycleId(), 2);
         assertEq(helm.lastExecutedCycleId(), 2);
 
         // the exit is on the record
@@ -534,6 +675,10 @@ contract HelmReactiveTest is Test {
             }
         }
         assertTrue(found, "no AutonomousExit event was emitted");
+
+        _deliverPosition(2, 0, 1000);
+        assertEq(helm.currentLpShareBps(), 0, "the confirmed exit did not reach the mirror");
+        assertEq(helm.pendingExecutionCycleId(), 0);
     }
 
     function test_EconomicVetoKeepsTheVaultOutOfLp() public {
@@ -547,6 +692,10 @@ contract HelmReactiveTest is Test {
         emit HelmReactive.ProposalEvaluated(1, 3000, 0, 1000, 1000, expected, block.timestamp);
         _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
         assertEq(helm.currentLpShareBps(), 0);
+
+        // The vault confirms the zero position; the mirror clears the pending execution.
+        _deliverPosition(1, 0, 1000);
+        assertEq(helm.pendingExecutionCycleId(), 0);
     }
 
     function test_EconomicVetoDoesNotFireWhenFeesBeatLending() public {
@@ -559,6 +708,9 @@ contract HelmReactiveTest is Test {
         vm.expectEmit(true, true, true, true, address(helm));
         emit HelmReactive.ProposalEvaluated(1, 3000, 3000, 1000, 1000, expected, block.timestamp);
         _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
+        assertEq(helm.currentLpShareBps(), 0, "the mirror moved before the vault confirmed");
+
+        _deliverPosition(1, 3000, 1000);
         assertEq(helm.currentLpShareBps(), 3000);
     }
 
@@ -572,6 +724,7 @@ contract HelmReactiveTest is Test {
         _deliver(_cron());
         // the model forecasts 400 bps of volatility and a 250 bps fee yield
         _deliver(_proposal(agent, 1, 3000, 1000, 400, 250));
+        _deliverPosition(1, 3000, 1000);
 
         vm.warp(block.timestamp + 3600);
         _deliver(_rate(350));
@@ -604,13 +757,16 @@ contract HelmReactiveTest is Test {
         _deliver(_cron());
         _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
 
-        // the reactive contract asked for this rebalance; deliver it as the proxy would
-        _executeVaultRebalance(1, 3000, 1000, HelmAction.FROM_MODEL, HelmClamp.NONE);
+        // the reactive contract asked for this rebalance; deliver it as the proxy would, then
+        // feed the vault's own confirmation back to the enforcer
+        _executeAndMirror(1, 3000, 1000, HelmAction.FROM_MODEL, HelmClamp.NONE);
 
         uint256 total = vault.totalValueUsd();
         assertApproxEqAbs(total, 100e18, 1e16, "the vault lost value");
         assertApproxEqAbs(vault.lpShareBps(), 3000, 5, "the LP share is not 30%");
         assertGt(lpPool.lpValue(address(vault)), 0, "no liquidity was actually supplied");
+        assertEq(helm.currentLpShareBps(), vault.currentLpShareBps(), "the mirror disagrees with the vault");
+        assertEq(helm.pendingExecutionCycleId(), 0);
     }
 
     function test_AutonomousExitMovesRealFundsOutOfThePool() public {
@@ -620,14 +776,15 @@ contract HelmReactiveTest is Test {
 
         _deliver(_cron());
         _deliver(_proposal(agent, 1, 3000, 1000, 100, 300));
-        _executeVaultRebalance(1, 3000, 1000, HelmAction.FROM_MODEL, HelmClamp.NONE);
+        _executeAndMirror(1, 3000, 1000, HelmAction.FROM_MODEL, HelmClamp.NONE);
         assertGt(lpPool.lpValue(address(vault)), 0);
 
         _deliver(_swap(START_PRICE * 130 / 100, 0));
-        _executeVaultRebalance(2, 0, 1000, HelmAction.AUTONOMOUS_EXIT, HelmClamp.VOLATILITY_EXIT);
+        _executeAndMirror(2, 0, 1000, HelmAction.AUTONOMOUS_EXIT, HelmClamp.VOLATILITY_EXIT);
 
         assertEq(lpPool.lpValue(address(vault)), 0, "the LP position was not closed");
         assertApproxEqAbs(vault.lendingShareBps(), 10_000, 5, "the funds did not go back to lending");
+        assertEq(helm.currentLpShareBps(), 0, "the mirror did not follow the confirmed exit");
     }
 
     /// @dev The live envelope: a 100,000 USD vault, a 40% cap and a 4,000 bps band. This is the
@@ -651,5 +808,9 @@ contract HelmReactiveTest is Test {
         assertApproxEqAbs(vault.lpShareBps(), 4000, 5, "the LP share is not 40%");
         assertGt(lpPool.lpValue(address(vault)), 0, "no liquidity was actually supplied");
         assertGt(vault.lendingShareBps(), 0, "the rest of the vault is not in lending");
+
+        // The same position, confirmed back to the enforcer, is what the mirror must hold.
+        _deliverPosition(1, vault.currentLpShareBps(), vault.currentRangeWidthBps());
+        assertEq(helm.currentLpShareBps(), vault.currentLpShareBps());
     }
 }

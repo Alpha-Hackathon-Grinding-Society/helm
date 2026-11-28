@@ -243,4 +243,29 @@ contract HelmVaultTest is Test {
 
         assertApproxEqAbs(lpPool.lpValue(address(vault)), 400e18, 1);
     }
+
+    /* ------------------------------------------------------------------------------------------- */
+    /*                                  Vault-local envelope check                                    */
+    /* ------------------------------------------------------------------------------------------- */
+
+    /// @dev The enforcer applies the envelope first, but the vault holds the money. A bug in the
+    ///      enforcer must not be able to move the position outside the envelope the owner signed.
+    function test_TheVaultRejectsACallbackOutsideItsOwnLimits() public {
+        _deposit(1_000e18);
+        vm.prank(owner);
+        vault.setLimits(1_000, 6_000, 500, 4_000, 60, 1_000_000, 200, 600);
+
+        vm.prank(helm);
+        vm.expectRevert(abi.encodeWithSelector(HelmVault.InvalidShare.selector, 9_000));
+        vault.rebalance(helm, 1, 9_000, 2_000, 0, 0);
+
+        vm.prank(helm);
+        vm.expectRevert(abi.encodeWithSelector(HelmVault.InvalidRange.selector, 9_000));
+        vault.rebalance(helm, 1, 3_000, 9_000, 0, 0);
+
+        // A zero LP share is always allowed: it is the safety exit.
+        vm.prank(helm);
+        vault.rebalance(helm, 1, 0, 2_000, 0, 0);
+        assertEq(vault.currentLpShareBps(), 0);
+    }
 }
