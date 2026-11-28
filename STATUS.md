@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: 2026-11-28 05:55 UTC (Step 8 complete; judge run #1 scored 14/20)
+Last updated: 2026-11-28 07:10 UTC (Step 9 complete and deployed; judge run #1 scored 14/20)
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -18,10 +18,34 @@ Usefulness, Craft (1–5 each, equal weight).
 | 5 | Keys: C10 (new v2 deployer/agent) | done | `754815f` | key store at `~/.helm/keys`; nothing secret in the tree |
 | 6 | Redeploy v2 (vault, enforcer, Lasna reactive) | done | `fd79915`, `b2e6ed4` | 21/21 chain checks in `scripts/verify-deployment.sh` |
 | 7 | Restart agent + watchdog against v2 | done | `6fafcc6` | agent PID 29805 under supervisor 29794, up since 03:18:05 UTC |
-| 8 | Honesty: C9, H10–H12, evidence at HEAD | **done** | `f92efeb`, `a40b45a`, `19195fc`, `3cbd702`, `feea2ce`, `fca190f`, `08a67a3`, `ce00f7b` | scenario registry; evidence regenerated at HEAD with block ranges; claims link the real transactions |
-| 9 | Dashboard: stale/scripted labels, one source of truth | **next** | — | — |
-| 10 | Backtest: all four strategies, honest comparison | todo | — | — |
+| 8 | Honesty: C9, H10–H12, evidence at HEAD | done | `f92efeb`, `a40b45a`, `19195fc`, `3cbd702`, `feea2ce`, `fca190f`, `08a67a3`, `ce00f7b` | scenario registry; evidence regenerated at HEAD with block ranges; claims link the real transactions |
+| 9 | Dashboard: stale/scripted labels, one source of truth | **done** | `973c688` | live at <https://helm-dashboard-six.vercel.app>; 8 dashboard tests; unauthenticated 200 on `/`, `/cycles`, `/policy`, `/backtest`, `/proof.json` |
+| 10 | Backtest: all four strategies, honest comparison | **next** | — | — |
 | 11 | Remaining Medium/Low audit items | todo | — | — |
+
+### Step 9, in detail
+
+- The dashboard read a ledger named in the source (`agent/ledger/cycles.jsonl`) instead of the
+  one the deployment record names (`cycles-v2.jsonl`), so the live run showed as an empty
+  cycle log. The record now names the ledger and the dashboard, build script, claims
+  generator and agent all read that one name.
+- The ledger records Unix **seconds** and the page's clock is milliseconds: every timestamp
+  rendered as 1970 and the freshness check reported an age of 1.8 billion seconds. Fixed in
+  `dashboard/src/lib/format.ts`; the freshness maths is now in seconds.
+- The dashboard now shows a **stale** state (last answer age, cycles behind the chain), the
+  **scripted** state (the four operator-made moves from `deployments/scenarios.json`, matched
+  by transaction hash only), and **one source of truth**: the vault's LP share is the truth,
+  the enforcer's copy is labelled a cache.
+- New "Two decisions the contract made" panel: one clamped proposal (cycle 7, model 96.69%
+  → contract 40.00%, `ProposalClamped` Lasna `0x0ed24a…`, `Rebalanced` Base `0xca0880…`) and
+  one refused proposal (cycle 5, `CYCLE_MISMATCH`, `ProposalRejected` Lasna `0xfd2343…`),
+  each with the plain-English reason and the transaction that proves it.
+- Regression tests: `dashboard/tests/dashboard-data.test.ts` (8 tests). Against the pre-fix
+  dashboard 7 of the 8 fail; with the fix all 8 pass.
+- Deployed: Vercel deployment `dpl_4Dsic9v7gCRRJ1F7bh2npQLnTkZV` → production
+  <https://helm-dashboard-six.vercel.app>. Verified unauthenticated: `/`, `/cycles`,
+  `/policy`, `/backtest`, `/proof.json` and `/helm-demo.mp4` all 200; `/proof.json` reads the
+  v2 vault and enforcer live from the chains with no errors.
 
 ### Step 8, in detail
 
@@ -47,17 +71,21 @@ Usefulness, Craft (1–5 each, equal weight).
 - Python (`agent/`): **96 passed** (`pytest tests`, 2026-11-28).
 - Foundry (`contracts/`): **55 passed** (`forge test`, 2026-11-28) — 20 `HelmVaultTest`,
   35 `HelmReactiveTest`.
+- Dashboard (`dashboard/`): **8 passed** (`npm test`, 2026-11-28); `tsc --noEmit` and
+  `next build` clean.
 
 ## Agent
 
 - Running: PID **29805**, supervisor PID **29794**, started **2026-11-28 03:18:05 UTC**
-  (uptime 2 h 35 m at 05:55 UTC). `scripts/run-agent.sh` restarts it on crash;
+  (uptime 3 h 51 m at 07:09 UTC). `scripts/run-agent.sh` restarts it on crash;
   `agent/logs/agent.log` and `agent/logs/watchdog.log` are the two logs a judge can read.
 - Ledger: `agent/ledger/cycles-v2.jsonl` (named by `deployments/base-sepolia.json`).
 - Uptime clock starts at 03:18:05 UTC. Target ≥24 h continuous cycles, 72 h if the clock
   allows (it does: the deadline is 6+ days away).
-- The history cache is live-synced in the background: 7,814 bars, newest 2026-11-28 05:00 UTC.
-- Cycles answered: 9 full cycles of 10 opened at 05:55 UTC; every one clamped.
+- The history cache is live-synced in the background: 7,822 bars, newest 2026-11-28 07:00 UTC.
+- Cycles answered: 13 in the ledger, 14 opened on chain at 07:09 UTC. Every one the agent
+  answered was clamped by the contract (LP_ABOVE_MAX, plus the economic veto or the
+  volatility exit once the shock was live).
 
 ## Live deployment (v2 — current)
 
@@ -115,30 +143,31 @@ README, the evidence and the claims, and the dashboard must carry the same label
   Execution **5/5**, Integration **5/5**, Usefulness **2/5**, Craft **2/5**.
   Full report: `/home/unify/.config/opencode/project-notes/helm/judge/run1.md`.
   What the judge held it back for, and what is being done about it:
-  1. *The dashboard and the submission docs still describe v1* → Step 9 rebuilds the
-     dashboard against v2; `docs/SUBMISSION.md`, `docs/DEPLOYMENTS.md`, `docs/SCORING.md`
-     are regenerated from the v2 record.
+  1. *The dashboard and the submission docs still describe v1* → **the dashboard is now v2
+     and live** (Step 9, `973c688`); `docs/SUBMISSION.md`, `docs/DEPLOYMENTS.md` and
+     `docs/SCORING.md` are still to be regenerated from the v2 record in Step 10.
   2. *The gate exited 1 because the evidence artifact lagged the chain* → evidence is
      regenerated immediately before the gate is run, and the 10-full-cycle floor is met by
-     the live run rather than by weakening the check.
+     the live run rather than by weakening the check. The chain has 14 cycles now.
   3. *The flow and the shock were operator-scripted and the $126,933 is shock-inflated* →
-     labelled in the README, evidence and claims (this session); the dashboard carries the
-     same label in Step 9.
+     labelled in the README, evidence, claims and **the dashboard**.
   4. *The backtest was not independently reproduced, and Helm loses to all-lending* →
      Step 10 re-runs it from pinned data and reports every strategy's return, drawdown and
      rebalance count, including where Helm loses.
   5. *"PyTorch" and a 10-block cadence contradict the NumPy implementation and the observed
      1,000-block cadence* → the wording is corrected in the README and the docs. The model
      is a NumPy MLP; the cron fires every 1,000 Lasna blocks.
-- Run #2 after Step 8 and the Step 9/10 fixes; final run before submission. The final report
-  goes to `docs/judge-report.md`.
+- Run #2 after Steps 9 and 10; final run before submission. The final report goes to
+  `docs/judge-report.md`.
 
 ## Next action
 
-Step 9: rebuild the dashboard against v2 — read `agent/ledger/cycles-v2.jsonl` and
-`deployments/scenarios.json`, show the stale and scripted states, make the vault the single
-source of truth for the position with the enforcer labelled as a cache, and remove any card
-that contradicts another. Then Step 10 (backtest), then the judge run #2.
+Step 10: re-run the backtest from the pinned history
+(`cd agent && python -m helm_agent.train --history data/base_eth_usdc_15m.jsonl --min-trade-bps 1000`),
+report total return, worst drawdown and rebalance count for all six strategies (Helm with
+the contract rules, model alone, best-rate-now, static 50/50, all lending, all LP), state
+plainly where Helm loses to all lending, and update `docs/BENCHMARK.md`, `docs/CLAIMS.md`,
+the README and the dashboard. Then the judge run #2.
 
 ## Blockers
 
