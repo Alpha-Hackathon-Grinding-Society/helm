@@ -111,6 +111,7 @@ TX_KEYS = (
     "opened",
     "requested",
     "posted",
+    "extraPosted",
     "evaluated",
     "clamped",
     "rejected",
@@ -132,7 +133,14 @@ def scenario_for_record(record: dict, scenarios: list[dict]) -> dict | None:
     """
     hashes = set()
     for key in TX_KEYS:
-        tx = (record.get(key) or {}).get("txHash")
+        value = record.get(key)
+        if isinstance(value, list):
+            for item in value:
+                tx = (item or {}).get("txHash")
+                if tx:
+                    hashes.add(tx.lower())
+            continue
+        tx = (value or {}).get("txHash")
         if tx:
             hashes.add(tx.lower())
     if not hashes:
@@ -263,6 +271,7 @@ def build_cycles(
                 "expired": None,
                 "requested": None,
                 "posted": None,
+                "extraPosted": [],
                 "evaluated": None,
                 "rejected": None,
                 "noTrade": None,
@@ -412,16 +421,19 @@ def build_cycles(
         elif topic == PROPOSAL_POSTED_TOPIC:
             cycle_id = int(log.topics[2], 16)
             values = decode_uints(log.data, 5)
-            slot(cycle_id)["posted"] = {
-                "proposer": "0x" + log.topics[1][-40:],
-                "lpShareBps": values[0],
-                "rangeWidthBps": values[1],
-                "forecastVolBps": values[2],
-                "forecastYieldBps": values[3],
-                "proposedAt": values[4],
-                "blockNumber": log.block_number,
-                "txHash": log.transaction_hash,
-            }
+            record_posted(
+                slot(cycle_id),
+                {
+                    "proposer": "0x" + log.topics[1][-40:],
+                    "lpShareBps": values[0],
+                    "rangeWidthBps": values[1],
+                    "forecastVolBps": values[2],
+                    "forecastYieldBps": values[3],
+                    "proposedAt": values[4],
+                    "blockNumber": log.block_number,
+                    "txHash": log.transaction_hash,
+                },
+            )
         elif topic == REBALANCED_TOPIC:
             cycle_id = int(log.topics[1], 16)
             values = decode_uints(log.data, 6)
@@ -461,6 +473,21 @@ def build_cycles(
     return ordered, meta
 
 
+def record_posted(record: dict, entry: dict) -> None:
+    """Keep the cycle's proposal, and keep any later one beside it.
+
+    A cycle can receive more than one proposal: the operator posts a deliberately
+    stale one to show the refusal guard, and that proposal arrives after the agent's
+    own answer. Overwriting `posted` with it made the evidence say the agent posted
+    the scripted proposal, which is false. The first proposal stays the cycle's
+    proposal; the rest are kept in `extraPosted`, where the tables can show them.
+    """
+    if record.get("posted") is None:
+        record["posted"] = entry
+    else:
+        record.setdefault("extraPosted", []).append(entry)
+
+
 def outcome_of(record: dict) -> str:
     """What the chain did with this cycle, in one word."""
     if record["rebalanced"]:
@@ -468,10 +495,12 @@ def outcome_of(record: dict) -> str:
         return "autonomous_exit" if action == 1 else "rebalanced"
     if record["rebalanceRequested"]:
         return "rebalance_requested"
-    if record["rejected"]:
-        return "rejected"
     if record["noTrade"]:
         return "no_trade"
+    if record["rejected"]:
+        # A refusal after the cycle has already ended is a property of the later
+        # proposal, not of the cycle, so the cycle keeps the outcome it had.
+        return "rejected"
     if record["evaluated"]:
         return "evaluated"
     if record["expired"]:
@@ -683,10 +712,10 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
     )
     add("")
     add(
-        "| Cycle | Opened (Lasna) | Asked (Base) | Posted (Base) | Judged (Lasna) | Result | "
-        "Model → enforced | Clamp |"
+        "| Cycle | Opened (Lasna) | Asked (Base) | Posted (Base) | Judged (Lasna) | "
+        "Refused (Lasna) | Result | Model → enforced | Clamp |"
     )
-    add("| --- | --- | --- | --- | --- | --- | --- | --- |")
+    add("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for record in records:
         if not record["fullCycle"]:
             continue
@@ -703,12 +732,14 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             model = posted["lpShareBps"] if posted else "—"
             enforced = "—"
             clamp = ", ".join(record["rejected"]["reasonNames"])
+        refused = record.get("rejected")
         add(
             f"| {record['cycleId']} "
             f"| {link(opened['txHash'], lasna_url)} "
             f"| {link(requested['txHash'], base_url)} "
             f"| {link(posted['txHash'], base_url)} "
             f"| {link(judged['txHash'], lasna_url)} "
+            f"| {link(refused['txHash'], lasna_url) if refused else '—'} "
             f"| {record['outcome']} "
             f"| {model} → {enforced} bps "
             f"| {clamp} |"
@@ -724,8 +755,10 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
         requested = record["requested"]
         posted = record["posted"]
         judged = record["evaluated"] or record["rejected"]
-        result = None
-        result_url = base_url
+        # Every result the chain produced for this cycle, not just the first one found.
+        # A cycle can end in a no-trade and then have a later proposal refused, and
+        # showing only one of the two hides half of what happened.
+        results = []
         for key, url in (
             ("rebalanced", base_url),
             ("noTrade", lasna_url),
@@ -733,11 +766,10 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             ("expired", lasna_url),
             ("autonomousExit", lasna_url),
         ):
-            if record.get(key):
-                result = record[key]
-                result_url = url
-                break
-        result_tx = result["txHash"] if result else None
+            value = record.get(key)
+            if value and value.get("txHash"):
+                results.append(link(value["txHash"], url))
+        result_cell = " · ".join(results) if results else "—"
         add(
             f"| {record['cycleId']} "
             f"| {record['outcome']} "
@@ -745,7 +777,7 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             f"| {link(requested['txHash'] if requested else None, base_url)} "
             f"| {link(posted['txHash'] if posted else None, base_url)} "
             f"| {link(judged['txHash'] if judged else None, lasna_url)} "
-            f"| {link(result_tx, result_url)} |"
+            f"| {result_cell} |"
         )
     add("")
 

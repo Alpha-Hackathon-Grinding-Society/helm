@@ -227,6 +227,91 @@ def test_the_registry_records_what_the_cli_was_told(tmp_path: Path) -> None:
     assert record["base"] == {"txHash": "0xaa", "blockNumber": 123}
 
 
+def test_a_cycle_keeps_its_own_proposal_when_a_later_one_arrives() -> None:
+    """A second proposal for the same cycle must not overwrite the agent's own.
+
+    The operator posts a deliberately stale proposal to show the refusal guard. That
+    proposal arrives after the agent's answer, and the collector used to overwrite the
+    cycle's proposal with it — so the evidence said the agent had posted the scripted
+    proposal, which is false.
+    """
+    record = {"posted": None, "extraPosted": []}
+
+    collector.record_posted(record, {"txHash": "0x" + "11" * 32, "lpShareBps": 9000})
+    collector.record_posted(record, {"txHash": "0x" + "22" * 32, "lpShareBps": 3000})
+
+    assert record["posted"]["txHash"] == "0x" + "11" * 32
+    assert [entry["txHash"] for entry in record["extraPosted"]] == ["0x" + "22" * 32]
+
+
+def synthetic_cycle() -> dict:
+    """A cycle that ended in a no-trade and then had a later proposal refused."""
+    return {
+        "cycleId": 5,
+        "outcome": "no_trade",
+        "fullCycle": True,
+        "opened": {"txHash": "0x" + "a1" * 32, "openedAt": 1, "blockNumber": 10},
+        "requested": {"txHash": "0x" + "a2" * 32, "blockNumber": 11},
+        "posted": {"txHash": "0x" + "a3" * 32, "lpShareBps": 7815, "proposedAt": 2},
+        "extraPosted": [{"txHash": "0x" + "a4" * 32, "lpShareBps": 3000}],
+        "evaluated": {
+            "txHash": "0x" + "a5" * 32,
+            "modelLpShareBps": 7815,
+            "finalLpShareBps": 0,
+            "clampMask": 33,
+            "clampNames": ["LP_ABOVE_MAX", "ECONOMIC_VETO"],
+            "evaluatedAt": 3,
+            "blockNumber": 12,
+        },
+        "clamped": None,
+        "rejected": {
+            "txHash": "0x" + "a6" * 32,
+            "reason": 1,
+            "reasonNames": ["CYCLE_MISMATCH"],
+            "blockNumber": 13,
+        },
+        "noTrade": {
+            "txHash": "0x" + "a5" * 32,
+            "currentLpShareBps": 0,
+            "targetLpShareBps": 0,
+            "blockNumber": 12,
+        },
+        "rebalanced": None,
+        "rebalanceRequested": None,
+        "expired": None,
+        "autonomousExit": None,
+        "forecastGraded": None,
+        "scenario": None,
+    }
+
+
+def test_the_refusal_is_not_hidden_by_the_no_trade(tmp_path: Path) -> None:
+    """Both transactions the chain produced have to be in the document."""
+    out = tmp_path / "EVIDENCE.md"
+    meta = {
+        "generatedAt": "now",
+        "base": {"rpc": "x", "fromBlock": 1, "toBlock": 2},
+        "lasna": {"rpc": "y", "fromBlock": 1, "toBlock": 2},
+        "deploymentBlock": 1,
+        "reactiveDeploymentBlock": 1,
+        "scenarios": [],
+    }
+    collector.write_markdown([synthetic_cycle()], deployment(), out, meta)
+
+    text = out.read_text()
+    rows = [line for line in text.splitlines() if line.startswith("| 5 |")]
+    assert rows, "the cycle has no row in the document"
+    # The link form, not the bare hash: the full-hash table at the bottom of the
+    # document lists every transaction anyway, and it is not the table under test.
+    no_trade_tx = "0x" + "a5" * 32
+    refusal_tx = "0x" + "a6" * 32
+    no_trade_link = f"`{no_trade_tx[:8]}…`](https://lasna.example/tx/{no_trade_tx})"
+    refusal_link = f"`{refusal_tx[:8]}…`](https://lasna.example/tx/{refusal_tx})"
+    assert any(no_trade_link in row for row in rows), "the no-trade transaction is missing"
+    assert any(refusal_link in row for row in rows), "the refusal is missing from the row"
+    assert "CYCLE_MISMATCH" in text
+
+
 def test_the_committed_registry_is_well_formed() -> None:
     """The file the generators read is in the repository, so it has to parse and be checkable."""
     path = REPO_ROOT / "deployments" / "scenarios.json"
