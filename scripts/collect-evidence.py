@@ -39,6 +39,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from scenarios import KIND_NOTES, load as load_scenarios  # noqa: E402
 
 from helm_agent.chain import (  # noqa: E402
     AUTONOMOUS_EXIT_TOPIC,
@@ -102,6 +105,55 @@ def collect(client: ChainClient, address: str, topics: list[str], from_block: in
     return client.get_logs(address, [topics], from_block, to_block)
 
 
+# Every place a cycle can carry a transaction hash. A scripted scenario is attached to the
+# cycle whose transaction is the one the scenario recorded, on either chain.
+TX_KEYS = (
+    "opened",
+    "requested",
+    "posted",
+    "evaluated",
+    "clamped",
+    "rejected",
+    "noTrade",
+    "rebalanced",
+    "autonomousExit",
+    "expired",
+    "positionSynced",
+)
+
+
+def scenario_for_record(record: dict, scenarios: list[dict]) -> dict | None:
+    """The scripted scenario a cycle belongs to, if any.
+
+    The match is by transaction hash, never by time or by guesswork: a cycle is labelled
+    only when one of its own transactions is the transaction the scenario recorded. That is
+    what makes the label checkable — a reader can open the transaction and see the same
+    hash in the registry.
+    """
+    hashes = set()
+    for key in TX_KEYS:
+        tx = (record.get(key) or {}).get("txHash")
+        if tx:
+            hashes.add(tx.lower())
+    if not hashes:
+        return None
+    for scenario in scenarios:
+        for side in ("base", "lasna"):
+            tx = (scenario.get(side) or {}).get("txHash")
+            if tx and tx.lower() in hashes:
+                return {
+                    "id": scenario.get("id"),
+                    "kind": scenario.get("kind"),
+                    "shockBps": scenario.get("shockBps", 0),
+                    "amountUsd": scenario.get("amountUsd", 0),
+                    "cycleId": scenario.get("cycleId"),
+                    "note": scenario.get("note"),
+                    "base": scenario.get("base"),
+                    "lasna": scenario.get("lasna"),
+                }
+    return None
+
+
 def build_cycles(
     deployment: dict,
     lasna: ChainClient,
@@ -122,6 +174,8 @@ def build_cycles(
     """
     reactive_address = deployment["reactive"]["address"]
     vault_address = deployment["vault"]
+
+    scenarios = load_scenarios()
 
     lasna_head = lasna.block_number()
     base_head = base.block_number()
@@ -392,6 +446,7 @@ def build_cycles(
     for record in ordered:
         record["outcome"] = outcome_of(record)
         record["fullCycle"] = is_full_cycle(record)
+        record["scenario"] = scenario_for_record(record, scenarios)
 
     meta = {
         "generatedAt": datetime.now(timezone.utc).isoformat(),
@@ -401,6 +456,7 @@ def build_cycles(
         "reactiveDeploymentBlock": lasna_deployment,
         "deposits": deposits,
         "ownerPositionSyncs": owner_position_syncs,
+        "scenarios": scenarios,
     }
     return ordered, meta
 
@@ -478,6 +534,11 @@ def write_jsonl(records: list[dict], path: Path, meta: dict | None = None) -> No
 def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict | None = None) -> None:
     lasna_url = deployment["reactive"]["explorer"].rstrip("/") + "/tx/"
     base_url = deployment["explorer"].rstrip("/") + "/tx/"
+    # The scenarios are the ones this collection read, carried in the header, so the
+    # document and the machine-readable file describe the same set of operator moves.
+    scenarios = (meta or {}).get("scenarios")
+    if scenarios is None:
+        scenarios = load_scenarios()
 
     full = [r for r in records if r["fullCycle"]]
     clamped = [r for r in records if r["evaluated"] and r["evaluated"]["clampMask"]]
@@ -536,6 +597,11 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
     add(f"* **Autonomous exits (contract acted without the model):** {len(exits)}")
     add(f"* **No-trades (move below the minimum trade):** {len(no_trade)}")
     add(f"* **Cycles written off unanswered:** {len(expired)}")
+    if scenarios:
+        add(
+            f"* **Scripted scenarios recorded:** {len(scenarios)} — operator-made moves, "
+            "listed in the section below. None of them is organic market data."
+        )
     if gap:
         add(
             f"* **The longest unanswered run:** {len(gap)} cycles, "
@@ -552,6 +618,60 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             "the clearest evidence that the contract stays safe when the AI is not there."
         )
         add("")
+
+    add("## Scripted scenarios")
+    add("")
+    if not scenarios:
+        add(
+            "No scripted scenarios are recorded for this deployment. Every move below is "
+            "either organic to the mock market or the agent's own decision."
+        )
+    else:
+        add(
+            "A testnet has no organic market. The operator made the moves below on purpose, "
+            "and they are listed here so that no reader mistakes them for market data or for "
+            "strategy performance. Each one is a real transaction; the link is the check."
+        )
+        add("")
+        add("| # | What | Size | Base transaction | Contract's reaction | Why it was made |")
+        add("| --- | --- | --- | --- | --- | --- |")
+        for scenario in scenarios:
+            kind = scenario.get("kind", "unknown")
+            size = "—"
+            if kind == "price_shock":
+                size = f"{int(scenario.get('shockBps', 0)):,} bps"
+            elif kind == "market_maker_swap":
+                size = f"${int(scenario.get('amountUsd', 0)):,}"
+            elif kind == "rejected_proposal":
+                size = f"cycle {scenario.get('cycleId', '—')}"
+            base = scenario.get("base") or {}
+            lasna = scenario.get("lasna") or {}
+            add(
+                f"| {scenario.get('id', '—')} "
+                f"| {kind.replace('_', ' ')} "
+                f"| {size} "
+                f"| {link(base.get('txHash'), base_url)} "
+                f"| {link(lasna.get('txHash'), lasna_url)} "
+                f"| {KIND_NOTES.get(kind, 'A scripted action by the operator.')} |"
+            )
+        add("")
+        if any(s.get("kind") == "price_shock" for s in scenarios):
+            add(
+                "**The price shock is not a return.** It is a deliberate move applied to a mock "
+                "pool. The contract's reaction to it — the autonomous exit — is real and is the "
+                "thing being demonstrated. The price move itself is not market data, and no "
+                "performance number in this repository is computed from it."
+            )
+            add("")
+        if any(s.get("kind") == "market_maker_swap" for s in scenarios):
+            add(
+                "**The market-maker swaps are not organic flow.** The mock pool has no traders, "
+                "so the operator supplies the flow the contract measures its fee edge from. The "
+                "fees are real on chain and the contract's decision to leave lending is real, "
+                "but the flow that produced them was scripted. The backtest is the source of "
+                "truth for what the strategy would earn on real flow."
+            )
+            add("")
 
     add("## The loop, leg by leg")
     add("")
@@ -661,6 +781,17 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             f"${value:,.2f} out of a ${record['rebalanced']['totalValueUsd'] / 10**18:,.2f} "
             f"vault. Transaction: {link(record['rebalanced']['txHash'], base_url)}"
         )
+        scripted_swaps = [
+            s
+            for s in scenarios
+            if s.get("kind") == "market_maker_swap"
+            and int((s.get("base") or {}).get("blockNumber") or 0) < record["rebalanced"]["blockNumber"]
+        ]
+        if scripted_swaps:
+            add(
+                "   The fee edge this cycle acted on was measured from the scripted "
+                "market-maker swaps listed above, not from organic flow."
+            )
     else:
         add("3. **Funds actually moving.** Not observed.")
     if exits:
@@ -672,6 +803,14 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             f"user's exit level, and pulled the position to zero with no proposal in sight. "
             f"Transaction: {link(source['txHash'], lasna_url if record['autonomousExit'] else base_url)}"
         )
+        scenario = record.get("scenario")
+        if scenario and scenario.get("kind") == "price_shock":
+            add(
+                f"   The volatility that triggered this exit came from the scripted "
+                f"{int(scenario.get('shockBps', 0)):,} bps price move: "
+                f"{link((scenario.get('base') or {}).get('txHash'), base_url)}. "
+                "The contract's decision is real; the market move is not."
+            )
     else:
         add("4. **The contract acting without the model.** Not observed in this window.")
     if rejected:

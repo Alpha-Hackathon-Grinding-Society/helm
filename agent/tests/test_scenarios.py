@@ -1,0 +1,241 @@
+"""Every scripted move must be labelled everywhere it appears.
+
+The audit's finding C9 was that the documentation presented the result of a scripted
+18,000 bps price move as if it were the system's own performance. A disclaimer in one
+place is not a fix: the label has to travel with the number, so that the README, the
+evidence file, the claims registry and the dashboard all say the same thing about the same
+transaction.
+
+The mechanism is a registry, `deployments/scenarios.json`, written by the scripts that
+apply a scenario and read by every generator. These tests pin the two halves:
+
+  * the registry itself: appending, linking the contract's reaction, and looking a
+    transaction up;
+  * the collector's labelling: a cycle is marked as scripted only when one of its own
+    transaction hashes is the hash the registry recorded, and the evidence document
+    carries the disclosure whether or not a cycle matched.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = REPO_ROOT / "scripts"
+COLLECT_PATH = SCRIPTS / "collect-evidence.py"
+SCENARIOS_PATH = SCRIPTS / "scenarios.py"
+
+sys.path.insert(0, str(REPO_ROOT / "agent"))
+sys.path.insert(0, str(SCRIPTS))
+
+
+def load_module(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+scenarios = load_module("helm_scenarios", SCENARIOS_PATH)
+collector = load_module("helm_collect_evidence", COLLECT_PATH)
+
+
+def deployment() -> dict:
+    return {
+        "chainId": 84532,
+        "rpc": "https://base.example",
+        "explorer": "https://base.example",
+        "vault": "0xvault",
+        "deploymentBlock": 1_000,
+        "reactive": {
+            "chainId": 5318007,
+            "rpc": "https://lasna.example",
+            "explorer": "https://lasna.example",
+            "address": "0xreactive",
+            "deploymentBlock": 500,
+        },
+    }
+
+
+def shock_scenario() -> dict:
+    return {
+        "id": "price_shock-1",
+        "kind": "price_shock",
+        "shockBps": 18000,
+        "amountUsd": 0,
+        "base": {"txHash": "0x" + "aa" * 32, "blockNumber": 2_000},
+        "lasna": {"txHash": "0x" + "bb" * 32, "blockNumber": 700},
+        "note": "scripted",
+    }
+
+
+def test_a_scenario_round_trips_through_the_registry(tmp_path: Path) -> None:
+    path = tmp_path / "scenarios.json"
+
+    first = scenarios.append({"kind": "price_shock", "shockBps": 18000, "base": {"txHash": "0xaa"}}, path)
+    second = scenarios.append({"kind": "price_shock", "shockBps": 1800, "base": {"txHash": "0xbb"}}, path)
+
+    assert first["id"] == "price_shock-1"
+    assert second["id"] == "price_shock-2"
+    assert [record["shockBps"] for record in scenarios.load(path)] == [18000, 1800]
+
+
+def test_the_contracts_reaction_can_be_attached_to_a_scenario(tmp_path: Path) -> None:
+    path = tmp_path / "scenarios.json"
+    scenarios.append({"kind": "price_shock", "shockBps": 18000, "base": {"txHash": "0xaa"}}, path)
+
+    linked = scenarios.link("0xaa", "0xbb", 700, path)
+
+    assert linked is not None
+    assert linked["lasna"] == {"txHash": "0xbb", "blockNumber": 700}
+    assert scenarios.load(path)[0]["lasna"]["txHash"] == "0xbb"
+
+
+def test_a_transaction_is_found_on_either_chain(tmp_path: Path) -> None:
+    path = tmp_path / "scenarios.json"
+    scenarios.append(
+        {
+            "kind": "market_maker_swap",
+            "amountUsd": 25000,
+            "base": {"txHash": "0xaa"},
+            "lasna": {"txHash": "0xbb"},
+        },
+        path,
+    )
+
+    assert scenarios.for_transaction("0xAA", path)["amountUsd"] == 25000
+    assert scenarios.for_transaction("0xbb", path)["kind"] == "market_maker_swap"
+    assert scenarios.for_transaction("0xcc", path) is None
+
+
+def test_a_cycle_is_labelled_only_by_its_own_transaction() -> None:
+    record = {
+        "cycleId": 7,
+        "autonomousExit": {"txHash": "0x" + "bb" * 32},
+        "opened": None,
+        "requested": None,
+        "posted": None,
+        "evaluated": None,
+        "clamped": None,
+        "rejected": None,
+        "noTrade": None,
+        "rebalanced": None,
+        "expired": None,
+        "positionSynced": None,
+    }
+
+    matched = collector.scenario_for_record(record, [shock_scenario()])
+    assert matched is not None
+    assert matched["kind"] == "price_shock"
+    assert matched["shockBps"] == 18000
+
+    record["autonomousExit"] = {"txHash": "0x" + "cc" * 32}
+    assert collector.scenario_for_record(record, [shock_scenario()]) is None
+
+
+def test_a_market_maker_swap_does_not_label_a_cycle_by_time() -> None:
+    """A swap is not a cycle transaction, so it must not be attached to one by guesswork."""
+    record = {
+        "cycleId": 8,
+        "autonomousExit": None,
+        "opened": {"txHash": "0x" + "11" * 32},
+        "requested": None,
+        "posted": None,
+        "evaluated": None,
+        "clamped": None,
+        "rejected": None,
+        "noTrade": None,
+        "rebalanced": None,
+        "expired": None,
+        "positionSynced": None,
+    }
+    swap = {
+        "id": "market_maker_swap-1",
+        "kind": "market_maker_swap",
+        "amountUsd": 25000,
+        "base": {"txHash": "0x" + "aa" * 32, "blockNumber": 2_000},
+        "lasna": {},
+    }
+
+    assert collector.scenario_for_record(record, [swap]) is None
+
+
+def test_the_evidence_document_carries_the_disclosure(tmp_path: Path) -> None:
+    out = tmp_path / "EVIDENCE.md"
+    meta = {
+        "generatedAt": "now",
+        "base": {"rpc": "x", "fromBlock": 1, "toBlock": 2},
+        "lasna": {"rpc": "y", "fromBlock": 1, "toBlock": 2},
+        "scenarios": [shock_scenario()],
+    }
+
+    collector.write_markdown([], deployment(), out, meta)
+
+    text = out.read_text()
+    assert "## Scripted scenarios" in text
+    assert "18,000 bps" in text
+    assert shock_scenario()["base"]["txHash"] in text
+    assert "not a return" in text
+
+
+def test_the_evidence_document_says_so_when_nothing_is_scripted(tmp_path: Path) -> None:
+    out = tmp_path / "EVIDENCE.md"
+    meta = {
+        "generatedAt": "now",
+        "base": {"rpc": "x", "fromBlock": 1, "toBlock": 2},
+        "lasna": {"rpc": "y", "fromBlock": 1, "toBlock": 2},
+        "scenarios": [],
+    }
+
+    collector.write_markdown([], deployment(), out, meta)
+
+    assert "No scripted scenarios are recorded" in out.read_text()
+
+
+def test_the_registry_records_what_the_cli_was_told(tmp_path: Path) -> None:
+    path = tmp_path / "scenarios.json"
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(SCENARIOS_PATH),
+            "--file",
+            str(path),
+            "add",
+            "--kind",
+            "market_maker_swap",
+            "--amount-usd",
+            "25000",
+            "--base-tx",
+            "0xaa",
+            "--base-block",
+            "123",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    record = scenarios.load(path)[0]
+    assert record["amountUsd"] == 25000
+    assert record["base"] == {"txHash": "0xaa", "blockNumber": 123}
+
+
+def test_the_committed_registry_is_well_formed() -> None:
+    """The file the generators read is in the repository, so it has to parse and be checkable."""
+    path = REPO_ROOT / "deployments" / "scenarios.json"
+    if not path.exists():
+        return
+
+    payload = json.loads(path.read_text())
+    records = payload["scenarios"] if isinstance(payload, dict) else payload
+    for record in records:
+        assert record["kind"] in scenarios.KIND_NOTES
+        assert record["base"]["txHash"].startswith("0x")
+        assert record.get("note")

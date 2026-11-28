@@ -22,18 +22,20 @@ DEPLOYER_KEY="$(grep '^DEPLOYER_PRIVATE_KEY=' "$KEYS" | cut -d= -f2)"
 
 BPS="${1:-1800}"
 WAIT_FOR_LP=0
+WAIT_FOR_EXIT=0
 TIMEOUT_SEC=300
 for arg in "${@:2}"; do
   case "$arg" in
     --wait-for-lp) WAIT_FOR_LP=1 ;;
+    --wait-for-exit) WAIT_FOR_EXIT=1 ;;
     --timeout=*) TIMEOUT_SEC="${arg#*=}" ;;
   esac
 done
 
-read -r POOL VAULT < <(python3 -c "
+read -r POOL VAULT ENFORCER < <(python3 -c "
 import json
 d=json.load(open('$ROOT/deployments/base-sepolia.json'))
-print(d['lpPool'], d['vault'])
+print(d['lpPool'], d['vault'], d['reactive']['address'])
 ")
 
 if [[ "$WAIT_FOR_LP" == "1" ]]; then
@@ -65,6 +67,55 @@ print(current * (10000 + bps) // 10000)
 printf '\n\033[1m==> shocking the mock market\033[0m\n'
 printf 'pool        %s\n' "$POOL"
 printf 'price       %s -> %s (%+d bps)\n' "$CURRENT" "$NEW" "$BPS"
-cast send "$POOL" "setPrice(uint256)" "$NEW" --rpc-url "$BASE_RPC" --private-key "$DEPLOYER_KEY" --legacy \
-  | grep -E "^(status|transactionHash)"
+printf 'this is a scripted move, not organic market data; it is recorded in deployments/scenarios.json\n'
+OUT="$(cast send "$POOL" "setPrice(uint256)" "$NEW" --rpc-url "$BASE_RPC" --private-key "$DEPLOYER_KEY" --legacy)"
+TX="$(echo "$OUT" | grep -E '^transactionHash' | awk '{print $2}')"
+STATUS="$(echo "$OUT" | grep -E '^status' | awk '{print $2}')"
+if [[ "$STATUS" != "1" ]]; then
+  echo "the price move failed (status $STATUS)" >&2
+  exit 1
+fi
+BLOCK="$(cast receipt "$TX" blockNumber --rpc-url "$BASE_RPC")"
+echo "tx $TX block $BLOCK"
+
+python3 "$ROOT/scripts/scenarios.py" add \
+  --kind price_shock \
+  --shock-bps "$BPS" \
+  --base-tx "$TX" \
+  --base-block "$BLOCK" \
+  --note "A $BPS bps price move applied to the mock pool by the operator. The contract's reaction is real; the market move is not." \
+  > /dev/null
+
+if [[ "$WAIT_FOR_EXIT" == "1" ]]; then
+  printf '\n\033[1m==> waiting for the contract to exit on its own\033[0m\n'
+  BEFORE="$(cast call "$ENFORCER" "cycleId()(uint256)" --rpc-url "$LASNA_RPC" | awk '{print $1}')"
+  LINKED=0
+  for _ in $(seq 1 60); do
+    sleep 3
+    NOW="$(cast call "$ENFORCER" "cycleId()(uint256)" --rpc-url "$LASNA_RPC" | awk '{print $1}')"
+    if (( NOW > BEFORE )); then
+      TOPIC="$(cast keccak 'AutonomousExit(uint256,uint256,uint256,uint256)')"
+      HEAD="$(cast block latest --rpc-url "$LASNA_RPC" --field number)"
+      LOG="$(cast logs --from-block "$(( HEAD > 500 ? HEAD - 500 : 0 ))" --to-block "$HEAD" \
+        --address "$ENFORCER" "$TOPIC" --rpc-url "$LASNA_RPC" 2>/dev/null || true)"
+      if [[ -n "$LOG" ]]; then
+        LASNA_TX="$(echo "$LOG" | grep -E 'transactionHash:' | tail -1 | awk '{print $2}')"
+        LASNA_BLOCK="$(echo "$LOG" | grep -E 'blockNumber:' | tail -1 | awk '{print $2}' | tr -d ',')"
+        python3 "$ROOT/scripts/scenarios.py" link \
+          --base-tx "$TX" --lasna-tx "$LASNA_TX" --lasna-block "$LASNA_BLOCK" > /dev/null
+        echo "the contract exited by itself: tx $LASNA_TX block $LASNA_BLOCK"
+        LINKED=1
+      fi
+      break
+    fi
+  done
+  if [[ "$LINKED" != "1" ]]; then
+    echo "no autonomous exit appeared within the timeout" >&2
+    echo "the scenario is recorded without its reaction; link it once the exit lands" >&2
+    exit 1
+  fi
+fi
+
+printf '\n\033[1m==> recorded scenario\033[0m\n'
+python3 "$ROOT/scripts/scenarios.py" list
 

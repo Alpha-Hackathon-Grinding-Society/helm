@@ -1,0 +1,29 @@
+{
+  "note": "Every deliberate, operator-made movement in the live run. The generators of docs/EVIDENCE.md, docs/CLAIMS.md and the dashboard read this file, so a scripted scenario is labelled everywhere it appears.",
+  "scenarios": [
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 25000,
+      "base": {
+        "txHash": "0xa714d4761c159f52069278b8b515a6220c382644a9cf2f0463a78c0f6972a08e",
+        "blockNumber": 64602882
+      },
+      "note": "25000 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-1",
+      "appliedAt": "2026-11-28T05:07:23.132418+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 25000,
+      "base": {
+        "txHash": "0x64e8712d9c3c301fbd7e88703a5c62200bce6718e81330b1f4fcfab58473fd95",
+        "blockNumber": 64602894
+      },
+      "note": "25000 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-2",
+      "appliedAt": "2026-11-28T05:07:27.246227+00:00"
+    }
+  ]
+}

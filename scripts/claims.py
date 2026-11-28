@@ -34,8 +34,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AGENT = ROOT / "agent"
 sys.path.insert(0, str(AGENT))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from helm_agent.keccak import keccak256  # noqa: E402
+from scenarios import KIND_NOTES, load as load_scenarios  # noqa: E402
 AGENT_PYTHON = AGENT / ".venv" / "bin" / "python"
 FOUNDRY_BIN = Path.home() / ".foundry" / "bin"
 
@@ -212,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     metrics = read_json(AGENT / "models" / "metrics.json") or {}
     chain_rows = read_jsonl(AGENT / "ledger" / "chain-events.jsonl")
     ledger_rows = read_jsonl(AGENT / "ledger" / "cycles.jsonl")
+    scenarios = load_scenarios()
 
     foundry_toml = ""
     try:
@@ -429,7 +432,68 @@ def main(argv: list[str] | None = None) -> int:
     if enforced_times:
         add(f"| Open → enforced, median | **{enforced_times[len(enforced_times) // 2]} s** |")
         add(f"| Open → enforced, worst | **{max(enforced_times)} s** |")
+    if scenarios:
+        add(f"| Scripted scenarios recorded | **{len(scenarios)}** (listed below) |")
     add("")
+
+    add("## Scripted scenarios")
+    add("")
+    if not scenarios:
+        add(
+            "No scripted scenarios are recorded for this deployment. Every number above is "
+            "either organic to the mock market or the agent's own decision."
+        )
+    else:
+        add(
+            "A testnet has no organic market. The operator made the moves below on purpose. "
+            "They are listed here, and in `deployments/scenarios.json`, so that no reader "
+            "mistakes them for market data or for strategy performance. Each is a real "
+            "transaction; the hash is the check."
+        )
+        add("")
+        add("| # | What | Size | Base transaction | Contract's reaction |")
+        add("| --- | --- | --- | --- | --- |")
+        for scenario in scenarios:
+            kind = scenario.get("kind", "unknown")
+            size = "—"
+            if kind == "price_shock":
+                size = f"{int(scenario.get('shockBps', 0)):,} bps"
+            elif kind == "market_maker_swap":
+                size = f"${int(scenario.get('amountUsd', 0)):,}"
+            elif kind == "rejected_proposal":
+                size = f"cycle {scenario.get('cycleId', '—')}"
+            base = scenario.get("base") or {}
+            lasna = scenario.get("lasna") or {}
+            add(
+                f"| {scenario.get('id', '—')} "
+                f"| {kind.replace('_', ' ')} "
+                f"| {size} "
+                f"| `{base.get('txHash', '—')}` "
+                f"| `{lasna.get('txHash', '—')}` |"
+            )
+        add("")
+        add(
+            "What each kind means: "
+            + " ".join(f"**{kind.replace('_', ' ')}** — {note}" for kind, note in KIND_NOTES.items())
+        )
+        add("")
+        if any(s.get("kind") == "price_shock" for s in scenarios):
+            add(
+                "**The price shock is not a return.** It is a deliberate move applied to a mock "
+                "pool. The contract's autonomous exit in reaction to it is real; the price move "
+                "is not market data, and no performance number in this repository is computed "
+                "from it."
+            )
+            add("")
+        if any(s.get("kind") == "market_maker_swap" for s in scenarios):
+            add(
+                "**The market-maker swaps are not organic flow.** The mock pool has no traders, "
+                "so the operator supplies the flow the contract measures its fee edge from. The "
+                "fees are real on chain and the contract's decision is real, but the flow was "
+                "scripted. The backtest is the source of truth for what the strategy would earn "
+                "on real flow."
+            )
+            add("")
 
     add("## The cycles the README shows")
     add("")
