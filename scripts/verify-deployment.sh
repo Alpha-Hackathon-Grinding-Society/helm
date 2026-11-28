@@ -230,26 +230,89 @@ else
   fail "the cron topic on chain is $on_chain_cron, not $CRON_TOPIC"
 fi
 
-section "7. the on-chain record holds the evidence"
+section "7. the live system is alive"
+
+# The gate used to count rows in a committed file and call that evidence. It passed at
+# audit time while the agent had been dead for twelve hours and forty-two cycles had gone
+# unanswered: the file was true about the past and silent about the present. A gate that
+# passes while the system is dead is worse than no gate, so this section reads both chains
+# and the clock.
+
+LIVE_CYCLE="$(cast_flat "$REACTIVE" "cycleId()(uint256)" --rpc-url "$LASNA_RPC" | awk '{print $1}')"
+LAST_REACT="$(cast_flat "$REACTIVE" "lastReactAt()(uint256)" --rpc-url "$LASNA_RPC" | awk '{print $1}')"
+NOW="$(date +%s)"
+
+# The agent's own liveness, read from the chain: the last proposal it posted.
+# The public Base Sepolia node refuses a range over 50,000 blocks, so the search walks
+# backwards in slices until it finds one.
+PROPOSAL_TOPIC="$(cast keccak 'ProposalPosted(address,uint256,uint256,uint256,uint256,uint256,uint256)')"
+BASE_HEAD="$(cast block latest --rpc-url "$BASE_RPC" --field number)"
+LAST_PROPOSAL_BLOCK=""
+CURSOR="$BASE_HEAD"
+for _ in 1 2 3 4; do
+  FROM=$(( CURSOR > 50000 ? CURSOR - 50000 : 0 ))
+  LAST_PROPOSAL_BLOCK="$(cast logs \
+    --from-block "$FROM" \
+    --to-block "$CURSOR" \
+    --address "$VAULT" \
+    "$PROPOSAL_TOPIC" \
+    --rpc-url "$BASE_RPC" 2>/dev/null | grep -E "blockNumber:" | tail -1 | awk '{print $2}' | tr -d ',')"
+  [[ -n "$LAST_PROPOSAL_BLOCK" ]] && break
+  CURSOR="$FROM"
+  (( CURSOR <= 0 )) && break
+done
+
+# The age of the last proposal is read from the blocks' own timestamps. A testnet's
+# block time is not a constant worth assuming.
+HEAD_AT="$(cast block latest --rpc-url "$BASE_RPC" --field timestamp 2>/dev/null)"
+LAST_PROPOSAL_AT=""
+if [[ -n "$LAST_PROPOSAL_BLOCK" ]]; then
+  LAST_PROPOSAL_AT="$(cast block "$LAST_PROPOSAL_BLOCK" --rpc-url "$BASE_RPC" --field timestamp 2>/dev/null)"
+fi
+
+LIVENESS_OUT="$("$PYTHON" "$ROOT/scripts/liveness.py" \
+  --cron-topic "$CRON_TOPIC" \
+  --live-cycle "${LIVE_CYCLE:-}" \
+  --last-react "${LAST_REACT:-}" \
+  --now "$NOW" \
+  --last-proposal-block "${LAST_PROPOSAL_BLOCK:-}" \
+  --base-head "$BASE_HEAD" \
+  --last-proposal-at "${LAST_PROPOSAL_AT:-}" \
+  --head-at "${HEAD_AT:-}" 2>/dev/null || true)"
+while IFS=$'\t' read -r status message hint; do
+  [[ -z "$status" ]] && continue
+  case "$status" in
+    ok) pass "$message" ;;
+    fail) fail "$message" "$hint" ;;
+  esac
+done <<< "$LIVENESS_OUT"
+
+section "8. the on-chain record holds the evidence"
 
 EVIDENCE="$ROOT/agent/ledger/chain-events.jsonl"
 if [[ ! -f "$EVIDENCE" ]]; then
   fail "no evidence file at $EVIDENCE" "run 'scripts/collect-evidence.py'"
 else
-  read -r CYCLES FULL CLAMPED VETOED REJECTED REBALANCED EXITS < <("$PYTHON" - "$EVIDENCE" <<'PY'
+  read -r CYCLES FULL CLAMPED VETOED REJECTED REBALANCED EXITS EVIDENCE_CYCLE < <("$PYTHON" - "$EVIDENCE" <<'PY'
 import json, sys
 rows = []
 for line in open(sys.argv[1]):
     line = line.strip()
-    if line:
-        rows.append(json.loads(line))
+    if not line:
+        continue
+    row = json.loads(line)
+    # The first line is the collection header: the block range and the RPCs. Not a cycle.
+    if "_meta" in row:
+        continue
+    rows.append(row)
 full = sum(1 for r in rows if r.get("fullCycle"))
 clamped = sum(1 for r in rows if (r.get("evaluated") or {}).get("clampMask"))
 vetoed = sum(1 for r in rows if (r.get("evaluated") or {}).get("clampMask", 0) & (1 << 5))
 rejected = sum(1 for r in rows if r.get("rejected"))
 rebalanced = sum(1 for r in rows if r.get("rebalanced"))
 exits = sum(1 for r in rows if r.get("autonomousExit"))
-print(len(rows), full, clamped, vetoed, rejected, rebalanced, exits)
+last = max((int(r["cycleId"]) for r in rows), default=0)
+print(len(rows), full, clamped, vetoed, rejected, rebalanced, exits, last)
 PY
 )
   [[ "${FULL:-0}" -ge 10 ]] \
