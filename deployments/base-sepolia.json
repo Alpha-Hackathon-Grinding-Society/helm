@@ -3,12 +3,12 @@
   "chain": "Base Sepolia",
   "rpc": "https://base-sepolia-rpc.publicnode.com",
   "explorer": "https://sepolia.basescan.org",
-  "deployer": "0x7225cC8352e80d402E83828EAdBC80767C04d222",
-  "agent": "0x26127Ee61ECE6C105B575eD3296C5698323F029A",
-  "token": "0x51555FB414931F12Dc5d14E4cF02d09E7e663730",
-  "lpPool": "0xa2e8273C708C77faFb13867e2406AF87Ee13A12a",
-  "lendingPool": "0x49e57e791A9dd7b12F74c6767A8845156Fa0c1ed",
-  "vault": "0x9ED8FAD6627B89104b5a5C2C31334168Ce73EB77",
+  "deployer": "0x2B60BeD9D2a873813e5b334ecD8AAe10ac443De4",
+  "agent": "0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682",
+  "token": "0x68590b8489f40d6D25aBA98950502Eb316c6AcF6",
+  "lpPool": "0x6C8e4e1722DbB4457f608f2105698A14fe4Dc941",
+  "lendingPool": "0x92d5a6588CaCc3aBb971857A2a74Ae15C10278AA",
+  "vault": "0xcc7F393dB71703D3E1124863fC57C9445F0De211",
   "callbackProxy": "0x476F44b11F5C942c58f4c8E3d0300E5710743585",
   "limits": {
     "lpShareMinBps": 0,
@@ -25,7 +25,7 @@
     "chainId": 5318007,
     "rpc": "https://lasna-rpc.rnk.dev",
     "explorer": "https://lasna.reactscan.net/",
-    "address": "0xf24f1d13F995a2368015868048F791426AfeD39C",
+    "address": "0x68590b8489f40d6D25aBA98950502Eb316c6AcF6",
     "cronTopic": "0xe20b31294d84c3661ddc8f423abb9c70310d0cf172aa2714ead78029b325e3f4",
     "systemContract": "0x8888888888888888888888888888888888888888"
   }

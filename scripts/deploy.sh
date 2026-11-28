@@ -161,7 +161,9 @@ cat > "$ROOT/deployments/base-sepolia.json" <<JSON
     "chainId": 5318007,
     "rpc": "$LASNA_RPC",
     "explorer": "https://lasna.reactscan.net/",
-    "address": "$REACTIVE"
+    "address": "$REACTIVE",
+    "cronTopic": "$CRON_TOPIC",
+    "systemContract": "0x8888888888888888888888888888888888888888"
   }
 }
 JSON

@@ -45,13 +45,41 @@ section() { printf '\n\033[1m==> %s\033[0m\n' "$1"; }
 # read only the first value.
 cast_flat() { cast call "$@" 2>/dev/null | tr '\n' ' '; }
 
-read -r REACTIVE VAULT LP_POOL LENDING TOKEN PROXY AGENT CHAIN_ID LASNA_ID CRON_TOPIC SYSTEM < <(python3 -c "
+# One field per line. Reading a single space-separated line breaks as soon as one field
+# is empty: the fields after it shift, and the verifier then checks the cron topic against
+# the system contract address.
+mapfile -t DEPLOY_FIELDS < <(python3 -c "
 import json
 d = json.load(open('$DEPLOYMENT'))
-print(d['reactive']['address'], d['vault'], d['lpPool'], d['lendingPool'], d['token'],
-      d['callbackProxy'], d['agent'], d['chainId'], d['reactive']['chainId'],
-      d['reactive'].get('cronTopic', ''), d['reactive'].get('systemContract', '0x8888888888888888888888888888888888888888'))
+reactive = d['reactive']
+print(d['reactive']['address'])
+print(d['vault'])
+print(d['lpPool'])
+print(d['lendingPool'])
+print(d['token'])
+print(d['callbackProxy'])
+print(d['agent'])
+print(d['chainId'])
+print(reactive['chainId'])
+print(reactive.get('cronTopic', ''))
+print(reactive.get('systemContract', '0x8888888888888888888888888888888888888888'))
 ")
+REACTIVE="${DEPLOY_FIELDS[0]}"
+VAULT="${DEPLOY_FIELDS[1]}"
+LP_POOL="${DEPLOY_FIELDS[2]}"
+LENDING="${DEPLOY_FIELDS[3]}"
+TOKEN="${DEPLOY_FIELDS[4]}"
+PROXY="${DEPLOY_FIELDS[5]}"
+AGENT="${DEPLOY_FIELDS[6]}"
+CHAIN_ID="${DEPLOY_FIELDS[7]}"
+LASNA_ID="${DEPLOY_FIELDS[8]}"
+CRON_TOPIC="${DEPLOY_FIELDS[9]}"
+SYSTEM="${DEPLOY_FIELDS[10]}"
+
+if [[ -z "$CRON_TOPIC" ]]; then
+  fail "the deployment record does not name the cron topic" \
+    "deployments/base-sepolia.json must record reactive.cronTopic; a record without it cannot be checked"
+fi
 
 section "1. the addresses are the ones on the chains"
 
