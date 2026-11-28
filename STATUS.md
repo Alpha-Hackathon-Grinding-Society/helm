@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: 2026-11-28 (Step 2 complete)
+Last updated: 2026-11-28 (Step 3 complete)
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -13,8 +13,8 @@ Usefulness, Craft (1–5 each, equal weight).
 | 0 | Environment, audit, current live state | done | — | forge 1.9.0, pytest 9.2.0, Python 3.14.4, Node 24.22.2 |
 | 1 | Agent + data: C6, C7, H8, H9 | done | `5ba22d2` | 56 Python tests; receipt/retry/freshness/live-state regressions |
 | 2 | Vault math: C1–C4, H1–H3, H6 | done | `73392dd` | 46 Foundry tests; 7 new tests fail on HEAD and pass now |
-| 3 | Enforcer mirror: C5, H5 (+H4) | **next** | — | — |
-| 4 | Mock lending interest: C8 | todo | — | — |
+| 3 | Enforcer mirror: C5, H5 (+H4) | done | `5f7ee0b` | 51 Foundry tests; 3 behavior-only tests fail on HEAD and pass now |
+| 4 | Mock lending interest: C8 | **next** | — | — |
 | 5 | Keys: C10 (new v2 deployer/agent) | todo | — | — |
 | 6 | Redeploy v2 (vault, enforcer, Lasna reactive) | todo | — | — |
 | 7 | Restart agent + watchdog against v2 | todo | — | target ≥24 h continuous, 72 h if clock allows |
@@ -26,14 +26,15 @@ Usefulness, Craft (1–5 each, equal weight).
 ## Test counts
 
 - Python (`agent/`): **56 passed** (`pytest tests`, 2026-11-28).
-- Foundry (`contracts/`): **46 passed** (`forge test`, 2026-11-28).
+- Foundry (`contracts/`): **51 passed** (`forge test`, 2026-11-28).
 
 ## Agent
 
 - Not running. The v1 agent died before this session; its ledger ends 2026-11-16.
-- History sync in progress: PID `3461`, log `/tmp/opencode/history-sync.log`.
-  The cache (`agent/data/base_eth_usdc_15m.jsonl`) ended 2026-11-16 and is being
-  brought to today before v2 starts.
+- History sync restarted at 2026-11-28: PID `6318`, log
+  `/tmp/opencode/history-sync-2.log`. The first attempt (PID 3461) was killed
+  before it wrote; the cache still ends 2026-11-16 and is being brought to today
+  before v2 starts.
 - v2 agent starts in Step 7; uptime clock starts then.
 
 ## Live deployment (v1 — historical, will stay documented as v1)
@@ -65,9 +66,9 @@ faucet will be used.
 
 ## Next action
 
-Step 3: add `PositionSynced` mirroring, pending execution with bounded retry, and
-confirmed-only mirror updates to `HelmReactive`; add vault-local limit checks (H4)
-if time. Then run judge #1 and continue to Steps 4–7.
+Step 4: make `MockLendingPool.accrue` grow `balanceOf` so the vault's
+`totalValueUsd` sees accrued interest (C8), with a regression test. Then Step 5
+(keys) and Step 6 (v2 redeploy). Judge run #1 is due now that Step 3 is in.
 
 ## Blockers
 
