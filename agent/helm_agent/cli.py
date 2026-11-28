@@ -59,7 +59,9 @@ def build_agent(args: argparse.Namespace) -> Agent:
         reactive=reactive,
         vault=deployment.vault,
         reactive_address=deployment.reactive,
-        lending_rate_bps=float(args.lending_rate_bps),
+        lending_rate_bps=(
+            None if args.lending_rate_bps is None else float(args.lending_rate_bps)
+        ),
         min_fee_edge_bps=int(args.min_fee_edge_bps),
         llm_enabled=not args.no_llm,
         poll_interval_sec=float(args.poll),
@@ -75,7 +77,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cycles", type=int, default=0, help="how many cycles to answer (0 = forever)")
     parser.add_argument("--poll", type=float, default=4.0, help="seconds between polls")
     parser.add_argument("--reconcile-wait", type=float, default=45.0)
-    parser.add_argument("--lending-rate-bps", type=float, default=300.0)
+    parser.add_argument(
+        "--lending-rate-bps",
+        type=float,
+        default=None,
+        help="override the lending rate; by default the agent reads it from the vault",
+    )
     parser.add_argument("--min-fee-edge-bps", type=int, default=50)
     parser.add_argument("--no-llm", action="store_true", help="use the deterministic explanation only")
     parser.add_argument(

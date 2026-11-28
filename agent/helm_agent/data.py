@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 import urllib.error
 import urllib.request
@@ -63,6 +64,19 @@ BASE_BLOCK_TIME_SEC = 0.2
 
 class RpcError(RuntimeError):
     """The node refused or failed a request."""
+
+
+# Two 15-minute bars. The model was trained on 900 s bars; if the cache ends more than
+# two bars behind the wall clock, the "forecast" is a statement about the past, not the
+# present. The agent refuses to post rather than present a stale number as a live one.
+MAX_HISTORY_AGE_SEC = 2 * 900
+
+
+def history_age_sec(bars: Sequence["Bar"], now: float | None = None) -> float:
+    """Age of the newest cached bar, in seconds. Infinite when there is no history."""
+    if not bars:
+        return float("inf")
+    return max(0.0, (now if now is not None else time.time()) - bars[-1].timestamp)
 
 
 def rpc_call(method: str, params: list, url: str = BASE_MAINNET_RPC, retries: int = 4) -> dict:
@@ -286,6 +300,7 @@ def fetch_swap_logs(
     progress: bool = True,
     nodes: Sequence[str] | None = None,
     workers: int = 6,
+    deadline_sec: float = 90.0,
 ) -> Iterator[dict]:
     """Yield every `Swap` log the pool emitted between two blocks.
 
@@ -336,9 +351,18 @@ def fetch_swap_logs(
         raise RpcError(f"no node served blocks {start}..{end}: {last_error}")
 
     pending = list(ranges)
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as executor:
-        in_flight: dict = {}
+    deadline = time.monotonic() + deadline_sec
+    executor = ThreadPoolExecutor(max_workers=max(1, workers))
+    in_flight: dict = {}
+    try:
         while pending or in_flight:
+            if time.monotonic() > deadline:
+                # A public node that stops answering must not wedge the agent forever.
+                # Cancel what has not started and abandon the rest; the caller fails closed
+                # on the stale cache rather than blocking the proposal loop.
+                for future in list(in_flight):
+                    future.cancel()
+                raise RpcError(f"history sync exceeded {deadline_sec:.0f}s")
             while pending and len(in_flight) < workers:
                 bounds = pending.pop(0)
                 in_flight[executor.submit(fetch_one, bounds)] = bounds
@@ -361,6 +385,8 @@ def fetch_swap_logs(
                         f"    scanned blocks {bounds[0]}..{bounds[1]} ({len(logs)} swaps)",
                         flush=True,
                     )
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
 
 
 def decode_swap(log: dict, pool: PoolInfo) -> tuple[float, float, float, float, float]:
@@ -499,23 +525,32 @@ def fill_gaps(bars: Sequence[Bar], bucket_sec: int = 3600) -> list[Bar]:
 
 
 def write_bars(bars: Sequence[Bar], path: Path) -> None:
+    # Write to a sibling temp file and rename it into place. The agent reads this cache
+    # from another thread while a sync is running; a direct overwrite would let the reader
+    # see a half-written file and treat it as the market.
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w") as handle:
-        for bar in bars:
-            handle.write(
-                json.dumps(
-                    {
-                        "ts": bar.timestamp,
-                        "price": bar.price,
-                        "volume_usd": bar.volume_usd,
-                        "fees_usd": bar.fees_usd,
-                        "swaps": bar.swaps,
-                        "liquidity": bar.liquidity,
-                        "tvl_usd": bar.tvl_usd,
-                    }
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        with tmp.open("w") as handle:
+            for bar in bars:
+                handle.write(
+                    json.dumps(
+                        {
+                            "ts": bar.timestamp,
+                            "price": bar.price,
+                            "volume_usd": bar.volume_usd,
+                            "fees_usd": bar.fees_usd,
+                            "swaps": bar.swaps,
+                            "liquidity": bar.liquidity,
+                            "tvl_usd": bar.tvl_usd,
+                        }
+                    )
+                    + "\n"
                 )
-                + "\n"
-            )
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def read_bars(path: Path) -> list[Bar]:
@@ -818,6 +853,7 @@ def sync_history(
     url: str = BASE_MAINNET_RPC,
     chunk_size: int = MAX_LOG_CHUNK,
     progress: bool = False,
+    deadline_sec: float = 120.0,
 ) -> list[Bar]:
     """Bring the cached history up to date, downloading only what is new.
 
@@ -850,7 +886,19 @@ def sync_history(
         return clock.timestamp(block)
 
     swaps: list[tuple[int, float, float, float, float, float]] = []
-    for log in fetch_swap_logs(pool.address, from_block, latest, chunk_size=chunk_size, url=url, progress=progress):
+    deadline = time.monotonic() + deadline_sec
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise RpcError(f"history sync exceeded {deadline_sec:.0f}s before the log walk")
+    for log in fetch_swap_logs(
+        pool.address,
+        from_block,
+        latest,
+        chunk_size=chunk_size,
+        url=url,
+        progress=progress,
+        deadline_sec=remaining,
+    ):
         block = int(log["blockNumber"], 16)
         price, volume, fees, liquidity, tvl = decode_swap(log, pool)
         swaps.append((timestamp_of(block), price, volume, fees, liquidity, tvl))

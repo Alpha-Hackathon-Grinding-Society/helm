@@ -1,11 +1,15 @@
 """The encoding of the one transaction the agent is allowed to send."""
 
+import pytest
+
 from helm_agent.chain import (
     DECISION_REQUESTED_TOPIC,
     PROPOSAL_POSTED_TOPIC,
     REBALANCED_TOPIC,
     Log,
+    ProposalReverted,
     call_data,
+    confirm_proposal,
     decode_address,
     decode_address_at,
     decode_bool,
@@ -126,3 +130,35 @@ def test_the_rebalance_takes_its_cycle_id_from_the_indexed_topic() -> None:
     assert rebalance["action"] == 0
     assert rebalance["clampMask"] == 33
     assert rebalance["blockNumber"] == 456
+
+
+class _ReceiptClient:
+    def __init__(self, receipt: dict) -> None:
+        self.receipt = receipt
+        self.waited = None
+
+    def wait_for_receipt(self, tx_hash: str, timeout_sec: float = 120.0) -> dict:
+        self.waited = (tx_hash, timeout_sec)
+        return self.receipt
+
+
+def test_a_confirmed_receipt_is_reported_as_confirmed() -> None:
+    client = _ReceiptClient({"status": "0x1", "blockNumber": "0x7b", "gasUsed": "0xc350"})
+    result = confirm_proposal(client, "0xabc")
+    assert result == {
+        "txHash": "0xabc",
+        "blockNumber": 123,
+        "gasUsed": 50_000,
+        "statusCode": 1,
+        "status": "confirmed",
+    }
+    assert client.waited == ("0xabc", 120.0)
+
+
+def test_a_reverted_receipt_is_not_a_success() -> None:
+    client = _ReceiptClient({"status": "0x0", "blockNumber": "0x7b", "gasUsed": "0x5208"})
+    with pytest.raises(ProposalReverted) as raised:
+        confirm_proposal(client, "0xdead")
+    assert raised.value.receipt["status"] == "reverted"
+    assert raised.value.receipt["statusCode"] == 0
+    assert raised.value.tx_hash == "0xdead"

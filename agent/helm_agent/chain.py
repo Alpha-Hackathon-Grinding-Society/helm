@@ -52,6 +52,16 @@ class ChainError(RuntimeError):
     """The chain refused a request or the answer could not be understood."""
 
 
+class ProposalReverted(ChainError):
+    """The proposal transaction was mined but reverted. A hash is not a success."""
+
+    def __init__(self, tx_hash: str, receipt: dict):
+        self.tx_hash = tx_hash
+        self.receipt = receipt
+        status = receipt.get("status", "0x0")
+        super().__init__(f"proposal reverted: {tx_hash} (status {status})")
+
+
 def rpc_call(
     method: str,
     params: list,
@@ -433,13 +443,33 @@ def post_proposal(
     range_width_bps: int,
     forecast_vol_bps: int,
     forecast_yield_bps: int,
-) -> str:
-    """Post one proposal to the vault. Returns the transaction hash.
+) -> dict:
+    """Post one proposal to the vault and wait for the receipt.
+
+    Returns the transaction hash, block number, gas used and status. Raises
+    `ProposalReverted` when the transaction was mined with status 0: the hash alone is
+    not evidence that the proposal was accepted.
 
     This is the only thing the agent key is allowed to do. The function encodes the call
     itself rather than using an ABI library, because there is exactly one call and it has
     five unsigned arguments.
     """
+    tx_hash = send_proposal(
+        client, vault, cycle_id, lp_share_bps, range_width_bps, forecast_vol_bps, forecast_yield_bps
+    )
+    return confirm_proposal(client, tx_hash)
+
+
+def send_proposal(
+    client: ChainClient,
+    vault: str,
+    cycle_id: int,
+    lp_share_bps: int,
+    range_width_bps: int,
+    forecast_vol_bps: int,
+    forecast_yield_bps: int,
+) -> str:
+    """Send the proposal transaction and return its hash, without waiting."""
     data = selector("postProposal(uint256,uint256,uint256,uint256,uint256)") + encode_uints(
         [
             cycle_id,
@@ -450,6 +480,22 @@ def post_proposal(
         ]
     )
     return client.send_transaction(vault, data)
+
+
+def confirm_proposal(client: ChainClient, tx_hash: str, timeout_sec: float = 120.0) -> dict:
+    """Wait for a proposal receipt and return it, raising when it reverted."""
+    receipt = client.wait_for_receipt(tx_hash, timeout_sec=timeout_sec)
+    status = int(receipt.get("status", "0x0"), 16)
+    result = {
+        "txHash": tx_hash,
+        "blockNumber": int(receipt.get("blockNumber", "0x0"), 16),
+        "gasUsed": int(receipt.get("gasUsed", "0x0"), 16),
+        "statusCode": status,
+        "status": "confirmed" if status == 1 else "reverted",
+    }
+    if status != 1:
+        raise ProposalReverted(tx_hash, result)
+    return result
 
 
 @dataclass
