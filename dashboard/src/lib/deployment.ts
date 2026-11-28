@@ -316,7 +316,11 @@ export async function loadChainCycles(): Promise<ChainCycle[]> {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {
-      cycles.push(JSON.parse(trimmed) as ChainCycle);
+      const parsed = JSON.parse(trimmed) as ChainCycle & { _meta?: unknown };
+      // The first line of the file is the collection header: the block range and the RPCs
+      // the evidence was read from. It is not a cycle.
+      if (parsed._meta) continue;
+      cycles.push(parsed);
     } catch {
       // a partially written line is skipped rather than failing the whole page
     }

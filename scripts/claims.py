@@ -58,9 +58,14 @@ def read_jsonl(path: Path) -> list[dict]:
         if not line:
             continue
         try:
-            rows.append(json.loads(line))
+            row = json.loads(line)
         except json.JSONDecodeError:
             continue
+        # The first line of the chain-evidence file is the collection header: the block
+        # range and the RPCs the evidence was read from. It is not a cycle.
+        if isinstance(row, dict) and "_meta" in row:
+            continue
+        rows.append(row)
     return rows
 
 

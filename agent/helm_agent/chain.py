@@ -31,12 +31,24 @@ PROPOSAL_POSTED_TOPIC = event_topic(
 REBALANCED_TOPIC = event_topic(
     "Rebalanced(uint256,uint256,uint256,uint256,uint256,uint8,uint8)"
 )
+DEPOSITED_TOPIC = event_topic("Deposited(address,uint256,uint256)")
+WITHDRAWN_TOPIC = event_topic("Withdrawn(address,uint256,uint256)")
+# The vault's confirmed position. The enforcer's mirror only moves on this event, so it is
+# the one record that says what the vault really holds.
+POSITION_SYNCED_TOPIC = event_topic(
+    "PositionSynced(uint256,uint256,uint256,uint256,uint256)"
+)
 
 # The enforcer's events, read off Lasna.
 CYCLE_OPENED_TOPIC = event_topic("CycleOpened(uint256,uint256,uint256,uint256,uint256)")
 CYCLE_EXPIRED_TOPIC = event_topic("CycleExpired(uint256,uint256)")
 PROPOSAL_EVALUATED_TOPIC = event_topic(
     "ProposalEvaluated(uint256,uint256,uint256,uint256,uint256,uint8,uint256)"
+)
+# The clamp, as its own event: the share the model asked for, the share it was allowed,
+# and the bits that fired.
+PROPOSAL_CLAMPED_TOPIC = event_topic(
+    "ProposalClamped(uint256,uint256,uint256,uint8)"
 )
 REBALANCE_REQUESTED_TOPIC = event_topic(
     "RebalanceRequested(uint256,uint256,uint256,uint8,uint8,uint256)"

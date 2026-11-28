@@ -46,8 +46,11 @@ from helm_agent.chain import (  # noqa: E402
     CYCLE_OPENED_TOPIC,
     ChainClient,
     DECISION_REQUESTED_TOPIC,
+    DEPOSITED_TOPIC,
     FORECAST_GRADED_TOPIC,
     NO_TRADE_TOPIC,
+    POSITION_SYNCED_TOPIC,
+    PROPOSAL_CLAMPED_TOPIC,
     PROPOSAL_EVALUATED_TOPIC,
     PROPOSAL_POSTED_TOPIC,
     PROPOSAL_REJECTED_TOPIC,
@@ -103,17 +106,48 @@ def build_cycles(
     deployment: dict,
     lasna: ChainClient,
     base: ChainClient,
-    lasna_blocks: int,
-    base_blocks: int,
-) -> list[dict]:
-    """Read both chains and join their events into one record per cycle."""
+    lasna_blocks: int | None = None,
+    base_blocks: int | None = None,
+) -> tuple[list[dict], dict]:
+    """Read both chains and join their events into one record per cycle.
+
+    The window defaults to the deployment itself: `lasna_blocks`/`base_blocks` of `None`
+    means "start where the contract was created". A fixed lookback of a few hundred
+    thousand blocks silently misses the deposit, the first cycles and the autonomous exit
+    whenever the chain has moved on since the deployment, and the evidence file then
+    describes a run that never happened.
+
+    Returns the records and the range they were read from, so the output can carry the
+    block range it was collected over.
+    """
     reactive_address = deployment["reactive"]["address"]
     vault_address = deployment["vault"]
 
     lasna_head = lasna.block_number()
     base_head = base.block_number()
-    lasna_from = max(0, lasna_head - lasna_blocks)
-    base_from = max(0, base_head - base_blocks)
+
+    lasna_deployment = deployment["reactive"].get("deploymentBlock")
+    base_deployment = deployment.get("deploymentBlock")
+    if lasna_blocks is None:
+        if lasna_deployment is None:
+            raise SystemExit(
+                "the deployment record does not name reactive.deploymentBlock, so the "
+                "collector cannot tell where the run started. Pass --lasna-blocks to "
+                "choose the window yourself."
+            )
+        lasna_from = lasna_deployment
+    else:
+        lasna_from = max(0, lasna_head - lasna_blocks)
+    if base_blocks is None:
+        if base_deployment is None:
+            raise SystemExit(
+                "the deployment record does not name deploymentBlock, so the collector "
+                "cannot tell where the run started. Pass --base-blocks to choose the "
+                "window yourself."
+            )
+        base_from = base_deployment
+    else:
+        base_from = max(0, base_head - base_blocks)
 
     lasna_logs = collect(
         lasna,
@@ -122,6 +156,7 @@ def build_cycles(
             CYCLE_OPENED_TOPIC,
             CYCLE_EXPIRED_TOPIC,
             PROPOSAL_EVALUATED_TOPIC,
+            PROPOSAL_CLAMPED_TOPIC,
             PROPOSAL_REJECTED_TOPIC,
             NO_TRADE_TOPIC,
             REBALANCE_REQUESTED_TOPIC,
@@ -134,12 +169,36 @@ def build_cycles(
     base_logs = collect(
         base,
         vault_address,
-        [DECISION_REQUESTED_TOPIC, PROPOSAL_POSTED_TOPIC, REBALANCED_TOPIC],
+        [
+            DECISION_REQUESTED_TOPIC,
+            PROPOSAL_POSTED_TOPIC,
+            REBALANCED_TOPIC,
+            DEPOSITED_TOPIC,
+            POSITION_SYNCED_TOPIC,
+        ],
         base_from,
         base_head,
     )
 
+    # The first deposit and the first cycle are the two events that say the run really
+    # started. If the window does not hold them, the evidence is a fragment and the
+    # collector refuses to write it.
+    if not any(log.topics[0] == DEPOSITED_TOPIC for log in base_logs):
+        raise SystemExit(
+            f"no Deposited event between Base block {base_from} and {base_head}: the "
+            "window does not cover the deployment, so the evidence would start in the "
+            "middle of the run. Check deploymentBlock in the deployment record."
+        )
+    if not any(log.topics[0] == CYCLE_OPENED_TOPIC for log in lasna_logs):
+        raise SystemExit(
+            f"no CycleOpened event between Lasna block {lasna_from} and {lasna_head}: the "
+            "window does not cover the deployment, so the evidence would start in the "
+            "middle of the run. Check reactive.deploymentBlock in the deployment record."
+        )
+
     cycles: dict[int, dict] = {}
+    deposits: list[dict] = []
+    owner_position_syncs: list[dict] = []
 
     def slot(cycle_id: int) -> dict:
         return cycles.setdefault(
@@ -190,6 +249,16 @@ def build_cycles(
                 "clampMask": values[4],
                 "clampNames": decode_flags(values[4], CLAMP_NAMES),
                 "evaluatedAt": values[5],
+                "blockNumber": log.block_number,
+                "txHash": log.transaction_hash,
+            }
+        elif topic == PROPOSAL_CLAMPED_TOPIC:
+            values = decode_uints(log.data, 3)
+            record["clamped"] = {
+                "modelLpShareBps": values[0],
+                "finalLpShareBps": values[1],
+                "clampMask": values[2],
+                "clampNames": decode_flags(values[2], CLAMP_NAMES),
                 "blockNumber": log.block_number,
                 "txHash": log.transaction_hash,
             }
@@ -245,7 +314,35 @@ def build_cycles(
 
     for log in base_logs:
         topic = log.topics[0]
-        if topic == DECISION_REQUESTED_TOPIC:
+        if topic == DEPOSITED_TOPIC:
+            values = decode_uints(log.data, 2)
+            deposits.append(
+                {
+                    "owner": "0x" + log.topics[1][-40:],
+                    "amount": values[0],
+                    "totalValueUsd": values[1],
+                    "blockNumber": log.block_number,
+                    "txHash": log.transaction_hash,
+                }
+            )
+        elif topic == POSITION_SYNCED_TOPIC:
+            cycle_id = int(log.topics[1], 16)
+            values = decode_uints(log.data, 4)
+            sync = {
+                "lpShareBps": values[0],
+                "rangeWidthBps": values[1],
+                "lpValueUsd": values[2],
+                "totalValueUsd": values[3],
+                "blockNumber": log.block_number,
+                "txHash": log.transaction_hash,
+            }
+            # Cycle 0 is the owner's own funding and withdrawal, not a decision cycle. It
+            # belongs with the deposits, not in the cycle table.
+            if cycle_id == 0:
+                owner_position_syncs.append(sync)
+            else:
+                slot(cycle_id)["positionSynced"] = sync
+        elif topic == DECISION_REQUESTED_TOPIC:
             cycle_id = int(log.topics[1], 16)
             values = decode_uints(log.data, 6)
             slot(cycle_id)["requested"] = {
@@ -295,7 +392,17 @@ def build_cycles(
     for record in ordered:
         record["outcome"] = outcome_of(record)
         record["fullCycle"] = is_full_cycle(record)
-    return ordered
+
+    meta = {
+        "generatedAt": datetime.now(timezone.utc).isoformat(),
+        "base": {"rpc": base.rpc_url, "fromBlock": base_from, "toBlock": base_head},
+        "lasna": {"rpc": lasna.rpc_url, "fromBlock": lasna_from, "toBlock": lasna_head},
+        "deploymentBlock": base_deployment,
+        "reactiveDeploymentBlock": lasna_deployment,
+        "deposits": deposits,
+        "ownerPositionSyncs": owner_position_syncs,
+    }
+    return ordered, meta
 
 
 def outcome_of(record: dict) -> str:
@@ -353,14 +460,22 @@ def block_timestamp(client: ChainClient, block_number: int) -> int | None:
         return None
 
 
-def write_jsonl(records: list[dict], path: Path) -> None:
+def write_jsonl(records: list[dict], path: Path, meta: dict | None = None) -> None:
+    """Write the records, with the collection range as a header line.
+
+    The header is the first line of the file and carries the block range and the RPCs the
+    evidence was read from. A reader that skips rows with a `_meta` key sees only cycles;
+    a reader that wants the range has it without a second file to keep in step.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w") as handle:
+        if meta:
+            handle.write(json.dumps({"_meta": meta}, sort_keys=True) + "\n")
         for record in records:
             handle.write(json.dumps(record, sort_keys=True) + "\n")
 
 
-def write_markdown(records: list[dict], deployment: dict, path: Path) -> None:
+def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict | None = None) -> None:
     lasna_url = deployment["reactive"]["explorer"].rstrip("/") + "/tx/"
     base_url = deployment["explorer"].rstrip("/") + "/tx/"
 
@@ -406,6 +521,13 @@ def write_markdown(records: list[dict], deployment: dict, path: Path) -> None:
     add("")
     add(f"* **Enforcer (Reactive Lasna, {deployment['reactive']['chainId']})** — `{deployment['reactive']['address']}`")
     add(f"* **Vault (Base Sepolia, {deployment['chainId']})** — `{deployment['vault']}`")
+    if meta:
+        add(
+            f"* **Collected:** {meta['generatedAt']} · Base blocks "
+            f"{meta['base']['fromBlock']}–{meta['base']['toBlock']} · Lasna blocks "
+            f"{meta['lasna']['fromBlock']}–{meta['lasna']['toBlock']}"
+        )
+        add(f"* **RPC:** Base `{meta['base']['rpc']}` · Lasna `{meta['lasna']['rpc']}`")
     add(f"* **Cycles seen:** {len(records)} · **full cycles:** {len(full)}")
     add(f"* **Proposals clamped by the contract:** {len(clamped)}")
     add(f"* **Proposals stopped by the economic veto:** {len(vetoed)}")
@@ -646,21 +768,35 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--deployment", type=Path, default=ROOT / "deployments" / "base-sepolia.json")
     parser.add_argument("--out", type=Path, default=ROOT / "agent" / "ledger" / "chain-events.jsonl")
     parser.add_argument("--markdown", type=Path, default=ROOT / "docs" / "EVIDENCE.md")
-    parser.add_argument("--lasna-blocks", type=int, default=60_000)
-    parser.add_argument("--base-blocks", type=int, default=250_000)
+    parser.add_argument(
+        "--lasna-blocks",
+        type=int,
+        default=None,
+        help="lookback on Lasna; default: from the enforcer's deployment block",
+    )
+    parser.add_argument(
+        "--base-blocks",
+        type=int,
+        default=None,
+        help="lookback on Base Sepolia; default: from the vault's deployment block",
+    )
     args = parser.parse_args(argv)
 
     deployment = load_deployment(args.deployment)
     lasna = ChainClient(rpc_url=deployment["reactive"]["rpc"], chain_id=deployment["reactive"]["chainId"])
     base = ChainClient(rpc_url=deployment["rpc"], chain_id=deployment["chainId"])
 
-    records = build_cycles(deployment, lasna, base, args.lasna_blocks, args.base_blocks)
-    write_jsonl(records, args.out)
-    write_markdown(records, deployment, args.markdown)
+    records, meta = build_cycles(deployment, lasna, base, args.lasna_blocks, args.base_blocks)
+    write_jsonl(records, args.out, meta)
+    write_markdown(records, deployment, args.markdown, meta)
 
     full = sum(1 for r in records if r["fullCycle"])
     clamped = sum(1 for r in records if r["evaluated"] and r["evaluated"]["clampMask"])
     print(f"cycles: {len(records)}  full: {full}  clamped: {clamped}")
+    print(
+        f"range:  base {meta['base']['fromBlock']}..{meta['base']['toBlock']}  "
+        f"lasna {meta['lasna']['fromBlock']}..{meta['lasna']['toBlock']}"
+    )
     print(f"jsonl:  {args.out}")
     print(f"markdown: {args.markdown}")
     return 0
