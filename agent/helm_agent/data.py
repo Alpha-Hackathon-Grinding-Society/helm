@@ -875,9 +875,6 @@ def sync_history(
         print(f"history already current at block {latest}", flush=True)
         return cached
 
-    start_ts = get_block_timestamp(from_block, url)
-    end_ts = get_block_timestamp(latest, url)
-
     # The sync window is short, but it still has to use the same clock as the original
     # download or the same swap would land in two different bars.
     clock = BlockClock.build(from_block, latest, url=url)
@@ -890,18 +887,36 @@ def sync_history(
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise RpcError(f"history sync exceeded {deadline_sec:.0f}s before the log walk")
-    for log in fetch_swap_logs(
-        pool.address,
-        from_block,
-        latest,
-        chunk_size=chunk_size,
-        url=url,
-        progress=progress,
-        deadline_sec=remaining,
-    ):
-        block = int(log["blockNumber"], 16)
-        price, volume, fees, liquidity, tvl = decode_swap(log, pool)
-        swaps.append((timestamp_of(block), price, volume, fees, liquidity, tvl))
+    # A public node can rate-limit a long backlog past the deadline. Walking the same
+    # range again from the start on every attempt is how the cache stayed 20 hours stale
+    # while the agent refused to post: each retry timed out at the same place and threw
+    # away the blocks it had already read. Keep the progress instead, and let the next
+    # attempt resume after the last block this one reached.
+    last_block = from_block - 1
+    try:
+        for log in fetch_swap_logs(
+            pool.address,
+            from_block,
+            latest,
+            chunk_size=chunk_size,
+            url=url,
+            progress=progress,
+            deadline_sec=remaining,
+        ):
+            block = int(log["blockNumber"], 16)
+            price, volume, fees, liquidity, tvl = decode_swap(log, pool)
+            swaps.append((timestamp_of(block), price, volume, fees, liquidity, tvl))
+            last_block = max(last_block, block)
+    except RpcError as exc:
+        if last_block < from_block:
+            raise
+        print(
+            f"history sync stopped at block {last_block} of {latest} ({exc}); "
+            "keeping the blocks already read",
+            flush=True,
+        )
+    else:
+        last_block = latest
 
     bucket_sec = int(meta.get("bucket_sec", 3600))
     bars = fill_gaps(
@@ -916,12 +931,12 @@ def sync_history(
             **meta,
             "pool": pool.address,
             "fee_bps": pool.fee_bps,
-            "last_block": latest,
-            "last_synced_at": end_ts,
+            "last_block": last_block,
+            "last_synced_at": timestamp_of(last_block),
             "bars": len(bars),
         },
     )
-    print(f"history synced to block {latest}: {len(bars)} bars in total", flush=True)
+    print(f"history synced to block {last_block}: {len(bars)} bars in total", flush=True)
     return bars
 
 
