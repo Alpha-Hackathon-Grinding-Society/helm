@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: 2026-11-28 07:10 UTC (Step 9 complete and deployed; judge run #1 scored 14/20)
+Last updated: 2026-11-29 20:05 UTC (Step 10 complete; live sync fixed and the agent restarted)
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -19,9 +19,31 @@ Usefulness, Craft (1–5 each, equal weight).
 | 6 | Redeploy v2 (vault, enforcer, Lasna reactive) | done | `fd79915`, `b2e6ed4` | 21/21 chain checks in `scripts/verify-deployment.sh` |
 | 7 | Restart agent + watchdog against v2 | done | `6fafcc6` | agent PID 29805 under supervisor 29794, up since 03:18:05 UTC |
 | 8 | Honesty: C9, H10–H12, evidence at HEAD | done | `f92efeb`, `a40b45a`, `19195fc`, `3cbd702`, `feea2ce`, `fca190f`, `08a67a3`, `ce00f7b` | scenario registry; evidence regenerated at HEAD with block ranges; claims link the real transactions |
-| 9 | Dashboard: stale/scripted labels, one source of truth | **done** | `973c688` | live at <https://helm-dashboard-six.vercel.app>; 8 dashboard tests; unauthenticated 200 on `/`, `/cycles`, `/policy`, `/backtest`, `/proof.json` |
-| 10 | Backtest: all four strategies, honest comparison | **next** | — | — |
-| 11 | Remaining Medium/Low audit items | todo | — | — |
+| 9 | Dashboard: stale/scripted labels, one source of truth | **done** | `973c688` | live at <https://helm-dashboard-six.vercel.app>; 9 dashboard tests; unauthenticated 200 on `/`, `/cycles`, `/policy`, `/backtest`, `/proof.json` |
+| 10 | Backtest: all four strategies, honest comparison | **done** | `7356817` | pinned snapshot sha256 `95a9908…`; reproduced field for field in 310 s; 55 Foundry / 107 Python / 9 dashboard |
+| 11 | Remaining Medium/Low audit items | **in progress** | `8565eb5` | partial history-sync progress, so a rate-limited backlog can catch up |
+
+### Step 10, in detail
+
+- Re-ran the backtest on the snapshot pinned in `905be61` (7,822 bars, sha256
+  `95a990822282c84e2508c8d28e31daa0a6cdd579d4ae866b5c496e65f2920dfa`). `bash
+  scripts/reproduce-backtest.sh` re-runs it in a temp directory and compares the fresh
+  metrics with the committed file field for field: it matched, in 310 s.
+- Published numbers: Helm **−4.96%** (maxDD −6.63%, 226 trades, $3,793 cost); model alone
+  −4.10% (−7.15%, 111 trades); best rate now −25.66% (−25.70%, 438 trades, $18,863);
+  static 50/50 −6.68% (−8.42%); all lending +0.19%; all LP −13.56% (−16.91%).
+- Helm beats best rate now by **20.70 points** in 4 of 4 disjoint windows, beats all LP
+  4 of 4, static 3 of 4, and loses to all lending 0 of 4 by **5.15 points**.
+- The contract's economic veto **cost 0.86 points** on this window (model −4.10% → with
+  veto −4.96%): it cut average LP exposure from 37.6% to 17.0% but doubled the trades
+  (111 → 226) and added $2,764 of rebalancing cost. That is now the published claim in
+  the README, `docs/BENCHMARK.md`, `docs/CLAIMS.md`, `docs/SUBMISSION.md` and the
+  dashboard, replacing the old "veto is worth 0.64 points" sentence.
+- The evaluation window (23.5 days, −25.65%) is now in `agent/models/metrics.json`; the
+  dashboard reads it, so the backtest page cannot say 22.41% while the table says 25.65%.
+  A drift test (`agent/tests/test_backtest_claims.py`, 6 tests) parses every published
+  strategy table and the prose market move against the metrics file.
+- Test counts after the change: 55 Foundry, 107 Python, 9 dashboard.
 
 ### Step 9, in detail
 
@@ -68,24 +90,31 @@ Usefulness, Craft (1–5 each, equal weight).
 
 ## Test counts
 
-- Python (`agent/`): **96 passed** (`pytest tests`, 2026-11-28).
-- Foundry (`contracts/`): **55 passed** (`forge test`, 2026-11-28) — 20 `HelmVaultTest`,
+- Python (`agent/`): **107 passed** (`pytest tests`, 2026-11-29).
+- Foundry (`contracts/`): **55 passed** (`forge test`, 2026-11-29) — 20 `HelmVaultTest`,
   35 `HelmReactiveTest`.
-- Dashboard (`dashboard/`): **8 passed** (`npm test`, 2026-11-28); `tsc --noEmit` and
-  `next build` clean.
+- Dashboard (`dashboard/`): **9 passed** (`npm test`, 2026-11-29); `tsc --noEmit` clean.
 
 ## Agent
 
-- Running: PID **29805**, supervisor PID **29794**, started **2026-11-28 03:18:05 UTC**
-  (uptime 3 h 51 m at 07:09 UTC). `scripts/run-agent.sh` restarts it on crash;
-  `agent/logs/agent.log` and `agent/logs/watchdog.log` are the two logs a judge can read.
-- Ledger: `agent/ledger/cycles-v2.jsonl` (named by `deployments/base-sepolia.json`).
-- Uptime clock starts at 03:18:05 UTC. Target ≥24 h continuous cycles, 72 h if the clock
-  allows (it does: the deadline is 6+ days away).
-- The history cache is live-synced in the background: 7,822 bars, newest 2026-11-28 07:00 UTC.
-- Cycles answered: 13 in the ledger, 14 opened on chain at 07:09 UTC. Every one the agent
-  answered was clamped by the contract (LP_ABOVE_MAX, plus the economic veto or the
-  volatility exit once the shock was live).
+- Running: PID **81053**, supervisor PID **29794** (started 2026-11-28 03:18:05 UTC; the
+  watchdog has kept it alive across restarts). Current agent started **2026-11-29
+  19:35:01 UTC** after the partial-sync fix.
+- **The run before this restart exposed a live bug.** The history sync stalled for ~20 h
+  at `2026-11-28T22:30Z`: every attempt walked the same backlog, hit the 120 s deadline at
+  the same place and threw the blocks away. The agent correctly refused to post stale
+  forecasts, so 68 cycles expired unanswered. Fixed in `8565eb5`: the sync now persists
+  the last block it actually read and resumes from there. The cache caught up to
+  `2026-11-29T19:30Z` and is syncing normally.
+- The 24-hour continuous-cycle clock therefore starts at **19:35 UTC on 2026-11-29**
+  (24 h at 2026-11-30 19:35 UTC; 72 h at 2026-12-02 19:35 UTC). The previous 40.3 h
+  process uptime is not claimed as 24 h of cycles, because it was not.
+- Ledger: `agent/ledger/cycles-v2.jsonl` (named by `deployments/base-sepolia.json`),
+  20 answered cycles. The chain has 134 cycles opened; the difference is the stale-sync
+  window and is stated here rather than hidden.
+- History cache: 7,968 bars, newest 2026-11-29 19:30 UTC.
+- lREACT reserve: **942 calls remaining** (≈ 471 cycles ≈ 5.5 days at the 1,000-block
+  cadence), no debt. Deployer Base Sepolia balance 0.01282 ETH.
 
 ## Live deployment (v2 — current)
 
@@ -157,17 +186,22 @@ README, the evidence and the claims, and the dashboard must carry the same label
   5. *"PyTorch" and a 10-block cadence contradict the NumPy implementation and the observed
      1,000-block cadence* → the wording is corrected in the README and the docs. The model
      is a NumPy MLP; the cron fires every 1,000 Lasna blocks.
-- Run #2 after Steps 9 and 10; final run before submission. The final report goes to
-  `docs/judge-report.md`.
+- Run #2 started 2026-11-29 20:10 UTC with the live dashboard, the repository, the
+  README, the tx hashes and fresh test output; its report goes to `docs/judge-report.md`.
+  A final run follows the evidence regeneration and the v2 video, before submission.
 
 ## Next action
 
-Step 10: re-run the backtest from the pinned history
-(`cd agent && python -m helm_agent.train --history data/base_eth_usdc_15m.jsonl --min-trade-bps 1000`),
-report total return, worst drawdown and rebalance count for all six strategies (Helm with
-the contract rules, model alone, best-rate-now, static 50/50, all lending, all LP), state
-plainly where Helm loses to all lending, and update `docs/BENCHMARK.md`, `docs/CLAIMS.md`,
-the README and the dashboard. Then the judge run #2.
+1. Judge run #2, then fold its findings into the docs and the dashboard.
+2. Regenerate `docs/EVIDENCE.md` and `agent/ledger/chain-events.jsonl` at HEAD, run
+   `bash scripts/verify-deployment.sh`, and refresh the live counts in `docs/CLAIMS.md`,
+   `docs/SUBMISSION.md` and the README.
+3. Record the v2 demo video (clamped + refused proposal, `ProposalClamped` on chain, plain
+   English), update `docs/DEMO-SCRIPT.md` and redeploy the dashboard.
+4. Check DoraHacks' edit policy, then submit once the 24 h cycle clock clears (after
+   2026-11-30 19:35 UTC) and the video is live.
+5. Step 11 leftovers from the audit, and the Steward-derived improvements that fit:
+   `JUDGES.md`, an `integration` block in `/proof.json`, and a cost-to-run table.
 
 ## Blockers
 
