@@ -163,18 +163,23 @@ def write_benchmark(
     lines.append("## What moved the money")
     lines.append("")
     lines.append(
-        "The price effect in the first column is the market's, not the strategy's: it is "
-        "what a full-range liquidity position would have done over the window, and every "
-        "strategy is exposed to it in proportion to how much of the vault it kept in "
-        "liquidity. The strategies differ in the last three columns."
+        "The first and fourth columns are the market's numbers, not the strategy's: they are "
+        "what a **full-range** liquidity position would have done over the window, and what "
+        "the lending leg would have earned. Every row shares them. A strategy is exposed to "
+        "the price effect in proportion to how much of the vault it kept in liquidity — that "
+        "is what the average-LP column is for — so the two have to be read together."
     )
     lines.append("")
-    lines.append("| strategy | LP leg, market price effect | LP leg, fees | lending leg, interest | rebalance cost |")
-    lines.append("| --- | --- | --- | --- | --- |")
+    lines.append(
+        "| strategy | LP price factor (full-range, market) | average LP | LP leg, fees | "
+        "lending leg, interest (market) | rebalance cost |"
+    )
+    lines.append("| --- | --- | --- | --- | --- | --- |")
     for name in order:
         result = results[name]
         lines.append(
             f"| {labels[name]} | {result.lp_price_factor * 100 - 100:+.2f}% | "
+            f"{result.average_allocation * 100:.1f}% | "
             f"${result.fees_earned:,.0f} | {result.lending_factor * 100 - 100:+.2f}% | "
             f"${result.rebalance_cost:,.0f} |"
         )
@@ -279,6 +284,14 @@ def write_benchmark(
     lines.append(f"- volatility MAE: {report.volatility_mae_bps:.1f} bps")
     lines.append(f"- yield MAE: {report.yield_mae_bps:.1f} bps")
     lines.append("")
+    lines.append(
+        "These are the weights this run fitted, from scratch, on the snapshot named at the "
+        "end of this report. The weights the live agent holds were fitted earlier, on a "
+        "smaller slice of the same history, so they are not the same numbers — the "
+        "architecture, the features, the split and the rules are identical, and the live "
+        "agent's own proposals are in the ledger with the transactions that acted on them."
+    )
+    lines.append("")
     lines.append("## Where Helm loses")
     lines.append("")
     model = results["model"]
@@ -326,9 +339,12 @@ def write_benchmark(
     )
     lines.append("")
     lines.append(
-        f"The price fell {price_change * 100:.2f}% over the window. That turned the liquidity "
-        f"leg into a {deployed.lp_price_factor * 100 - 100:+.2f}% drag on the position, while the "
-        f"fees the position earned were ${deployed.fees_earned:,.0f} against a "
+        f"The price fell {price_change * 100:.2f}% over the window. A full-range liquidity "
+        f"position would have lost {deployed.lp_price_factor * 100 - 100:+.2f}% of its value "
+        f"to that move; Helm held {deployed.average_allocation * 100:.1f}% of the vault in "
+        f"liquidity on average, so the drag on the portfolio was roughly "
+        f"{deployed.average_allocation * (deployed.lp_price_factor - 1) * 100:+.2f}%. The fees "
+        f"the position earned were ${deployed.fees_earned:,.0f} against a "
         f"${deployed.rebalance_cost:,.0f} bill for rebalancing. A strategy that holds no liquidity "
         "at all has no impermanent loss to suffer, and in a market that only goes one way, "
         "holding no liquidity is hard to beat."
@@ -340,15 +356,31 @@ def write_benchmark(
         "in lending.**"
     )
     lines.append("")
-    lines.append(
-        "The contract's economic veto is the mechanism that is supposed to notice that, and "
-        "the table above shows what it does when it is applied to the model's proposals: "
-        f"the model on its own returned {model.total_return * 100:+.2f}%, and the same model "
-        f"with the contract's veto on top returned {deployed.total_return * 100:+.2f}% — "
-        f"{abs((deployed.total_return - model.total_return) * 100):.2f} points of the loss "
-        "removed by a rule that was already deployed and already firing on chain, and not by "
-        "anything new added to the model."
-    )
+    veto_delta = (deployed.total_return - model.total_return) * 100
+    if veto_delta >= 0:
+        lines.append(
+            "The contract's economic veto is the mechanism that is supposed to notice that, and "
+            "the table above shows what it does when it is applied to the model's proposals: "
+            f"the model on its own returned {model.total_return * 100:+.2f}%, and the same model "
+            f"with the contract's veto on top returned {deployed.total_return * 100:+.2f}% — "
+            f"{veto_delta:.2f} points of the loss removed by a rule that was already deployed "
+            "and already firing on chain, and not by anything new added to the model."
+        )
+    else:
+        lines.append(
+            "The contract's economic veto is the mechanism that is supposed to notice that, and "
+            "on this window it did not pay for itself. The model on its own returned "
+            f"{model.total_return * 100:+.2f}%; the same model with the contract's veto on top "
+            f"returned {deployed.total_return * 100:+.2f}%. The veto is worth "
+            f"**{-veto_delta:.2f} points here — it cost that much**: it cut the average "
+            f"liquidity holding from {model.average_allocation * 100:.1f}% to "
+            f"{deployed.average_allocation * 100:.1f}% and saved the impermanent loss that "
+            f"came with it, but it also doubled the number of trades ({model.trades} to "
+            f"{deployed.trades}) and paid ${deployed.rebalance_cost - model.rebalance_cost:,.0f} "
+            "more in rebalancing costs, and the whipsaw cost more than the exposure it avoided. "
+            "The rule is deployed and firing on chain; on this history, with this cost model, "
+            "it is not free."
+        )
     lines.append("")
     if fee_summary:
         lines.append(
@@ -383,11 +415,21 @@ def write_benchmark(
         f"({results['all_lp'].total_return * 100:+.2f}%) and than a fixed half-and-half "
         f"({static.total_return * 100:+.2f}%) on the same window, with the same costs."
     )
-    lines.append(
-        "- Helm does not beat doing nothing in a market where the price only falls. The "
-        "contract is built to notice that and stop, and the veto removed part of the "
-        "model's loss on this window — it did not remove all of it."
-    )
+    if veto_delta >= 0:
+        lines.append(
+            "- Helm does not beat doing nothing in a market where the price only falls. The "
+            "contract is built to notice that and stop, and the veto removed part of the "
+            "model's loss on this window — it did not remove all of it."
+        )
+    else:
+        lines.append(
+            "- Helm does not beat doing nothing in a market where the price only falls. The "
+            "contract is built to notice that and stop, and on this window the veto's exits "
+            f"cost {-veto_delta:.2f} points more in rebalancing than they saved in "
+            "impermanent loss, so the rule did not close the gap. It is the first thing to "
+            "fix, and the fix is on the contract: a veto that moves the position has to pay "
+            "for the move."
+        )
     lines.append("")
     lines.append("What that means for the claim Helm makes:")
     lines.append("")
@@ -691,6 +733,15 @@ def main(argv: list[str] | None = None) -> int:
         flush=True,
     )
 
+    # The evaluation window in numbers, so that a dashboard or a document can say what
+    # the market did without re-deriving it from the history file or hard-coding it.
+    eval_start_ts = dataset.timestamps[split]
+    eval_end_ts = dataset.timestamps[-1]
+    eval_start_bar = bar_index.get(eval_start_ts, 0)
+    eval_end_bar = bar_index.get(eval_end_ts, len(bars) - 1)
+    eval_start_price = bars[eval_start_bar].price
+    eval_end_price = bars[eval_end_bar].price
+
     metrics = {
         "trainedAt": int(time.time()),
         "historyBars": len(bars),
@@ -699,6 +750,16 @@ def main(argv: list[str] | None = None) -> int:
         "poolFeeBps": fee_bps,
         "windowStart": bars[0].timestamp if bars else 0,
         "windowEnd": bars[-1].timestamp if bars else 0,
+        "evaluationWindow": {
+            "startTs": eval_start_ts,
+            "endTs": eval_end_ts,
+            "days": (eval_end_ts - eval_start_ts) / 86400.0,
+            "priceStart": eval_start_price,
+            "priceEnd": eval_end_price,
+            "priceChange": (
+                (eval_end_price / eval_start_price - 1.0) if eval_start_price else 0.0
+            ),
+        },
         "datasetRows": len(dataset),
         "trainRows": split,
         "evaluationRows": len(dataset) - split,

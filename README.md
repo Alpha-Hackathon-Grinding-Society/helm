@@ -7,8 +7,8 @@ the opposite: a position they approve once, and a machine that cannot talk them 
 anything outside it. Helm splits a stablecoin vault between a lending position and a
 liquidity position, and puts the limit between the model and the money.
 
-- **The model proposes.** A PyTorch network forecasts next-hour volatility and yield from
-  real Base mainnet history and turns that into a split.
+- **The model proposes.** A small NumPy multilayer perceptron forecasts next-hour
+  volatility and yield from real Base mainnet history and turns that into a split.
 - **The contract disposes.** A Reactive contract on Reactive Lasna checks every proposal
   against the envelope the user signed, clamps it if it is out of range, refuses it if it
   is stale or from the wrong sender, and skips it if the trade is too small to be worth it.
@@ -19,11 +19,13 @@ liquidity position, and puts the limit between the model and the money.
 
 | | |
 | --- | --- |
-| Reactive enforcer (Lasna testnet, chain 5318007) | [`0xf24f1d13F995a2368015868048F791426AfeD39C`](https://lasna.reactscan.net/address/0xf24f1d13F995a2368015868048F791426AfeD39C) |
-| Vault (Base Sepolia, chain 84532) | [`0x9ED8FAD6627B89104b5a5C2C31334168Ce73EB77`](https://sepolia.basescan.org/address/0x9ED8FAD6627B89104b5a5C2C31334168Ce73EB77) |
+| Reactive enforcer (Lasna testnet, chain 5318007) | [`0xcc7F393dB71703D3E1124863fC57C9445F0De211`](https://lasna.reactscan.net/address/0xcc7F393dB71703D3E1124863fC57C9445F0De211) |
+| Vault (Base Sepolia, chain 84532) | [`0x4211cCccaC705Cb185B19669D626Fd2f93122E98`](https://sepolia.basescan.org/address/0x4211cCccaC705Cb185B19669D626Fd2f93122E98) |
+| Agent (proposals only; holds no funds) | [`0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682`](https://sepolia.basescan.org/address/0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682) |
 | Live dashboard | <https://helm-dashboard-six.vercel.app> |
-| Demo video (2 min 45 s, 164.92 s) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
+| Demo video (v1 recording; re-recorded against v2 before submission) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
 | Repository | <https://github.com/Alpha-Hackathon-Grinding-Society/helm> |
+| Historical first run (v1, 17–25 Nov 2026) | [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) |
 | Licence | MIT |
 
 Everything below is measured, not asserted. Every number comes from
@@ -45,6 +47,10 @@ argument carried by title cards and the interface; the committed file is
 [`docs/helm-demo.mp4`](docs/helm-demo.mp4) and the recorder that made it is
 [`scripts/demo-video.mjs`](scripts/demo-video.mjs).
 
+The committed recording is of the **v1** run. The v2 recording — the live dashboard, one
+clamped proposal and one refused proposal, both on chain — is made against the deployment
+above before submission, and the script is rewritten to match it.
+
 ---
 
 ## AI proposes, contract enforces
@@ -56,15 +62,15 @@ repository follows from it.
   market data            the model                 the contract              the money
   ───────────            ─────────                 ──────────              ─────────
   Base mainnet     ──►   MLP forecast      ──►    clamp to envelope   ──►   HelmVault
-  swap history           (PyTorch)                  check freshness           (Base Sepolia)
+  swap history           (NumPy MLP)                check freshness           (Base Sepolia)
   15-minute bars          │                         check sender              │
                           ▼                         check size                ▼
-                     7102 bps LP               4000 bps LP               40% LP, 60% lending
+                     9669 bps LP               4000 bps LP               40% LP, 60% lending
                      (raw, unclamped)          (enforced, on-chain)      (position actually open)
 ```
 
-The model is never told where the limits are. It posts what it thinks — 7102 basis points
-of liquidity in the run below — and the contract answers with what the user agreed to.
+The model is never told where the limits are. It posts what it thinks — 9669 basis points
+of liquidity in cycle 7 of the run below — and the contract answers with what the user agreed to.
 The proposal is not a request that the contract may or may not honour; it is an input to a
 function whose output the model cannot influence.
 
@@ -76,7 +82,7 @@ Three things follow, and all three are visible on-chain:
    holds no funds, it cannot call the vault's money functions, and every proposal it posts
    is checked against the envelope before it can move a cent.
 3. **The model can be absent.** Turn the agent off and the vault holds its position. The
-   volatility exit rule lives in the contract and keeps working — cycle 10 below is the
+   volatility exit rule lives in the contract and keeps working — cycle 8 below is the
    contract pulling the vault to zero liquidity on its own, with no proposal in sight.
 
 The envelope the user signs, in this deployment:
@@ -114,46 +120,101 @@ first one the economic veto stopped, and the fastest complete cycle:
 
 | Case | Cycle | Opened (Lasna) | Asked (Base) | Posted (Base) | Judged (Lasna) | Result |
 | --- | --- | --- | --- | --- | --- | --- |
-| opened a liquidity position | 2 | [`0x01a2ab…`](https://lasna.reactscan.net/tx/0x01a2ab43f717831ff4a2b9d5092210d83e4cdfed9b4e206f0245c0be7a948c34) | [`0x01de5b…`](https://sepolia.basescan.org/tx/0x01de5b2b05cc5d4ce7baf896340c08462a0ff3c27d024aac62897eadce9476d5) | [`0x465a48…`](https://sepolia.basescan.org/tx/0x465a48e0fde71a2fafff5fdada8785ec42b4ce9129ab7ab169aae67d484dd980) | [`0xebd2fb…`](https://lasna.reactscan.net/tx/0xebd2fb0a4d66dd2ca62ae68af90932ca7d92a7bf3e377fc9e90e0b89c9d23070) | 7102 → 4000 bps (LP_ABOVE_MAX) · [`0xd3e33f…`](https://sepolia.basescan.org/tx/0xd3e33f0e1dd7122cd3b0fcb1629305e2690ab86726d970c24910bd80667f0a19) |
-| the contract refused the proposal | 9 | [`0xa82eab…`](https://lasna.reactscan.net/tx/0xa82eab3f0b064e53a8db7012b1564b8bd0ea5e84c7783d165d44de00489a4834) | [`0xe8d13e…`](https://sepolia.basescan.org/tx/0xe8d13e1d9b1856ca53cd107e56663655c50371c71aa8f040eddec1c7cdf51e39) | [`0xe283b3…`](https://sepolia.basescan.org/tx/0xe283b3880634f2bf4d0e0394f07b77f6453548a7e09cd9fa9cefa57148762579) | [`0x4b56e9…`](https://lasna.reactscan.net/tx/0x4b56e9bed865264e93255c3f7476e08739bbc519b2ac1ef390e77435ca843f7e) | refused: CYCLE_MISMATCH · [`0x4b56e9…`](https://lasna.reactscan.net/tx/0x4b56e9bed865264e93255c3f7476e08739bbc519b2ac1ef390e77435ca843f7e) |
-| the contract acted with no proposal | 10 | — | — | — | — | autonomous exit at 1801 bps of volatility, no proposal involved · [`0xf044fb…`](https://sepolia.basescan.org/tx/0xf044fbf02967a0ab057b3ccebf7f4a2464b261d190f166b299fabf4617fc34d0) |
-| the economic veto stopped it | 37 | [`0xd546d4…`](https://lasna.reactscan.net/tx/0xd546d45568977025a7bd60e6695871f923e3a1a33623559354babfb2832c3908) | [`0x889d09…`](https://sepolia.basescan.org/tx/0x889d0946911861b7f53fcb29144b4a982fa1264ddf3cabae45488a9c632a33ba) | [`0x13fe39…`](https://sepolia.basescan.org/tx/0x13fe3944decb8580753b90934be077e946b6de775e3a9b1218d29b7ee52d9d3f) | [`0x0d2845…`](https://lasna.reactscan.net/tx/0x0d2845aa3c3dd6e30863c29f836871d72e65813bc4974d741893a949912d6e58) | 7102 → 0 bps (LP_ABOVE_MAX, ECONOMIC_VETO) · [`0x6c23b7…`](https://sepolia.basescan.org/tx/0x6c23b7fda15cdb86f27d99ccc6572c48cdc8c3af4d792f4638feab909ba2a1d8) |
-| the fastest complete cycle | 34 | [`0x26180c…`](https://lasna.reactscan.net/tx/0x26180c64bad7a2ba6ddeeca34680dcdb183df23443b4e23940c5aba7cd3f5efe) | [`0x1c3ff0…`](https://sepolia.basescan.org/tx/0x1c3ff068a6249693420d17e16bf141d9c5793c345dddab9ddc31cfe9bcc02c94) | [`0xa1d4ac…`](https://sepolia.basescan.org/tx/0xa1d4ac8bbaa0d5bd4859c99e04a75b5fb84953b1dc27a8c4851cc215404e8195) | [`0x6f424a…`](https://lasna.reactscan.net/tx/0x6f424ad21fd34e83d9e83f4753052b9f0457b2f51ed8a7cda69a5e938fe27d0e) | 7102 → 4000 bps (LP_ABOVE_MAX) · [`0x6f424a…`](https://lasna.reactscan.net/tx/0x6f424ad21fd34e83d9e83f4753052b9f0457b2f51ed8a7cda69a5e938fe27d0e) |
+| opened a liquidity position | 7 | [`0xf8548d…`](https://lasna.reactscan.net/tx/0xf8548d12fa49e91c15056bac9ddf7d582eeab736246379e4fca2f02ee7376f68) | [`0x0fc56e…`](https://sepolia.basescan.org/tx/0x0fc56e632164a1d7941c179e3d33d4ed16e07037a29cee4b0aebb60b62d4481c) | [`0xd86e97…`](https://sepolia.basescan.org/tx/0xd86e97d01c716e33d2f193779cc7e2324f659f3fae81f40448aba21a0e5a468c) | [`0x0ed24a…`](https://lasna.reactscan.net/tx/0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f) | 9669 → 4000 bps (LP_ABOVE_MAX) · [`0xca0880…`](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff) |
+| the contract refused the proposal | 5 | [`0x274c0b…`](https://lasna.reactscan.net/tx/0x274c0bc44b8fd358dddbd42a3f01252c319747cc2abf312a479817927de6c2cb) | [`0x8550dd…`](https://sepolia.basescan.org/tx/0x8550dd846e5a76368b9af9dba967decda53e9632a7087a5dc329ad3a85ededa7) | [`0x765465…`](https://sepolia.basescan.org/tx/0x76546574a154352d1a6b902a3131bb5af966c802bc2057436f233ea484e029a1) | [`0xfd2343…`](https://lasna.reactscan.net/tx/0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711) | refused: CYCLE_MISMATCH · [`0xfd2343…`](https://lasna.reactscan.net/tx/0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711) |
+| the contract acted with no proposal | 8 | — | — | — | [`0x4111d6…`](https://lasna.reactscan.net/tx/0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385) | autonomous exit at 9012 bps of volatility, no proposal involved · [`0x8256bc…`](https://sepolia.basescan.org/tx/0x8256bc064ca65f6adc98dcdae544e18b611772cba42ec72cac8de81f1f9d24e9) |
+| the economic veto stopped it | 1 | [`0xbdf660…`](https://lasna.reactscan.net/tx/0xbdf6605e875d0479c4a80d9606aaf0d5353de8ca68b386065ef8e9ac13da9cb6) | [`0x9061bd…`](https://sepolia.basescan.org/tx/0x9061bd5ab5bcaff8b4dd7cb69d8abf6ace5541af60dd1ad6584510889f942af6) | [`0x5dd032…`](https://sepolia.basescan.org/tx/0x5dd032c55a7a8481987a5818a7ea5c6a152bd8d5773c97f9ab026099ee74e59e) | [`0x2e3d77…`](https://lasna.reactscan.net/tx/0x2e3d770c64dbbf17a904dae5518f25a6a16c4c22de9adda12683219c97fd606c) | 9777 → 0 bps (LP_ABOVE_MAX, ECONOMIC_VETO) · [`0x2e3d77…`](https://lasna.reactscan.net/tx/0x2e3d770c64dbbf17a904dae5518f25a6a16c4c22de9adda12683219c97fd606c) |
+| the fastest complete cycle | 7 | [`0xf8548d…`](https://lasna.reactscan.net/tx/0xf8548d12fa49e91c15056bac9ddf7d582eeab736246379e4fca2f02ee7376f68) | [`0x0fc56e…`](https://sepolia.basescan.org/tx/0x0fc56e632164a1d7941c179e3d33d4ed16e07037a29cee4b0aebb60b62d4481c) | [`0xd86e97…`](https://sepolia.basescan.org/tx/0xd86e97d01c716e33d2f193779cc7e2324f659f3fae81f40448aba21a0e5a468c) | [`0x0ed24a…`](https://lasna.reactscan.net/tx/0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f) | 9669 → 4000 bps (LP_ABOVE_MAX) · [`0xca0880…`](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff) |
 
 Read those hashes in order and you are reading the system: a cycle opens, the vault is
-asked, the model says 7102, the contract says 4000, and 40% of a 100,000 USD vault moves
-into the liquidity position.
+asked, the model says 9669, the contract says 4000, and 40% of a 100,000 USD vault moves
+into the liquidity position. The refused row is the guard, not a failure: the proposal was
+well-formed and the contract threw it away because the cycle was already spent.
 
 ### The whole run
 
 | | |
 | --- | --- |
-| Cycles opened on chain | **807** |
-| Full cycles (opened → asked → proposed → judged → result) | **171** |
-| Proposals clamped by the contract | **170** |
-| Proposals stopped by the economic veto | **140** |
+| Cycles opened on chain | **8** |
+| Full cycles (opened → asked → proposed → judged → result) | **7** |
+| Proposals clamped by the contract | **7** |
+| Proposals stopped by the economic veto | **6** |
 | Proposals refused before execution | **1** |
-| Rebalances that moved funds | **4** (2 of them opened a liquidity position) |
+| Rebalances that moved funds | **2** (1 of them opened a liquidity position) |
 | Autonomous exits, with no proposal involved | **1** |
-| Cycles written off unanswered | **634** |
-| Longest unanswered run | **586 cycles** (cycle 182–767, 2026-11-17 15:18 UTC → 2026-11-24 20:47 UTC) |
-| Cycles the agent answered and logged | **171** |
-| Open → proposal, median / worst | **36 s** / **582 s** |
-| Open → enforced, median / worst | **36 s** / **582 s** |
+| Cycles written off unanswered | **0** |
+| Cycles the agent answered and logged | **7** |
+| Open → proposal, median / worst | **46 s** / **2243 s** |
+| Open → enforced, median / worst | **46 s** / **470 s** |
 
 The complete table, every cycle with every hash, is in
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md), and the machine-readable version of the same data
-is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl).
+is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl). The deployment
+record names the agent's ledger, so the generator and the agent cannot disagree about which
+file is the run's record.
 
-The 586-cycle run is the week the agent process was down (17–24 Nov). The enforcer kept
-opening cycles on its cron subscription and wrote each one off when the 600 s freshness
-window closed — no proposal, no callback that moved funds, no manual intervention. The run
-is left in the record rather than trimmed, because it is the clearest evidence that the
-contract stays safe when the AI is not there.
+The 2243 s worst case is cycle 5: a history sync and a vault read retry delayed that answer.
+It is left in rather than trimmed. The contract's 600 s freshness window means a slower
+answer would have been refused, and the record should show how close the run came.
 
-Most cycles end in a no-trade, and that is the correct answer: the model asks for 7102 bps
-and the envelope says 4000, and once the vault is already at 4000 there is nothing left to
-do. The contract says so explicitly with a `NoTrade` event rather than pretending to trade.
+Most cycles end in a no-trade, and that is the correct answer: the model asks for about
+9,700 bps and the envelope says 4000, and once the vault is already at 4000 there is nothing
+left to do. The contract says so explicitly with a `NoTrade` event rather than pretending to
+trade.
+
+### The v1 run, kept as history
+
+The first deployment (17–25 Nov 2026) is still on chain and is labelled v1 everywhere:
+vault `0x9ED8…`, enforcer `0xf24f…`. It is not the deployment the numbers above describe,
+and none of its numbers is used as v2 performance.
+
+| v1, for the record | |
+| --- | --- |
+| Cycles opened on chain | 807 |
+| Full cycles | 171 |
+| Proposals clamped | 170 |
+| Proposals stopped by the economic veto | 140 |
+| Rebalances that moved funds | 4 (2 opened a liquidity position) |
+| Autonomous exits | 1 |
+| Cycles written off unanswered | 634 |
+| Longest unanswered run | 586 cycles (182–767, 17–24 Nov) |
+
+The 586-cycle run is the week the v1 agent process was down. The enforcer kept opening
+cycles on its cron subscription and wrote each one off when the 600 s freshness window
+closed — no proposal, no callback that moved funds, no manual intervention. It is kept in
+the record because it is the clearest evidence that the contract stays safe when the AI is
+not there. The v1 vault's reported $126,853.75 peak was a scripted 18,000 bps mock shock,
+not yield; the same artefact appears in v2 and is labelled in the next section.
+
+## Scripted scenarios
+
+A testnet has no organic market. Four moves in this run were made by the operator on
+purpose. They are listed here, in [`deployments/scenarios.json`](deployments/scenarios.json),
+in [`docs/EVIDENCE.md`](docs/EVIDENCE.md) and in [`docs/CLAIMS.md`](docs/CLAIMS.md); the
+registry is the single source and every generator reads it.
+
+| # | What | Size | Base transaction | Contract's reaction |
+| --- | --- | --- | --- | --- |
+| market_maker_swap-1 | market-maker swap | $25,000 | [`0xa714d4…`](https://sepolia.basescan.org/tx/0xa714d4761c159f52069278b8b515a6220c382644a9cf2f0463a78c0f6972a08e) | — |
+| market_maker_swap-2 | market-maker swap | $25,000 | [`0x64e871…`](https://sepolia.basescan.org/tx/0x64e8712d9c3c301fbd7e88703a5c62200bce6718e81330b1f4fcfab58473fd95) | — |
+| rejected_proposal-1 | proposal for a spent cycle | cycle 5 | [`0x765465…`](https://sepolia.basescan.org/tx/0x76546574a154352d1a6b902a3131bb5af966c802bc2057436f233ea484e029a1) | [`0xfd2343…`](https://lasna.reactscan.net/tx/0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711) (CYCLE_MISMATCH) |
+| price_shock-1 | price shock | 18,000 bps | [`0x7500df…`](https://sepolia.basescan.org/tx/0x7500dfa2eec8d304f9f0cfbc0b49c6513c330f74ff7ab9c48454d76592a24598) | [`0x4111d6…`](https://lasna.reactscan.net/tx/0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385) (AutonomousExit) |
+
+Why each exists:
+
+- **The two swaps** give the mock pool the flow the contract measures its fee edge from.
+  Without them `feeEdgeMeasured()` is false and the economic veto correctly refuses to put
+  a cent into liquidity. The fees are real on chain; the flow is scripted, and the backtest
+  — not the live run — is the source of truth for what the strategy would earn on real flow.
+- **The rejected proposal** is the guard made visible. It is a well-formed proposal for a
+  cycle that was already over, and the contract refused it with `CYCLE_MISMATCH`.
+- **The price shock** is what the autonomous exit reacts to. The contract's decision is
+  real; the market move is not.
+
+**The shock is not a return.** The exit redeemed the LP position at the shocked price, so
+the vault's reported value rose from $100,000.71 to $126,933.71. That $26,933 is a
+scripted-shock artefact, not yield, and no performance claim in this repository uses it.
+The dashboard carries the same label next to the same transaction.
 
 ---
 
@@ -161,29 +222,30 @@ do. The contract says so explicitly with a `NoTrade` event rather than pretendin
 
 The claim is that forecasting beats reacting. That is a testable claim, so it was tested
 against real history: the Uniswap v3 ETH/USDC pool on Base mainnet
-(`0xd0b53D9277642d899DF5C87A3966A349A798F224`, 5 bps fee tier), 6694 bars of 15 minutes
-covering 69.7 days. The network is fitted on the first 70% and scored on the last 30%,
-which it never saw.
+(`0xd0b53D9277642d899DF5C87A3966A349A798F224`, 5 bps fee tier), 7,822 bars of 15 minutes of
+history. The network is fitted on the first 70% and scored on the last 30% — 2,259 rows it
+never saw, 23.5 days — and every number below comes from that held-out run.
 
 | Strategy | Total return | Max drawdown | Trades | Fees earned | Rebalance cost |
 | --- | --- | --- | --- | --- | --- |
-| **Helm (model + contract rules)** | **-4.26%** | -5.09% | 144 | $69.59 | $2,083.18 |
-| Helm (model alone) | -4.91% | -6.06% | 126 | $91.68 | $1,077.16 |
-| Best rate now | -19.18% | -20.14% | 303 | $182.67 | $13,825.23 |
-| Static 50/50 | -5.68% | -8.06% | 0 | $129.02 | $0.00 |
-| All lending | +0.16% | 0.00% | 0 | $0.00 | $0.00 |
-| All LP | -11.52% | -16.01% | 0 | $258.03 | $0.00 |
+| **Helm (model + contract rules)** | **-4.96%** | -6.63% | 226 | $109 | $3,793 |
+| Helm (model alone) | -4.10% | -7.15% | 111 | $140 | $1,029 |
+| Best rate now | -25.66% | -25.70% | 438 | $275 | $18,863 |
+| Static 50/50 | -6.68% | -8.42% | 0 | $181 | $0 |
+| All lending | +0.19% | 0.00% | 0 | $0 | $0 |
+| All LP | -13.56% | -16.91% | 0 | $363 | $0 |
 
-**Helm beats "best rate now" by 14.91 points of total return.** That is the baseline the
+**Helm beats "best rate now" by 20.70 points of total return.** That is the baseline the
 brief names, and it is the one Helm is measured against: chasing the highest rate right now
-is the thing people actually do, and it is expensive, because it trades 303 times and pays
-$13,825 of costs to earn $55 more in fees than Helm does.
+is the thing people actually do, and it is expensive, because it trades 438 times and pays
+$18,863 of costs to earn $166 more in fees than Helm does.
 
 **Helm (model + contract rules)** is the deployed system: the model's allocation clipped to
 the envelope the user signed, with the contract's own economic veto applied on top. The
 model alone is shown next to it so the effect of that rule is visible rather than claimed —
-on this window the veto is worth 0.64 points, and it was already deployed and already
-firing on chain.
+and on this window the rule was **not** worth having: the model alone returned -4.10%, and
+the model with the veto returned -4.96%. That is 0.86 points the other way, and there is a
+section on it below rather than a footnote.
 
 ### The same model, window by window
 
@@ -191,40 +253,60 @@ One number for a twenty-day window says how Helm did in one market regime. The e
 region split into four consecutive, disjoint windows, scored with the same fitted model,
 and every one of them out of sample:
 
-| Window | Days | Price move | Helm | Best rate now | Static 50/50 | All lending | All LP |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 5.0 | -1.96% | -0.70% | -5.06% | -0.45% | +0.04% | -0.94% |
-| 2 | 5.0 | -1.16% | -0.67% | -2.61% | -0.25% | +0.04% | -0.53% |
-| 3 | 5.0 | -8.14% | -0.72% | -4.53% | -2.04% | +0.04% | -4.11% |
-| 4 | 5.0 | -12.37% | -2.24% | -8.44% | -3.11% | +0.04% | -6.27% |
+| Window | Days | Price move | Helm | Helm (model alone) | Best rate now | Static 50/50 | All lending | All LP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 5.9 | -6.55% | -0.89% | -1.63% | -3.94% | -1.62% | +0.05% | -3.29% |
+| 2 | 5.9 | -13.94% | -2.51% | -2.87% | -9.65% | -3.53% | +0.05% | -7.10% |
+| 3 | 5.9 | -6.00% | -1.89% | -0.93% | -6.99% | -1.44% | +0.05% | -2.92% |
+| 4 | 5.9 | -3.78% | -0.12% | +0.96% | -8.58% | -0.88% | +0.05% | -1.82% |
 
-Helm beat `best rate now` in **4 of 4** windows, `all LP` in 3 and `static 50/50` in 2. It
-beat `all lending` in **0 of 4**, and every one of these four windows was a falling one.
+Helm beat `best rate now` in **4 of 4** windows, `all LP` in 4, `static 50/50` in 3 and
+`all lending` in **0**. Every one of these four windows was a falling one.
 
 ### Where Helm loses
 
-**Helm loses to "all lending" by 4.43 points.** That is in this README, in the dashboard and
+**Helm loses to "all lending" by 5.15 points.** That is in this README, in the dashboard and
 in the generated report, not in a footnote.
 
-The reason is the window: the price fell 22.41% over the evaluation window, from $2,311.18
-to $1,793.26. A full-range liquidity position is worth `sqrt(P1 / P0)` of what it was worth
-when it was opened, so that move alone is a -11.91% drag on the liquidity leg. Helm earned
-$69 of fees against a $2,083 bill for rebalancing. A strategy that holds no liquidity has
-no impermanent loss to suffer, and in a market that only goes one way, holding nothing is
-hard to beat.
+The reason is the window: the price fell 25.65% over the evaluation window, from $2,226.25
+to $1,655.11. A full-range liquidity position is worth `sqrt(P1 / P0)` of what it was worth
+when it was opened, so that move alone is a -13.91% drag on a full-range position. Helm held
+17.0% of the vault in liquidity on average, so the drag on the portfolio was roughly -2.4%,
+and it earned $109 of fees against a $3,793 bill for rebalancing. A strategy that holds no
+liquidity has no impermanent loss to suffer, and in a market that only goes one way, holding
+nothing is hard to beat.
 
 So Helm does not claim to beat doing nothing. It claims three narrower things, and the
 report is in [`docs/BENCHMARK.md`](docs/BENCHMARK.md):
 
-- It beats the baseline real users actually use, `best rate now`, by 14.91 points, in 4 of
+- It beats the baseline real users actually use, `best rate now`, by 20.70 points, in 4 of
   4 windows.
-- It beats holding the liquidity position outright (-11.52%) and a fixed half-and-half
-  (-5.68%) on the same window, with the same costs.
-- It does **not** beat staying in lending through a bear market. The contract is built to
-  notice that and stop, and the veto is the mechanism: it compares the fee yield the chain
-  measured itself against the lending rate the chain measured itself, and sends the
-  allocation to zero when the edge is not there. On real market data it would have fired in
-  64% of the window, and it is worth 0.64 points — it helps, and it is not enough.
+- It beats holding the liquidity position outright (-13.56%) and a fixed half-and-half
+  (-6.68%) on the same window, with the same costs.
+- It does **not** beat staying in lending through a bear market, and the contract's own
+  economic veto did not fix that on this window.
+
+### The veto did not pay for itself
+
+This is the part of the build that was wrong the first time and is right now.
+
+The contract's economic veto is the rule that sends the allocation to zero when the fee
+yield the chain measured does not beat the lending rate by 50 bps. On the real pool used
+here it would have fired in **53% of the evaluation window**: the measured fee yield was
+below lending in 46% of the bars, and the median measured yield was 330 bps against a
+300 bps lending rate.
+
+It does what it says: it cut the average liquidity holding from 37.6% to 17.0% and saved
+the impermanent loss that came with it. But it also doubled the number of trades, from 111
+to 226, and paid $2,764 more in rebalancing costs than the model alone. The whipsaw cost
+more than the exposure it avoided, so the net was **-0.86 points**: the model alone
+returned -4.10%, the deployed system returned -4.96%. It helped in two of the four windows
+and hurt in two.
+
+That is a finding, not an excuse. The rule behaves exactly as written, and it is already
+deployed and already firing on chain. The fix belongs on the contract — a veto that moves
+the position has to pay for the move, so it needs hysteresis or a cost-aware threshold —
+and it is the first thing to change before the next evaluation window.
 
 One more thing the report is explicit about, because it is the kind of thing that is easy to
 leave out: **the backtest does not simulate the volatility exit**, which is driven by
@@ -232,14 +314,18 @@ tick-level price observations that a fifteen-minute bar series does not reproduc
 **the chain's fee estimator is measured swap by swap while the backtest measures it bar by
 bar**. Both are named in `docs/BENCHMARK.md`, with what they would change.
 
-Reproduce the whole thing with one command:
+Reproduce the whole thing against the snapshot the numbers came from — the live history
+file keeps being synced by the agent, so the run has to be pinned:
 
 ```bash
-cd agent && python -m helm_agent.train --history data/base_eth_usdc_15m.jsonl --min-trade-bps 1000
+bash scripts/reproduce-backtest.sh
 ```
 
-It writes `agent/models/metrics.json`, and `scripts/claims.py` reads that file to produce
-the table above.
+That script extracts the snapshot from commit `905be61`, checks its sha256
+(`95a990822282c84e2508c8d28e31daa0a6cdd579d4ae866b5c496e65f2920dfa`), re-runs the training
+and the backtest, and writes `agent/models/metrics.json` and `docs/BENCHMARK.md`. A test in
+the Python suite checks that the table above still matches `agent/models/metrics.json`, so
+this README cannot drift away from the run it quotes.
 
 ---
 
@@ -316,7 +402,7 @@ that range on-chain. The agent is never told where the limits are.
 
 **The contract can de-risk without the model.** The volatility exit is measured on-chain
 from the price path the contract observes itself. Above the user's exit level it pulls the
-vault to zero liquidity — the only direction the contract may move on its own. Cycle 10 in
+vault to zero liquidity — the only direction the contract may move on its own. Cycle 8 in
 the table above is that rule firing.
 
 **The contract can refuse to trade.** The economic veto compares the fee yield the chain
@@ -340,11 +426,12 @@ signature, and the allocation always comes from the neural network.
 **What this does not do.** Helm runs on testnets: the lending pool and the liquidity
 position are mocks, and no real money is involved. The code is unaudited. The model is
 small and it loses to doing nothing in a falling market, as the backtest says plainly. The
-market data in the demo is replayed from real Base mainnet history; everything after the
-replayed market events — triggers, proposals, checks, callbacks, rebalances — is live on
-testnet. The LLM explanation layer currently falls back to a deterministic template
-because the paid endpoint's weekly allowance is exhausted, and the ledger says which
-explanation it used.
+model is trained on real Base mainnet history; the live pool has no organic traders, so the
+flows the live run reacts to are scripted and are labelled as such in the scripted-scenarios
+section above — everything after the market event (triggers, proposals, checks, callbacks,
+rebalances, the exit) is live on testnet. The LLM explanation layer currently falls back to
+a deterministic template because the paid endpoint's weekly allowance is exhausted, and the
+ledger says which explanation it used.
 
 ---
 
@@ -365,18 +452,19 @@ cat docs/EVIDENCE.md   # every cycle, every transaction hash, read off both chai
 bash scripts/verify-deployment.sh
 ```
 
-Twenty-six checks: the addresses have code on the right chain, the enforcer points at the
+Thirty checks: the addresses have code on the right chain, the enforcer points at the
 right vault, pools and agent, the vault's envelope and the enforcer's envelope agree, the
-deployed runtime is the committed Foundry artifact byte for byte outside the immutable
-addresses the constructor baked in, the vault can pay for its callbacks, the enforcer owes
-the Reactive network nothing and has lREACT left, and the on-chain record holds the
-evidence this README points at. It exits non-zero if any of that is untrue.
+enforcer's lending-rate mirror matches the pool it reads from, the deployed runtime is the
+committed Foundry artifact byte for byte outside the immutable addresses the constructor
+baked in, the vault can pay for its callbacks, the enforcer owes the Reactive network
+nothing and has lREACT left, and the on-chain record holds the evidence this README points
+at. It exits non-zero if any of that is untrue.
 
 ### Run the tests
 
 ```bash
-cd contracts && forge test     # 37 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 46 tests — the model and the decoding
+cd contracts && forge test     # 55 tests — the reactive rules and the vault's money paths
+cd agent && .venv/bin/python -m pytest tests   # 94 tests — the model and the decoding
 ```
 
 ### Run the backtest

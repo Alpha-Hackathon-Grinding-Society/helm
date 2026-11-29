@@ -740,14 +740,25 @@ def main(argv: list[str] | None = None) -> int:
                 f"{deployed.get('trades', '—')} trades to do it."
             )
     if model and deployed and model is not deployed:
-        add(
-            f"The contract's own economic veto, applied on top of the model's proposals, is "
-            f"worth {(deployed.get('total_return', 0) - model.get('total_return', 0)) * 100:.2f} "
-            f"points on this window: the model alone returned {pct(model.get('total_return', 0))}, "
-            f"and the same model with the veto returned {pct(deployed.get('total_return', 0))}. "
-            f"The rule was already deployed and already firing on chain; nothing was added to "
-            f"the model to produce it."
-        )
+        veto_delta = (deployed.get("total_return", 0) - model.get("total_return", 0)) * 100
+        if veto_delta >= 0:
+            add(
+                f"The contract's own economic veto, applied on top of the model's proposals, "
+                f"is worth {veto_delta:.2f} points on this window: the model alone returned "
+                f"{pct(model.get('total_return', 0))}, and the same model with the veto "
+                f"returned {pct(deployed.get('total_return', 0))}. The rule was already "
+                f"deployed and already firing on chain; nothing was added to the model to "
+                f"produce it."
+            )
+        else:
+            add(
+                f"The contract's own economic veto, applied on top of the model's proposals, "
+                f"cost {-veto_delta:.2f} points on this window: the model alone returned "
+                f"{pct(model.get('total_return', 0))}, and the same model with the veto "
+                f"returned {pct(deployed.get('total_return', 0))}. The rule is already "
+                f"deployed and already firing on chain; it did not pay for itself on this "
+                f"history, and the registry says so rather than the other way round."
+            )
     add("")
 
     windows = metrics.get("windows", [])

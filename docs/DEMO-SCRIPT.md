@@ -47,7 +47,7 @@ Timings are read off the recording, not off the script that produced it.
 | 11 | 1:25–1:37 | Lasna block explorer, transaction `0xebd2fb0a…` | The actual Reactive transaction. The model asked for 7102 bps; the envelope allowed 4000. This is the event, on chain, with a hash. |
 | 12 | 1:37–1:51 | Back to `/cycles`, the same cycle | The same cycle in the log, next to the other 170-odd. |
 | 13 | 1:51–1:55 | Title card: **4 · Proof — Out of sample, against the baselines** | Section marker. The number on this card is read out of `agent/models/metrics.json` when the video is recorded, so it cannot go stale. |
-| 14 | 1:55–2:13 | Dashboard `/backtest` | The table. Helm −4.26%, `best rate now` −19.18%, `static 50/50` −5.68%, `all lending` +0.16%, `all LP` −11.52%. The page says plainly that Helm loses to doing nothing on this window, and why: the price fell 22.41%. |
+| 14 | 1:55–2:13 | Dashboard `/backtest` | The table. Helm −4.96%, `best rate now` −25.66%, `static 50/50` −6.68%, `all lending` +0.19%, `all LP` −13.56%. The page says plainly that Helm loses to doing nothing on this window, and why: the price fell 25.65%. |
 | 15 | 2:13–2:17 | Title card: **5 · How it fits together — One contract decides. One vault holds the money.** | Section marker. |
 | 16 | 2:17–2:28 | GitHub: the public repository | The code, the tests, the scripts, the docs. |
 | 17 | 2:28–2:45 | GitHub, scrolled | The repository map. |

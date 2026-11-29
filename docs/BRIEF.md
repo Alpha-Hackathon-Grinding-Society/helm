@@ -9,21 +9,22 @@
 
 **Helm's weakest claim is that the allocation is worth making at all.** On the evaluated
 window the deployed system — the model's allocation with the contract's own rules on top
-— returned **−4.26%**, while simply leaving the money in the lending pool returned
-**+0.16%**. A strategy that does nothing beat Helm by 4.43 points. That is measured, it is
+— returned **−4.96%**, while simply leaving the money in the lending pool returned
+**+0.19%**. A strategy that does nothing beat Helm by 5.15 points. That is measured, it is
 reproducible, and it is printed on the dashboard's own backtest page and in the README
 rather than buried in a caveat.
 
-The cause is the window, not the mechanism: the price fell 22.41% across the evaluation
-period, and a full-range liquidity position is worth `sqrt(P1 / P0)` of what it was worth
-when it was opened — a −11.91% drag before a dollar of fees. Helm earned $70 of fees and
-paid $2,083 of rebalancing cost over 144 trades.
+The cause is the window, not the mechanism: the price fell 25.65% across the 23.5-day
+evaluation period, and a full-range liquidity position is worth `sqrt(P1 / P0)` of what it
+was worth when it was opened — a 13.78% drag before a dollar of fees. Helm earned $109 of
+fees and paid $3,793 of rebalancing cost over 226 trades, and kept 17.0% of the vault in
+liquidity on average, so the drag on the portfolio was roughly 2.4 points.
 
-The evaluation region was then split into four consecutive disjoint five-day windows, and
-**all four were falling** (−1.96%, −1.16%, −8.14%, −12.37%). Helm beat `best rate now` in
-4 of 4 and `all LP` in 3 of 4, and beat `all lending` in 0 of 4. That is the honest shape
-of the result: Helm's edge against a reactive strategy is consistent, and Helm's edge
-against doing nothing is absent in this market.
+The evaluation region was then split into four consecutive disjoint 5.9-day windows, and
+**all four were falling** (−6.55%, −13.94%, −6.00%, −3.78%). Helm beat `best rate now` in
+4 of 4 and `all LP` in 4 of 4, beat `static 50/50` in 3 of 4, and beat `all lending` in
+0 of 4. That is the honest shape of the result: Helm's edge against a reactive strategy
+is consistent, and Helm's edge against doing nothing is absent in this market.
 
 What would change the assessment: a second evaluation window with a rising or sideways
 price, in which the fee income is not swamped by impermanent loss; or a wider band where
@@ -31,7 +32,7 @@ the model's forecast has some edge; or a cost model closer to a real pool's. The
 version of Helm's claim is therefore narrow, and it is the claim the submission makes:
 
 > Helm beats the strategy real users actually run — **chasing the best rate available at
-> that moment** — by **14.91 points**, on real Base mainnet history, out of sample, and in
+> that moment** — by **20.70 points**, on real Base mainnet history, out of sample, and in
 > 4 of 4 disjoint windows. It does not beat doing nothing in a falling market, and it says
 > so in the same place as the number.
 
@@ -56,8 +57,8 @@ Two tools exist and they pull in opposite directions.
 
 - **Yield optimisers** ("best rate now") move the whole position to wherever the rate is
   highest at this instant. They are stateless: they have no memory of the rate they just
-  left, and they rebalance freely. On the evaluated window they traded **303 times**, paid
-  **$13,825** in costs and returned **−19.18%**.
+  left, and they rebalance freely. On the evaluated window they traded **438 times**, paid
+  **$18,863** in costs and returned **−25.66%**.
 - **Risk managers** want the opposite: a position approved once, and a machine that cannot
   talk them into anything outside it.
 
@@ -75,13 +76,13 @@ research was done, and there is no pricing decision in this build.
 The substitutes are not hypothetical:
 
 1. **Do nothing.** Leave it in the lending pool. On the evaluated window this beat Helm
-   by 4.43 points. It is free, needs no trust in anyone's model, and requires no audit.
+   by 5.15 points. It is free, needs no trust in anyone's model, and requires no audit.
 2. **Chase the best rate now.** The baseline Helm is measured against, and the thing most
-   yield products actually do. Helm beats it by 14.91 points, in 4 of 4 disjoint windows.
-3. **Hold liquidity outright.** Returned −11.52% on the same window, with no trading cost
+   yield products actually do. Helm beats it by 20.70 points, in 4 of 4 disjoint windows.
+3. **Hold liquidity outright.** Returned −13.56% on the same window, with no trading cost
    at all.
-4. **A fixed 50/50 split, rebalanced by hand.** Returned −5.68%, and Helm beat it by
-   1.41 points while making 144 trades and paying $2,083 to do it.
+4. **A fixed 50/50 split, rebalanced by hand.** Returned −6.68%, and Helm beat it by
+   1.72 points while making 226 trades and paying $3,793 to do it.
 
 Every one of these is cheaper and simpler than Helm. Helm's case has to be that a
 **bounded, autonomous, auditable** allocator is worth more than a hand-managed one over
@@ -126,7 +127,7 @@ economics (measured, and negative against the do-nothing baseline).**
 - **The lREACT cost and the 1-second Lasna block time pull in opposite directions.** A
   1-second cadence produces a cycle a second and burns the reserve in a day; the
   deployment runs at a 1000-block cadence (about 17 minutes) for runway, and the dense
-  evidence run used the 10-block cadence.
+  v1 evidence run used the 10-block cadence.
 - **The paid explanation endpoint was out of allowance** for the second half of the build.
   The ledger records which explanation source was used for each cycle rather than
   pretending the LLM was always in the loop.
@@ -154,13 +155,13 @@ economics (measured, and negative against the do-nothing baseline).**
 
 | Claim | Label | Evidence | Confidence |
 | --- | --- | --- | --- |
-| The loop runs end to end on two chains, and every leg has a transaction hash | **verified** | `docs/EVIDENCE.md`; `bash scripts/verify-deployment.sh` passes 26 checks against the live deployment | high |
-| The contract clamps, refuses, vetoes and exits on its own | **verified** | the generated on-chain record in `docs/CLAIMS.md`; 37 Foundry tests | high |
+| The loop runs end to end on two chains, and every leg has a transaction hash | **verified** | `docs/EVIDENCE.md`; `bash scripts/verify-deployment.sh` passes 30 checks against the live deployment | high |
+| The contract clamps, refuses, vetoes and exits on its own | **verified** | the generated on-chain record in `docs/CLAIMS.md`; 55 Foundry tests | high |
 | The deployed runtime is the committed artifact | **verified** | `scripts/verify-bytecode.py`: identical at every byte outside the immutable address sites | high |
-| Helm beats `best rate now` by 14.91 points out of sample, in 4 of 4 disjoint windows | **verified** | `agent/models/metrics.json`, reproduced by `python -m helm_agent.train`; `docs/BENCHMARK.md` | high |
-| Helm loses to `all lending` by 4.43 points on the evaluated window | **verified** | same run, same file | high |
-| Helm beats `static 50/50` by 1.41 points, having paid $2,083 of rebalance cost to do it | **verified** | same run, same file | high |
-| The contract's economic veto removes 0.64 points of the model's loss, and would have fired in 64% of the window | **verified** | `feeSummary` in `agent/models/metrics.json`; the rule itself is on chain | high |
+| Helm beats `best rate now` by 20.70 points out of sample, in 4 of 4 disjoint windows | **verified** | `agent/models/metrics.json`, reproduced by `python -m helm_agent.train`; `docs/BENCHMARK.md` | high |
+| Helm loses to `all lending` by 5.15 points on the evaluated window | **verified** | same run, same file | high |
+| Helm beats `static 50/50` by 1.72 points, having paid $3,793 of rebalance cost to do it | **verified** | same run, same file | high |
+| The contract's economic veto cost 0.86 points on the evaluated window (it halved LP exposure but doubled trades) | **verified** | `feeSummary` in `agent/models/metrics.json`; the rule itself is on chain | high |
 | The fee and impermanent-loss model is a fair approximation of a real v3 position | **assumed** | the arithmetic is in `agent/helm_agent/backtest.py`; it has not been checked against a live position's realised PnL | medium |
 | A user would rather have a bounded autonomous allocator than a hand-managed one | **assumed** | no user research was done; the brief's framing comes from the PRD | low |
 | The model has an edge on a sideways or rising market | **proposed, untested** | all four evaluation windows happened to be falling; no non-falling window has been run | low |

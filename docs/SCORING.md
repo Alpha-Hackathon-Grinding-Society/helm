@@ -30,12 +30,12 @@ trigger on-chain. Entries without them aren't scored further."*
 
 | What the criterion asks for | Evidence |
 | --- | --- |
-| A running loop, not a recording | The agent process answers live cycles: `runs/agent.log`, `agent/ledger/cycles.jsonl`. The most recent answered cycle is in the ledger. |
+| A running loop, not a recording | The agent process answers live cycles: `agent/logs/agent.log`, `agent/ledger/cycles-v2.jsonl`. The most recent answered cycle is in the ledger. |
 | Reactive transactions on chain | `docs/EVIDENCE.md` lists every cycle with the Lasna transaction that opened it and the Lasna transaction that judged it. `agent/ledger/chain-events.jsonl` is the machine-readable copy. |
 | Callbacks they trigger | Every judged proposal carries the Base Sepolia transaction the callback produced: the vault's `Rebalanced` or `NoTrade`. `docs/EVIDENCE.md`, result column. |
-| Well past the ten-cycle floor | The generated record in [`CLAIMS.md`](CLAIMS.md) reports the counts; the full-cycle count is more than ten times the event's minimum. |
-| Proof that the deployed code is the committed code | `scripts/verify-bytecode.py` compares the deployed runtime against `contracts/out/…` byte by byte outside the immutable sites, and checks each site holds the expected address. `bash scripts/verify-deployment.sh` runs it with 26 other checks and exits non-zero on any mismatch. |
-| A single hash a judge can open | Cycle 2: the model asks for 7102 bps, the contract allows 4000, and the vault moves $40,000 of test funds. Lasna [`0xebd2fb0a…`](https://lasna.reactscan.net/tx/0xebd2fb0a4d66dd2ca62ae68af90932ca7d92a7bf3e377fc9e90e0b89c9d23070) → Base Sepolia [`0xd3e33f0e…`](https://sepolia.basescan.org/tx/0xd3e33f0e1dd7122cd3b0fcb1629305e2690ab86726d970c24910bd80667f0a19). |
+| Well past the ten-cycle floor | The current run has 9 full cycles and is still going; the previous deployment's record, kept as v1 history, has 171 full cycles out of 807 opened — more than ten times the event's minimum. |
+| Proof that the deployed code is the committed code | `scripts/verify-bytecode.py` compares the deployed runtime against `contracts/out/…` byte by byte outside the immutable sites, and checks each site holds the expected address. `bash scripts/verify-deployment.sh` runs it with 29 other checks and exits non-zero on any mismatch. |
+| A single hash a judge can open | Cycle 7: the model asks for 9669 bps, the contract allows 4000, and the vault moves $40,000 of test funds. Lasna [`0x0ed24a17…`](https://lasna.reactscan.net/tx/0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f) → Base Sepolia [`0xca088015…`](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff). |
 
 **Why not 4.** The gate is exercised, not merely satisfied: the record contains clamps, a
 refusal, an economic veto and an autonomous exit, each on chain with a hash.
@@ -49,14 +49,14 @@ The reactive contract is the decision-maker, not a forwarder. `contracts/src/Hel
 | Work the contract does itself | Test | On-chain evidence |
 | --- | --- | --- |
 | Decides **when to ask** — a cron tick, a volatility move or a rate move opens a cycle | `test_CronOpensACycle`, `test_RateAndPriceAreObserved` | every `opened` leg in `agent/ledger/chain-events.jsonl` |
-| Enforces the user's envelope and clamps an out-of-range proposal | `test_LpShareAboveTheMaximumIsClamped`, `test_LpShareBelowTheMinimumIsClamped`, `test_RangeWidthIsClampedOnBothSides`, `test_MultipleClampsAreCombined` | cycle 2: 7102 → 4000 bps, mask `LP_ABOVE_MAX` |
-| Refuses a proposal that is stale, foreign, mismatched, replayed, or arrives with no limits | `test_StaleProposalIsRejected`, `test_ProposalFromAStrangerIsRejected`, `test_ProposalForTheWrongCycleIsRejected`, `test_ReplayIsRejected`, `test_ProposalWithoutLimitsIsRejected`, `test_ProposalPreparedBeforeTheCycleOpenedIsRejected`, `test_PausedVaultRejectsProposals` | cycle 9: refused, `CYCLE_MISMATCH` |
+| Enforces the user's envelope and clamps an out-of-range proposal | `test_LpShareAboveTheMaximumIsClamped`, `test_LpShareBelowTheMinimumIsClamped`, `test_RangeWidthIsClampedOnBothSides`, `test_MultipleClampsAreCombined` | cycle 7: 9669 → 4000 bps, mask `LP_ABOVE_MAX` |
+| Refuses a proposal that is stale, foreign, mismatched, replayed, or arrives with no limits | `test_StaleProposalIsRejected`, `test_ProposalFromAStrangerIsRejected`, `test_ProposalForTheWrongCycleIsRejected`, `test_ReplayIsRejected`, `test_ProposalWithoutLimitsIsRejected`, `test_ProposalPreparedBeforeTheCycleOpenedIsRejected`, `test_PausedVaultRejectsProposals` | cycle 5: refused, `CYCLE_MISMATCH` |
 | Rate-limits itself | `test_CronHonoursTheCooldown`, `test_TheOwnerCanExpireAPendingCycle` | the 20 s cooldown in the deployed envelope |
 | Skips a move that is not worth the gas | `test_NoTradeBelowTheMinimumTradeSizeIsSkipped` | the `NoTrade` rows in the cycle log |
-| Vetoes the liquidity leg when the fee yield it measured does not beat lending | `test_EconomicVetoKeepsTheVaultOutOfLp`, `test_EconomicVetoDoesNotFireWhenFeesBeatLending`, `test_TheFeeWindowStartsWithTheFirstFeeTheContractSees` | cycle 37: 7102 → 0 bps, mask `LP_ABOVE_MAX|ECONOMIC_VETO` |
-| Acts **without the model** when volatility breaches the exit level | `test_AutonomousExitWhenVolatilityBreaksTheExitLevel`, `test_AutonomousExitMovesRealFundsOutOfThePool` | cycle 10: 1801 bps of volatility, LP forced to zero, no proposal in the cycle |
+| Vetoes the liquidity leg when the fee yield it measured does not beat lending | `test_EconomicVetoKeepsTheVaultOutOfLp`, `test_EconomicVetoDoesNotFireWhenFeesBeatLending`, `test_TheFeeWindowStartsWithTheFirstFeeTheContractSees` | cycle 1: 9777 → 0 bps, mask `LP_ABOVE_MAX|ECONOMIC_VETO` |
+| Acts **without the model** when volatility breaches the exit level | `test_AutonomousExitWhenVolatilityBreaksTheExitLevel`, `test_AutonomousExitMovesRealFundsOutOfThePool` | cycle 8: 9012 bps of volatility, LP forced to zero, no proposal in the cycle |
 | Grades the model's forecast against what actually happened | `test_ForecastIsGradedOnTheNextCycle` | `ForecastGraded` rows in the evidence |
-| Moves real funds only through the pinned callback path | `test_EndToEndMoveMovesRealFunds`, `test_TheLiveEnvelopeRebalanceFitsInsideTheCallbackGasLimit` | 4 rebalances in the record, 2 of which opened an LP position |
+| Moves real funds only through the pinned callback path | `test_EndToEndMoveMovesRealFunds`, `test_TheLiveEnvelopeRebalanceFitsInsideTheCallbackGasLimit` | 2 rebalances in the current record, 1 of which opened an LP position; 4 in the v1 record, 2 of which did |
 
 **The strongest evidence that it is not bolted on** is the week the agent was offline. From
 2026-11-17 15:18 UTC to 2026-11-24 20:47 UTC the contract opened 586 consecutive cycles on its
@@ -72,21 +72,24 @@ in the evidence record and is described in [`EVIDENCE.md`](EVIDENCE.md) and
 The problem is real and measured: a stablecoin holder choosing between lending and
 liquidity provision is choosing between a rate that changes hourly and an impermanent-loss
 exposure they cannot price. The baseline that real products run — chase the best rate now —
-returns **−19.18%** on the evaluated window while paying **$13,825** in costs.
+returns **−25.66%** on the evaluated window while paying **$18,863** in costs.
 
 Helm's result, out of sample, on real Base mainnet history:
 
 | Strategy | Total return | Trades | Rebalance cost |
 | --- | --- | --- | --- |
-| **Helm (model + contract rules)** | **−4.26%** | 144 | $2,083 |
-| Best rate now | −19.18% | 303 | $13,825 |
-| Static 50/50 | −5.68% | 0 | $0 |
-| All lending | +0.16% | 0 | $0 |
-| All LP | −11.52% | 0 | $0 |
+| **Helm (model + contract rules)** | **−4.96%** | 226 | $3,793 |
+| Best rate now | −25.66% | 438 | $18,863 |
+| Static 50/50 | −6.68% | 0 | $0 |
+| All lending | +0.19% | 0 | $0 |
+| All LP | −13.56% | 0 | $0 |
 
-Helm beats `best rate now` by **14.91 points**, and in **4 of 4** consecutive disjoint
-windows. It loses to `all lending` by **4.43 points**, and all four windows were falling
-ones.
+Helm beats `best rate now` by **20.70 points**, and in **4 of 4** consecutive disjoint
+windows. It loses to `all lending` by **5.15 points**, and all four windows were falling
+ones. The contract's own economic veto, which is supposed to close that gap, cost **0.86
+points** on this window: it halved the liquidity exposure but doubled the trades, and the
+whipsaw cost more than the impermanent loss it avoided. That is in the README, the
+submission, the generated report and the dashboard, not in a footnote.
 
 **Why not 5.** The only regime evaluated is a falling market, and in that regime the
 cheapest strategy wins. The claim "Helm allocates well" is demonstrated against one
@@ -106,7 +109,7 @@ The build says so in the README, on the dashboard, in the submission and here.
 | Readable code | Contracts are split into `HelmTypes`, `HelmReactive`, `HelmVault`, the mock pools and the token; the Python agent is split by concern (`model`, `features`, `policy`, `listener`, `chain`, `backtest`, `train`); the dashboard is two pages of components. |
 | A working demo | [The live dashboard](https://helm-dashboard-six.vercel.app) reads the chain on every request (`dynamic = "force-dynamic"`, no fixtures, no cache), and the video is a screen recording of it: [`helm-demo.mp4`](helm-demo.mp4), 2 min 45 s, under the three-minute limit. |
 | Documentation someone else could follow | `README.md` follows the PRD's order; `docs/ARCHITECTURE.md`, `docs/DEPLOYMENTS.md`, `docs/BENCHMARK.md`, `docs/CLAIMS.md`, `docs/EVIDENCE.md`, `docs/SUBMISSION.md`, `docs/DEMO-SCRIPT.md`, `docs/BRIEF.md` and this file. |
-| Tests | 37 Foundry tests (30 on the reactive rules, 7 on the vault's money paths) and 46 Python tests over the model, the policy mirror, the chain decoders, the features and the backtest. |
+| Tests | 55 Foundry tests (35 on the reactive rules, 20 on the vault's money paths), 106 Python tests over the model, the policy mirror, the chain decoders, the features, the backtest and the documentation drift guards, and 9 dashboard data tests. |
 | Reproducibility | `python -m helm_agent.train` regenerates the backtest; `scripts/collect-evidence.py` regenerates the on-chain record; `scripts/claims.py` regenerates every number; `bash scripts/verify-deployment.sh` checks the live deployment. |
 | Licence | MIT, `LICENSE`. |
 
@@ -123,8 +126,8 @@ Weights: Impact on the user 30 · Technical execution 20 · Innovation 15 · Dem
 
 | Dimension | Weight | Score | Basis (citation) |
 | --- | --- | --- | --- |
-| Impact on the user | 30 | **22** | The problem is real and the mechanism is enforced (`docs/BRIEF.md`, "the weakest part first"). The measured economics are negative against doing nothing: −4.26% against +0.16% (`docs/CLAIMS.md`). No user research, no payer, no demand test. |
-| Technical execution | 20 | **19** | Two chains, 171 full cycles out of 807 opened, bytecode identity proven for both contracts (`scripts/verify-bytecode.py`), 26 live checks (`scripts/verify-deployment.sh`), 83 tests. One point off for no CI and a manual restart policy. |
+| Impact on the user | 30 | **22** | The problem is real and the mechanism is enforced (`docs/BRIEF.md`, "the weakest part first"). The measured economics are negative against doing nothing: −4.96% against +0.19% (`docs/CLAIMS.md`). No user research, no payer, no demand test. |
+| Technical execution | 20 | **19** | Two chains, 9 full cycles in the live v2 run plus 171 of 807 in the documented v1 run, bytecode identity proven for both contracts (`scripts/verify-bytecode.py`), 30 live checks (`scripts/verify-deployment.sh`), 170 tests. One point off for no CI and a manual restart policy. |
 | Innovation | 15 | **12** | The split — a network proposes, a contract disposes, and the contract can act with no proposal at all — is a real structural idea, and the field has mostly built circuit breakers instead (`docs/COMPETITIVE-SCAN.md`). It is not a new primitive: clamps and kill-switches exist. |
 | Demo and evidence | 15 | **13** | 2 min 45 s video of the live system, per-cycle hashes, a generated evidence file, a dashboard that reads the chain. Two points off: the video is silent, and the market data in the demo is replayed rather than live. |
 | Product and UX | 10 | **8** | The dashboard is an instrument panel with real loading, empty and error states, and it works on a phone. Two points off: the envelope is set with `scripts/set-limits.sh`, not in the interface, and there is no deposit or withdraw flow. |

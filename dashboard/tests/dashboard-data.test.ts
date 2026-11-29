@@ -168,3 +168,22 @@ test("every scripted scenario has a label a reader can act on", async () => {
     assert.match(label, /scripted/, `${scenario.id} is not labelled as scripted`);
   }
 });
+
+test("the backtest page's market move is read from the metrics file", async () => {
+  // The page used to state "the price fell 22.41%" in prose. That number survived a
+  // re-run of the backtest, so the page and the table above it disagreed. The metrics
+  // file now carries the evaluation window and the page reads it; this test pins that.
+  const { loadMetrics } = deploymentModule as any;
+  const metrics = await loadMetrics();
+  assert.ok(metrics, "the dashboard cannot load agent/models/metrics.json");
+  const window = metrics.evaluationWindow;
+  assert.ok(window, "the metrics file does not carry the evaluation window");
+  assert.ok(window.priceStart > 0 && window.priceEnd > 0, "the window prices are missing");
+  assert.ok(window.endTs > window.startTs, "the evaluation window has no duration");
+
+  const expected = (window.priceEnd / window.priceStart - 1) * 100;
+  assert.ok(
+    Math.abs(window.priceChange * 100 - expected) < 1e-6,
+    "priceChange is not the ratio of the window's own prices",
+  );
+});

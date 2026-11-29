@@ -99,7 +99,7 @@ Three parts make that a position rather than a slogan:
 
 - No circuit breaker, no anomaly detector, no stop-loss, no freeze-on-score.
 - No synthetic training data.
-- No integer-weight inference inside `react()`. Helm's model is a PyTorch network running off-chain, because
+- No integer-weight inference inside `react()`. Helm's model is a small NumPy multilayer perceptron running off-chain, because
   the point is a *good forecast*, not a small one — and because a model that can be retrained on new history
   is the product, while a hard-coded weight blob is a demo.
 - No competitor's interface, copy, contract design, event names or scenario framing.

@@ -68,6 +68,15 @@ export default async function BacktestPage() {
   const wins = model && baseline ? model.total_return >= baseline.total_return : false;
   const lending = metrics.strategies.all_lending as StrategyMetrics | undefined;
   const lendingGap = model && lending ? lending.total_return - model.total_return : 0;
+  // The market's own move over the evaluation region, read from the metrics file rather
+  // than typed into this page, so the prose cannot drift away from the table above it.
+  const evaluationWindow = metrics.evaluationWindow;
+  const priceMove =
+    evaluationWindow == null
+      ? "moved"
+      : evaluationWindow.priceChange < 0
+        ? `fell ${pct(-evaluationWindow.priceChange)}`
+        : `rose ${pct(evaluationWindow.priceChange)}`;
 
   return (
     <>
@@ -225,10 +234,14 @@ export default async function BacktestPage() {
                   </strong>{" "}
                   Leaving the money in the lending pool returned{" "}
                   {pct(lending.total_return)}; Helm returned {pct(model.total_return)}. The
-                  price fell 22.41% across this window, and a liquidity position pays an
-                  impermanent-loss tax exactly when the price moves against it. That number
-                  is in the report, on this page and in the README, because a backtest that
-                  only publishes its wins is not a backtest.
+                  price {priceMove} across this window
+                  {evaluationWindow?.days != null
+                    ? ` (${evaluationWindow.days.toFixed(1)} days)`
+                    : ""}
+                  , and a liquidity position pays an impermanent-loss tax exactly when the
+                  price moves against it. That number is in the report, on this page and in
+                  the README, because a backtest that only publishes its wins is not a
+                  backtest.
                 </div>
               ) : null}
               <ol className="plain-list" style={{ marginTop: "var(--space-4)" }}>

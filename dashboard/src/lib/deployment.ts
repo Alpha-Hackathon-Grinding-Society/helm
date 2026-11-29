@@ -47,11 +47,11 @@ export type Limits = {
 /**
  * Where the committed artefacts live.
  *
- * In a local checkout the dashboard sits inside the repository, so the files are one
- * directory up. On a hosted deployment the repository is not there, so the build copies
- * the same files into `dashboard/data/` first and the loader looks there. Both paths read
- * the same bytes from the same commit, so the hosted dashboard and a local checkout show
- * the same evidence.
+ * In a local checkout the dashboard sits inside the repository, so the committed files
+ * are one directory up. On a hosted deployment the repository is not there, so the build
+ * copies the same files into `dashboard/data/` first and the loader falls back to them.
+ * The repository wins when both exist: `dashboard/data/` is build output, and a stale
+ * copy left over from the last deploy must not shadow the file the current commit holds.
  */
 function firstExisting(candidates: string[]): string {
   for (const candidate of candidates) {
@@ -68,25 +68,25 @@ const APP_ROOT = process.cwd();
 const REPO_ROOT = path.resolve(APP_ROOT, "..");
 
 export const DEPLOYMENT_PATH = firstExisting([
-  path.join(APP_ROOT, "data", "base-sepolia.json"),
   path.join(REPO_ROOT, "deployments", "base-sepolia.json"),
+  path.join(APP_ROOT, "data", "base-sepolia.json"),
   path.join(REPO_ROOT, "data", "base-sepolia.json"),
 ]);
 export const CHAIN_EVENTS_PATH = firstExisting([
-  path.join(APP_ROOT, "data", "chain-events.jsonl"),
   path.join(REPO_ROOT, "agent", "ledger", "chain-events.jsonl"),
+  path.join(APP_ROOT, "data", "chain-events.jsonl"),
 ]);
 export const SCENARIOS_PATH = firstExisting([
-  path.join(APP_ROOT, "data", "scenarios.json"),
   path.join(REPO_ROOT, "deployments", "scenarios.json"),
+  path.join(APP_ROOT, "data", "scenarios.json"),
 ]);
 export const METRICS_PATH = firstExisting([
-  path.join(APP_ROOT, "data", "metrics.json"),
   path.join(REPO_ROOT, "agent", "models", "metrics.json"),
+  path.join(APP_ROOT, "data", "metrics.json"),
 ]);
 export const BENCHMARK_PATH = firstExisting([
-  path.join(APP_ROOT, "data", "BENCHMARK.md"),
   path.join(REPO_ROOT, "docs", "BENCHMARK.md"),
+  path.join(APP_ROOT, "data", "BENCHMARK.md"),
 ]);
 
 /**
@@ -524,6 +524,21 @@ export type ModelMetrics = {
   poolFeeBps?: number;
   windowStart?: number;
   windowEnd?: number;
+  /**
+   * The out-of-sample region the backtest was scored on, in numbers.
+   *
+   * The dashboard used to say "the price fell 22.41%" in prose, which is a number that
+   * goes stale the moment the backtest is re-run. It is read from the metrics file now,
+   * so the page cannot disagree with the table above it.
+   */
+  evaluationWindow?: {
+    startTs: number;
+    endTs: number;
+    days: number;
+    priceStart: number;
+    priceEnd: number;
+    priceChange: number;
+  };
   datasetRows: number;
   trainRows: number;
   evaluationRows: number;
