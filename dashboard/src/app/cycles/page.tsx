@@ -7,7 +7,7 @@ import {
   scenarioForChainCycle,
   scenarioLabel,
 } from "@/lib/deployment";
-import { clampNames, rejectNames } from "@/lib/clamps";
+import { clampNames, rejectNames, verdictEventName } from "@/lib/clamps";
 import { SplitBar } from "@/components/split-bar";
 import { Badge, EmptyState, Panel, TxLink, bpsPct, timeLabel } from "@/components/bits";
 
@@ -171,6 +171,9 @@ export default async function CyclesPage() {
                             ) : (
                               "—"
                             )}
+                            {verdictEventName(cycle.chain) ? (
+                              <div className="small faint">{verdictEventName(cycle.chain)}</div>
+                            ) : null}
                           </td>
                           <td className="eyebrow">rebalance</td>
                           <td className="num">

@@ -40,6 +40,31 @@ export function clampNames(mask: number | null | undefined): string[] {
   return CLAMP_BITS.filter(([bit]) => (mask & bit) !== 0).map(([, name]) => name);
 }
 
+/**
+ * The contract event that carried the verdict for one cycle.
+ *
+ * A judge's question is "which on-chain event says this?", and the answer differs per
+ * outcome: `ProposalRejected` when the contract refused to judge the proposal at all,
+ * `ProposalClamped` when it judged it and moved the number inside the envelope,
+ * `ProposalEvaluated` when the number was already inside. The events are named here
+ * exactly as `HelmReactive.sol` declares them, so the label on the page can be matched
+ * against the contract source and against the transaction's logs.
+ */
+export function verdictEventName(chain: {
+  rejected?: unknown;
+  clamped?: unknown;
+  evaluated?: { clampMask?: number } | null;
+}): string | null {
+  if (chain.rejected) return "ProposalRejected";
+  if (chain.clamped) return "ProposalClamped";
+  if (chain.evaluated) {
+    // The contract emits `ProposalClamped` in the same transaction whenever the mask is
+    // non-zero, so the event name is derivable from the evaluated record alone.
+    return chain.evaluated.clampMask ? "ProposalClamped" : "ProposalEvaluated";
+  }
+  return null;
+}
+
 /** The names of every reject flag set in `reason`. */
 export function rejectNames(reason: number | null | undefined): string[] {
   if (!reason) return [];
