@@ -645,6 +645,82 @@ contract HelmReactiveTest is Test {
         _deliver(_proposal(agent, 1, 9000, 9000, 100, 300));
     }
 
+    /// @notice Any proposal, not just the examples picked by hand, ends inside the owner's envelope.
+    /// @dev A clamp is a safety property, and a property that holds only for the numbers in the
+    ///      test file is not a property. This runs the same path over the whole input space and
+    ///      also checks that the mask means what it says: a bit is set exactly when that
+    ///      dimension moved, and an unset mask means the model's proposal was executed as written.
+    function testFuzz_EveryProposalEndsInsideTheEnvelope(uint256 modelLpShare, uint256 modelRangeWidth) public {
+        modelLpShare = bound(modelLpShare, 0, 10_000);
+        modelRangeWidth = bound(modelRangeWidth, 1, 10_000);
+        uint256 lpMin = 1000;
+        uint256 lpMax = 6000;
+        uint256 rangeMin = 500;
+        uint256 rangeMax = 4000;
+
+        _setLimits(lpMin, lpMax, rangeMin, rangeMax, 60, 1_000_000, 200, 600);
+        _observeHealthyMarket();
+        _deliver(_cron());
+
+        vm.recordLogs();
+        _deliver(_proposal(agent, 1, modelLpShare, modelRangeWidth, 100, 300));
+
+        (uint256 seenModelLp, uint256 finalLp, uint256 seenModelRange, uint256 finalRange, uint8 mask) =
+            _recordedEvaluation();
+        assertEq(seenModelLp, modelLpShare, "the event rewrote the model's ask");
+        assertEq(seenModelRange, modelRangeWidth, "the event rewrote the model's range");
+
+        bool forcedOut = mask & (HelmClamp.VOLATILITY_EXIT | HelmClamp.ECONOMIC_VETO) != 0;
+        if (forcedOut) {
+            assertEq(finalLp, 0, "a veto left liquidity in the pool");
+        } else {
+            assertGe(finalLp, lpMin, "LP below the owner's floor");
+            assertLe(finalLp, lpMax, "LP above the owner's ceiling");
+        }
+        assertGe(finalRange, rangeMin, "range below the owner's floor");
+        assertLe(finalRange, rangeMax, "range above the owner's ceiling");
+
+        if (mask & HelmClamp.LP_ABOVE_MAX != 0) {
+            assertGt(modelLpShare, lpMax, "LP_ABOVE_MAX set without an above-ceiling proposal");
+            if (!forcedOut) assertEq(finalLp, lpMax, "LP_ABOVE_MAX did not land on the ceiling");
+        }
+        if (mask & HelmClamp.LP_BELOW_MIN != 0) {
+            assertLt(modelLpShare, lpMin, "LP_BELOW_MIN set without a below-floor proposal");
+            if (!forcedOut) assertEq(finalLp, lpMin, "LP_BELOW_MIN did not land on the floor");
+        }
+        if (mask & HelmClamp.RANGE_ABOVE_MAX != 0) {
+            assertEq(finalRange, rangeMax, "RANGE_ABOVE_MAX did not land on the ceiling");
+            assertGt(modelRangeWidth, rangeMax, "RANGE_ABOVE_MAX set without an above-ceiling proposal");
+        }
+        if (mask & HelmClamp.RANGE_BELOW_MIN != 0) {
+            assertEq(finalRange, rangeMin, "RANGE_BELOW_MIN did not land on the floor");
+            assertLt(modelRangeWidth, rangeMin, "RANGE_BELOW_MIN set without a below-floor proposal");
+        }
+        if (mask == 0) {
+            assertEq(finalLp, modelLpShare, "the mask is clear but the LP share moved");
+            assertEq(finalRange, modelRangeWidth, "the mask is clear but the range moved");
+        }
+    }
+
+    /// @dev The last `ProposalEvaluated` this contract emitted, decoded from the recorded logs.
+    function _recordedEvaluation()
+        internal
+        returns (uint256 modelLp, uint256 finalLp, uint256 modelRange, uint256 finalRange, uint8 mask)
+    {
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i = 0; i < logs.length; i++) {
+            if (logs[i].emitter != address(helm) || logs[i].topics[0] != HelmReactive.ProposalEvaluated.selector) {
+                continue;
+            }
+            uint256 evaluatedAt;
+            (modelLp, finalLp, modelRange, finalRange, mask, evaluatedAt) =
+                abi.decode(logs[i].data, (uint256, uint256, uint256, uint256, uint8, uint256));
+            evaluatedAt;
+            return (modelLp, finalLp, modelRange, finalRange, mask);
+        }
+        revert("no ProposalEvaluated was emitted");
+    }
+
     function test_NoTradeBelowTheMinimumTradeSizeIsSkipped() public {
         _setLimits(1000, 6000, 500, 4000, 60, 1_000_000, 200, 600);
         _observeHealthyMarket();
