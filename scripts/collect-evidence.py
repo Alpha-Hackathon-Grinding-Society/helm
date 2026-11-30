@@ -637,14 +637,53 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             f"{gap[0]['cycleId']}–{gap[-1]['cycleId']}, from {opened_utc(gap[0])} to {opened_utc(gap[-1])}"
         )
     add("")
-    if gap:
+    if runs:
+        # The cause of each window is read from `deployments/outages.json`, not written
+        # into this function. A diagnosis typed into the generator is a claim nobody can
+        # check; one that names its window can be compared with the agent's log.
+        outages = {}
+        try:
+            outages = json.loads((ROOT / "deployments" / "outages.json").read_text())
+        except (OSError, json.JSONDecodeError):
+            outages = {}
+        windows = outages.get("windows", [])
+
+        def cause_for(run: list[dict]) -> dict | None:
+            first, last = run[0]["cycleId"], run[-1]["cycleId"]
+            for window in windows:
+                if window.get("from") == first and window.get("to") == last:
+                    return window
+            return None
+
+        add("Why each window expired, in the operator's own record (`deployments/outages.json`):")
+        add("")
+        add("| Cycles | Window | When | Cause | Fixed in |")
+        add("| --- | --- | --- | --- | --- |")
+        for run in runs:
+            window = cause_for(run)
+            span = f"{run[0]['cycleId']}" if len(run) == 1 else f"{run[0]['cycleId']}–{run[-1]['cycleId']}"
+            when = f"{opened_utc(run[0])[5:]} → {opened_utc(run[-1])[5:]}"
+            cause = window["cause"] if window else "undiagnosed"
+            fixed = f"`{window['fixedIn']}`" if window and window.get("fixedIn") else "—"
+            add(f"| {len(run)} | {span} | {when} | {cause} | {fixed} |")
+        add("")
+        undiagnosed = [run for run in runs if cause_for(run) is None]
+        if undiagnosed:
+            add(
+                f"{len(undiagnosed)} window(s) have no recorded cause. They are listed as "
+                "undiagnosed rather than guessed."
+            )
+            add("")
+        for run in runs:
+            window = cause_for(run)
+            if window:
+                add(f"- **Cycles {run[0]['cycleId']}–{run[-1]['cycleId']}:** {window['detail']}")
+        add("")
         add(
-            f"The {len(gap)} cycles from {opened_utc(gap[0])} to {opened_utc(gap[-1])} were opened "
-            "while the agent was offline. The enforcer kept opening cycles on its cron subscription "
-            "and wrote each one off when the freshness window closed: no proposal, no callback that "
-            "moved funds, no manual intervention. That is the designed failure mode — the model is an "
-            "input, not a dependency. The run is left in the record rather than trimmed, because it is "
-            "the clearest evidence that the contract stays safe when the AI is not there."
+            "The expiry itself is the designed failure mode: the enforcer keeps opening cycles on "
+            "its cron subscription and writes each one off when the freshness window closes, with "
+            "no proposal and no callback that moves funds. The model is an input, not a dependency. "
+            "The runs are left in the record rather than trimmed."
         )
         add("")
 

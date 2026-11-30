@@ -1,0 +1,47 @@
+{
+  "note": "Why cycles expired unanswered. The chain is the authority on which cycles expired; this file records the diagnosis of each window, written after reading the agent's log and the sync cursor at the time. It is operator-written, like scenarios.json, and the evidence generator reads it so the published cause cannot drift from the record. A window with no entry here is reported as undiagnosed rather than guessed.",
+  "windows": [
+    {
+      "from": 18,
+      "to": 18,
+      "cause": "the agent was still reconciling the previous cycle",
+      "detail": "Cycle 17 was answered, then the agent waited on its receipt and position sync. Cycle 18's 600 s freshness window closed before the loop came back around. One cycle, not a pattern.",
+      "fixedIn": null
+    },
+    {
+      "from": 20,
+      "to": 64,
+      "cause": "the Base RPC hostname stopped resolving",
+      "detail": "The agent logged 'Temporary failure in name resolution' and could not read the vault or sync history. The cache went 13 hours stale and the freshness gate refused to post. The gate behaved as designed: no stale forecast was published. No agent change fixes a DNS outage.",
+      "fixedIn": null
+    },
+    {
+      "from": 67,
+      "to": 134,
+      "cause": "every history sync restarted the same rate-limited backlog",
+      "detail": "Each attempt walked the backlog from the same block, hit the 120 s deadline at the same place and discarded the blocks it had read, so the cache never caught up. The fix persists the last block actually read and resumes after it.",
+      "fixedIn": "8565eb5"
+    },
+    {
+      "from": 138,
+      "to": 142,
+      "cause": "a second short stall while the cache caught up",
+      "detail": "After the restart the history had to be brought current before the freshness gate opened again. Five cycles, about eighty minutes.",
+      "fixedIn": null
+    },
+    {
+      "from": 157,
+      "to": 159,
+      "cause": "the host was restarted and the agent was down",
+      "detail": "The agent process did not start until 02:47 UTC (its process start time), after these three cycles had already opened. The supervisor brought it back; no cycle can be answered by a process that is not running.",
+      "fixedIn": null
+    },
+    {
+      "from": 161,
+      "to": 177,
+      "cause": "the host lost DNS and RPC connectivity",
+      "detail": "The agent log records 39 name-resolution failures and 94 'could not read the vault' retries in this period. The history cache went 3.1 hours stale and the freshness gate refused to post. Same gate, same designed failure mode as cycles 20–64; the cause is the host network, not the agent.",
+      "fixedIn": null
+    }
+  ]
+}
