@@ -26,7 +26,8 @@ Helm keeps your stablecoins earning under limits you set once: a neural network 
 Stablecoin funds have to be split between lending and liquidity provision, and today's best rate can be wrong by the next hour.
 Helm uses an off-chain neural network to propose the split, then puts the proposal through a reactive contract that applies the user's limits before any funds move.
 The enforcer runs on Reactive Lasna and reaches a vault on Base Sepolia through Reactive callbacks.
-The evidence is live: the generated chain record for the current deployment contains 10 cycles opened on chain, 9 of them full cycles, 9 proposals clamped by the contract, 2 rebalances that moved test funds and 1 autonomous exit with no model proposal.
+The evidence is live: the generated chain record for the current deployment contains 179 cycles opened on chain, 39 of them complete cycles, 36 proposals clamped by the contract, 4 proposals refused, 2 rebalances that moved test funds and 1 autonomous exit with no model proposal.
+139 cycles were written off unanswered during six diagnosed network and bug windows, each recorded with its cause; outside those windows the loop answered 39 of 40 cycles.
 The backtest is also reported against simple alternatives, including the cases where Helm loses.
 
 ### Long description
@@ -82,18 +83,18 @@ It can also act without the model: if observed volatility breaches the approved 
 #### The on-chain proof
 
 `scripts/collect-evidence.py` reads the two chains and writes `docs/EVIDENCE.md` and `agent/ledger/chain-events.jsonl` from the same pass.
-The generated record for the current deployment contains 10 cycles opened on Reactive Lasna, of which 9 are full cycles.
-It contains 9 proposals clamped by the contract, 6 proposals stopped by the economic veto and 1 proposal refused before execution.
+The generated record for the current deployment contains 179 cycles opened on Reactive Lasna, of which 39 are complete cycles.
+It contains 36 proposals clamped by the contract, 6 proposals stopped by the economic veto and 4 proposals refused before execution.
 There are 2 rebalances that moved test funds, of which 1 opened a liquidity position, and 1 autonomous exit with no model proposal.
-No cycle was written off unanswered in this run: the agent answered every cycle the enforcer opened.
-The median open-to-proposal latency is 30 s and the median open-to-enforced latency is 29 s; the worst observed times are 470 s and 470 s.
+139 cycles were written off unanswered, in six diagnosed windows: two host DNS outages, a history-sync bug in this build (fixed in `8565eb5`), a host restart, one reconciliation delay and the catch-up after the fix. Each window and its cause is recorded in `deployments/outages.json` and rendered in `docs/EVIDENCE.md`. Outside those windows the loop answered 39 of 40 cycles.
+The median open-to-proposal latency is 50 s and the median open-to-enforced latency is 46 s; the worst observed enforcement took 470 s.
 
 The previous deployment is kept as history, labelled v1 everywhere and never used as v2 performance.
 It ran on a 10-block cron cadence and recorded 807 cycles opened on chain, 171 of them full cycles, 170 proposals clamped and 4 rebalances that moved test funds.
 634 of those cycles were written off unanswered, and the longest run was 586 consecutive cycles (182–767, 17–24 Nov 2026) — the week the agent process was down.
 During that week the enforcer kept opening cycles and closed each one with no proposal and no funds moved: the contract stayed safe without the AI, which is the point of the design.
 
-The generated claims registry records 55 passing Foundry tests, 96 passing Python tests and 8 passing dashboard tests.
+The generated claims registry records 56 passing Foundry tests, 107 passing Python tests and 9 passing dashboard tests.
 The live deployment verifier is `bash scripts/verify-deployment.sh`; it checks the addresses, wiring, envelope, deployed bytecode, callback funding, Reactive reserve and evidence record, and exits non-zero on any mismatch.
 
 #### The backtest, including where Helm loses

@@ -142,6 +142,18 @@ def count_tests() -> tuple[str, str]:
     return pytest_count or "?", forge_count or "?"
 
 
+def count_dashboard_tests() -> str:
+    """Run the dashboard suite and report its pass count.
+
+    `node --test` prints a TAP summary whose pass line is `pass N` (prefixed with the
+    reporter's marker). The dashboard is the third suite, and leaving it out of the
+    registry would mean its number in the submission had no generated source.
+    """
+    _, output = run(["npm", "test"], cwd=ROOT / "dashboard")
+    match = re.search(r"\bpass (\d+)\b", output)
+    return match.group(1) if match else "?"
+
+
 def compiler_version_from_artifact(artifact_path: Path | None = None) -> str:
     """The compiler that built the committed artifact, read out of the artifact itself.
 
@@ -255,9 +267,10 @@ def main(argv: list[str] | None = None) -> int:
     settings["solc"] = artifact_compiler
 
     if args.skip_tests:
-        pytest_count, forge_count = "skipped", "skipped"
+        pytest_count, forge_count, dashboard_count = "skipped", "skipped", "skipped"
     else:
         pytest_count, forge_count = count_tests()
+        dashboard_count = count_dashboard_tests()
 
     versions = toolchain_versions()
     versions["solc"] = artifact_compiler
@@ -347,6 +360,7 @@ def main(argv: list[str] | None = None) -> int:
     add(f"| `via_ir` | {settings.get('via_ir', '—')} |")
     add(f"| Foundry tests passing | **{forge_count}** |")
     add(f"| Python tests passing | **{pytest_count}** |")
+    add(f"| Dashboard tests passing | **{dashboard_count}** |")
     add("")
 
     add("## Deployment")

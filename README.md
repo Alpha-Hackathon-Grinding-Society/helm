@@ -7,6 +7,11 @@ the opposite: a position they approve once, and a machine that cannot talk them 
 anything outside it. Helm splits a stablecoin vault between a lending position and a
 liquidity position, and puts the limit between the model and the money.
 
+**Reviewing this entry:** [`JUDGES.md`](JUDGES.md) is a ten-minute path from the live
+dashboard to the clamped and refused transactions, with what each criterion should be
+judged on and what this entry does not hide. The machine-readable bundle is
+`/proof.json`; the one-command live check is `bash scripts/verify-deployment.sh`.
+
 - **The model proposes.** A small NumPy multilayer perceptron forecasts next-hour
   volatility and yield from real Base mainnet history and turns that into a split.
 - **The contract disposes.** A Reactive contract on Reactive Lasna checks every proposal
@@ -128,23 +133,24 @@ first one the economic veto stopped, and the fastest complete cycle:
 
 Read those hashes in order and you are reading the system: a cycle opens, the vault is
 asked, the model says 9669, the contract says 4000, and 40% of a 100,000 USD vault moves
-into the liquidity position. The refused row is the guard, not a failure: the proposal was
-well-formed and the contract threw it away because the cycle was already spent.
+into the liquidity position. The refused row is the guard, not a failure: a **second**
+proposal was posted for a cycle that had already been spent — the operator did that on
+purpose, and it is listed in the scripted scenarios below — and the contract threw it away.
+The agent's own proposal for cycle 5 was judged normally.
 
 ### The whole run
 
 | | |
 | --- | --- |
-| Cycles opened on chain | **8** |
-| Full cycles (opened → asked → proposed → judged → result) | **7** |
-| Proposals clamped by the contract | **7** |
+| Cycles opened on chain | **179** |
+| Complete cycles (opened → asked → proposed → judged → result) | **39**, of which 36 were carried out and 3 were refused by rule |
+| Proposals clamped by the contract | **36** |
 | Proposals stopped by the economic veto | **6** |
-| Proposals refused before execution | **1** |
+| Proposals refused before execution | **4** |
 | Rebalances that moved funds | **2** (1 of them opened a liquidity position) |
 | Autonomous exits, with no proposal involved | **1** |
-| Cycles written off unanswered | **0** |
-| Cycles the agent answered and logged | **7** |
-| Open → proposal, median / worst | **46 s** / **2243 s** |
+| Cycles written off unanswered | **139**, in six diagnosed windows |
+| Open → proposal, median | **50 s** |
 | Open → enforced, median / worst | **46 s** / **470 s** |
 
 The complete table, every cycle with every hash, is in
@@ -153,9 +159,19 @@ is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl). The 
 record names the agent's ledger, so the generator and the agent cannot disagree about which
 file is the run's record.
 
-The 2243 s worst case is cycle 5: a history sync and a vault read retry delayed that answer.
-It is left in rather than trimmed. The contract's 600 s freshness window means a slower
-answer would have been refused, and the record should show how close the run came.
+The 139 written-off cycles are not hidden and they are not one number: six windows, each
+with its cause recorded in [`deployments/outages.json`](deployments/outages.json) and
+rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Two are this build's own bugs (the
+history-sync cursor, fixed in `8565eb5`), two are host DNS outages, one is a host restart,
+and one is the agent still reconciling the previous cycle. Outside those windows the loop
+answered **39 of 40** cycles. The expiry itself is designed behaviour: the enforcer keeps
+opening cycles and writes each one off when the freshness window closes, with no proposal
+and no callback that moves funds. The model is an input, not a dependency.
+
+The worst proposal latency is cycle 160: **5.3 hours**. It was posted while the host was
+recovering from the DNS outage, and the contract refused it with `CYCLE_MISMATCH` rather
+than acting on a forecast from another era. It is left in rather than trimmed, because it
+is the clearest demonstration that the freshness rule is enforced, not documented.
 
 Most cycles end in a no-trade, and that is the correct answer: the model asks for about
 9,700 bps and the envelope says 4000, and once the vault is already at 4000 there is nothing
@@ -539,10 +555,12 @@ faucet at 100 lREACT per ETH.
 | Document | What it answers |
 | --- | --- |
 | [`docs/EVENT-RULES.md`](docs/EVENT-RULES.md) | the event's rules, rubric, gates and submission fields |
+| [`JUDGES.md`](JUDGES.md) | the ten-minute judge path, criterion by criterion |
 | [`docs/CLAIMS.md`](docs/CLAIMS.md) | every number Helm states, generated from the artifacts |
 | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | every cycle and every transaction hash, read off both chains |
 | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | the backtest in full, including where Helm loses |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | how the system is put together |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | what the contracts enforce, what they trust, and the limits |
 | [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) | where everything is deployed and how to check it |
 | [`docs/COMPETITIVE-SCAN.md`](docs/COMPETITIVE-SCAN.md) | the field Helm is in and the axis it takes |
 | [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md) | the three-minute video, shot by shot |
