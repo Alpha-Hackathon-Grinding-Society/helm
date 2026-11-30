@@ -36,6 +36,10 @@ notes/
 *.log
 .DS_Store
 
+# the agent's runtime state: the log files, the pid file and the supervisor lock.
+# The pid and lock files are not covered by *.log, so the directory is ignored whole.
+agent/logs/
+
 # windows metadata that came with the PRD
 *:Zone.Identifier
 
