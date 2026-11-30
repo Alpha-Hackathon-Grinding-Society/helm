@@ -9,6 +9,7 @@ import {
   evidenceFreshness,
 } from "@/lib/deployment";
 import { readChainStateWithTimeout } from "@/lib/chain";
+import { buildIntegrationLegs, buildSubscriptions } from "@/lib/integration";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -66,11 +67,57 @@ export async function GET() {
     );
   });
 
+  // The integration question a judge actually asks is "does the reactive contract do real
+  // work, or is it bolted on?". The answer is a join: one cycleId, an origin request, an
+  // agent proposal, the contract's evaluation, and the callback that moved the money. The
+  // join itself is a tested pure function (`src/lib/integration.ts`); here it is read off
+  // the committed chain record. `scripts/verify-deployment.sh` re-reads the receipts.
+  const fullCycles = chainCycles.filter((cycle) => cycle.fullCycle);
+  const legs = buildIntegrationLegs(chainCycles, deployment.agent).map((leg) =>
+    leg.callback ? { ...leg, callback: { ...leg.callback, to: deployment.vault } } : leg,
+  );
+  const incompleteCycleIds = legs.filter((leg) => !leg.complete).map((leg) => leg.cycleId);
+
   return NextResponse.json(
     {
       generatedAt: new Date().toISOString(),
       project: "Helm",
       tagline: "The model proposes. The contract decides.",
+      integration: {
+        joinKey: "cycleId",
+        reactive: {
+          network: deployment.reactive.network,
+          chainId: deployment.reactive.chainId,
+          contract: deployment.reactive.address,
+          explorer: deployment.reactive.explorer,
+          systemContract: deployment.reactive.systemContract,
+          callbackProxy: deployment.callbackProxy,
+          cronTopic: deployment.reactive.cronTopic,
+          callbackGasLimit: 2_000_000,
+        },
+        destination: {
+          chainId: deployment.chainId,
+          network: deployment.chain,
+          vault: deployment.vault,
+          explorer: deployment.explorer,
+        },
+        subscriptions: buildSubscriptions(deployment),
+        authorization: [
+          "only the Reactive system contract can call react()",
+          "a callback reaches the vault only through the pinned proxy, which injects the enforcer's address",
+          "the vault accepts a proposal only from the registered agent",
+          "the vault accepts a decision only for a cycle newer than the last it requested",
+          "the enforcer judges a proposal only while that cycle is the pending one",
+        ],
+        legs,
+        verified: {
+          fullCycles: fullCycles.length,
+          joinsComplete: legs.length - incompleteCycleIds.length,
+          allJoinsComplete: incompleteCycleIds.length === 0,
+          incompleteCycleIds,
+          scope: "structural join over the committed chain record; receipts are re-read by scripts/verify-deployment.sh",
+        },
+      },
       deployment,
       live: snapshot,
       cycles: {

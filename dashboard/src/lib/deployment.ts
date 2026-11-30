@@ -30,6 +30,9 @@ export type Deployment = {
     rpc: string;
     explorer: string;
     address: string;
+    deploymentBlock?: number;
+    cronTopic?: string;
+    systemContract?: string;
   };
 };
 
@@ -332,6 +335,15 @@ export type ChainCycle = {
     timestamp?: number;
   };
   autonomousExit?: { volBps: number; rangeWidthBps: number; exitedAt: number; blockNumber: number; txHash: string };
+  /** The vault's own confirmation that the position moved. This is the mirror's source of truth. */
+  positionSynced?: {
+    lpShareBps: number;
+    rangeWidthBps: number;
+    lpValueUsd: number;
+    totalValueUsd: number;
+    blockNumber: number;
+    txHash: string;
+  };
   forecastGraded?: {
     volErrBps: number;
     rateErrBps: number;
