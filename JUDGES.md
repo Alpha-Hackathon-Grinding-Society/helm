@@ -1,0 +1,120 @@
+# For judges: ten minutes, every claim checkable
+
+Helm is a stablecoin vault on Base Sepolia whose allocation is proposed by a model and
+**decided by a Reactive contract on Lasna**. The model asks for a liquidity position; the
+contract clamps it to the owner's envelope, vetoes it when the measured fee edge does not
+beat lending, and exits on its own when volatility spikes. The model is an input, not a
+dependency.
+
+The claim to check is not "an AI trades". It is: **the contract overrode the model on
+chain, and the override is in the events.**
+
+## Five links
+
+| What | Where |
+| --- | --- |
+| Live dashboard | <https://helm-dashboard-six.vercel.app> |
+| Machine-readable proof | <https://helm-dashboard-six.vercel.app/proof.json> |
+| On-chain evidence, every cycle | [`docs/EVIDENCE.md`](EVIDENCE.md) |
+| Every number, and what it is read from | [`docs/CLAIMS.md`](CLAIMS.md) |
+| Demo video (under three minutes) | [`docs/helm-demo.mp4`](helm-demo.mp4) |
+
+The repository is <https://github.com/Alpha-Hackathon-Grinding-Society/helm>.
+
+## One command
+
+```bash
+bash scripts/verify-deployment.sh
+```
+
+It reads the deployment record, then re-checks the live deployment from the two chains:
+bytecode, wiring, limits, the enforcer's mirror, the reserve, and every full cycle's
+transaction hashes. It exits non-zero on the first disagreement. Nothing is taken from the
+docs; the docs are what it checks against.
+
+The test suites are three commands:
+
+```bash
+cd contracts && forge test          # 56 tests
+python -m pytest agent/tests        # 107 tests
+cd dashboard && npm test            # 9 tests
+```
+
+## The ten-minute path
+
+1. **Open the dashboard** and read the cycle table. Each row is one cycle: what the model
+   asked for, what the contract allowed, and the transaction that proves it.
+2. **Find cycle 7.** The model asked for 9,669 bps of the vault in liquidity. The contract's
+   ceiling was 4,000. The row shows the clamp and links
+   [`ProposalClamped` on Lasna](https://lasna.reactscan.net/tx/0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f)
+   and the [rebalance on Base](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff).
+3. **Find cycle 1.** The model asked for 9,777 bps; the contract measured the fee edge,
+   found it below the threshold and vetoed to zero. That is an on-chain decision the model
+   did not make.
+4. **Find cycle 8.** The price shock is live; the contract opened no proposal window and
+   pulled the vault out on its own (`AutonomousExit`).
+5. **Open `/proof.json`.** The `integration` block lists every subscription with its topic
+   hash and emitter, the callback authorization rules, and a per-cycle join: origin,
+   proposal, evaluation, callback, confirmation. `allJoinsComplete` is computed from the
+   committed chain record, not asserted.
+6. **Open `docs/EVIDENCE.md`.** Every cycle, every hash, and the operator-made moves
+   labelled as scripted. The cycles that expired are listed with their causes, including
+   the ones caused by this build's own bugs.
+7. **Run the one command.** It should print a pass count and exit zero.
+
+## What each criterion should be judged on
+
+| Criterion | The evidence | Where |
+| --- | --- | --- |
+| **Execution** | Two chains, one `cycleId`. Every cycle Helm has opened is in the evidence table, with the full ones complete end to end and the expired ones explained. Every hash is re-readable on the explorers. The live counts are generated in `docs/CLAIMS.md`. | `docs/EVIDENCE.md`, `/proof.json`, `scripts/verify-deployment.sh` |
+| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on measured fee edge, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration` |
+| **Usefulness** | "Best rate now" is wrong an hour later. The backtest compares Helm with the best-rate baseline on 23.5 days of real Base mainnet swaps: Helm −4.96%, best rate now −25.66%. Helm loses to all-lending by 5.15 points and that is published too. | `README.md` §Backtest, `docs/BENCHMARK.md`, `agent/models/metrics.json` |
+| **Craft** | 56 Foundry, 107 Python, 9 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
+
+## What it costs to run
+
+Measured, not estimated. The reserve and balance move as the loop runs; these are the
+readings on 2026-11-30 and the live values are `reserveCallsRemaining()` and
+`cast balance` on the enforcer.
+
+| Item | Measured | Notes |
+| --- | --- | --- |
+| lREACT per `react()` call | 0.0125 lREACT | 0.013 is budgeted in the contract, so the runway is never optimistic |
+| Calls per cycle | 2 if the proposal is a no-trade, 4–5 if it executes | cron tick + proposal, then position sync, swap and rate updates |
+| Reserve | 11.07 lREACT ≈ 851 budgeted calls | read from `reserveCallsRemaining()` |
+| Runway at the 1,000-block cadence | 2–5 days | 3.5 cycles/h; the low end assumes every cycle executes |
+| Base Sepolia gas, rebalance | 429,526 gas ≈ 0.0000026 ETH | at the 0.006 gwei measured on cycle 7 |
+| Base Sepolia gas, autonomous exit | 258,096 gas ≈ 0.0000015 ETH | cycle 8 |
+| Callback gas limit | 2,000,000 | four times the measured rebalance, because 400,000 was too tight |
+
+The reserve is the binding constraint, not gas. When it approaches the floor the contract
+drops to the 10,000-block cron topic, which trades cycle frequency for weeks of runway.
+That is a deliberate operational lever, not a silent failure.
+
+## What is real, and what the operator made
+
+A testnet has no organic market. Four moves were made by the operator on purpose:
+two market-maker swaps that give the mock pool flow, one stale proposal that demonstrates
+the refusal guard, and one price shock that triggers the autonomous exit. They are listed
+in `deployments/scenarios.json`, labelled in the dashboard, and named in
+`docs/EVIDENCE.md`. The contract's reactions to them are real transactions on real chains.
+None of the four is a return, and none is counted as one.
+
+## Limits this entry does not hide
+
+- **The mock pools are mocks.** The lending and LP venues on Base Sepolia are contracts
+  written for this build. The price history the model trains on is real Base mainnet
+  Uniswap v3 data; the execution venue is not.
+- **Many cycles expired unanswered.** 139 of 179, in six diagnosed windows: two host DNS
+  outages, a history-sync bug in this build (fixed in `8565eb5`), a host restart, one
+  reconciliation delay and the catch-up after the fix. The per-window record is in
+  `deployments/outages.json` and rendered in `docs/EVIDENCE.md`. Outside those windows the
+  loop answered 39 of 40 cycles. The expiry is the designed failure mode: the contract
+  writes the cycle off and stays safe.
+- **The contract's veto cost 0.86 points** on the backtest window. It cut average LP
+  exposure from 37.6% to 17.0% and doubled the trade count. The safety rule is not free and
+  the number is published rather than buried.
+- **Helm loses to all-lending** by 5.15 points over the window. It beats the best-rate
+  baseline by 20.70 points. Both are in the same table.
+- **The contracts are not audited.** They are a testnet artefact holding mock assets. Do
+  not put real money in them.
