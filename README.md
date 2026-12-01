@@ -142,16 +142,16 @@ The agent's own proposal for cycle 5 was judged normally.
 
 | | |
 | --- | --- |
-| Cycles opened on chain | **179** |
-| Complete cycles (opened → asked → proposed → judged → result) | **39**, of which 36 were carried out and 3 were refused by rule |
-| Proposals clamped by the contract | **36** |
-| Proposals stopped by the economic veto | **6** |
-| Proposals refused before execution | **4** |
+| Cycles opened on chain | **307** |
+| Complete cycles (opened → asked → proposed → judged → result) | **66**, of which 61 were carried out and 5 were refused by rule |
+| Proposals clamped by the contract | **62** |
+| Proposals stopped by the economic veto | **7** |
+| Proposals refused before execution | **5** |
 | Rebalances that moved funds | **2** (1 of them opened a liquidity position) |
 | Autonomous exits, with no proposal involved | **1** |
-| Cycles written off unanswered | **139**, in six diagnosed windows |
-| Open → proposal, median | **50 s** |
-| Open → enforced, median / worst | **46 s** / **470 s** |
+| Cycles written off unanswered | **240**, in twelve windows (seven with a recorded cause, five not yet diagnosed) |
+| Open → proposal, median | **56 s** |
+| Open → enforced, median / worst | **53 s** / **470 s** |
 
 The complete table, every cycle with every hash, is in
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md), and the machine-readable version of the same data
@@ -159,14 +159,32 @@ is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl). The 
 record names the agent's ledger, so the generator and the agent cannot disagree about which
 file is the run's record.
 
-The 139 written-off cycles are not hidden and they are not one number: six windows, each
+The 240 written-off cycles are not hidden and they are not one number: twelve windows, each
 with its cause recorded in [`deployments/outages.json`](deployments/outages.json) and
 rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Two are this build's own bugs (the
 history-sync cursor, fixed in `8565eb5`), two are host DNS outages, one is a host restart,
-and one is the agent still reconciling the previous cycle. Outside those windows the loop
-answered **39 of 40** cycles. The expiry itself is designed behaviour: the enforcer keeps
-opening cycles and writes each one off when the freshness window closes, with no proposal
-and no callback that moves funds. The model is an input, not a dependency.
+one is the agent still reconciling the previous cycle, and one is a supervisor killed with
+its starting terminal (fixed by the systemd unit). The other five windows are listed as
+undiagnosed rather than guessed. Outside those windows the loop answered **66 of 67**
+cycles. The expiry itself is designed behaviour: the enforcer keeps opening cycles and
+writes each one off when the freshness window closes, with no proposal and no callback that
+moves funds. The model is an input, not a dependency.
+
+### The measured veto, on chain
+
+The economic veto has two paths. Cycle 1 was stopped because the contract had measured
+nothing yet, and an unmeasured edge is not a positive edge. Cycle 307 was stopped on a
+**measurement**: at Lasna block 9,731,035, immediately before the verdict, the enforcer
+reported `feeEdgeMeasured() == true`, 22 fee samples, a measured fee APR of 33 bps against
+a 300 bps lending rate, and 412 bps of measured volatility — below the 1,200 bps exit. The
+model asked for 9,304 bps of LP; the contract clamped it to its 4,000 bps cap and then
+vetoed it to zero, emitting
+[`ProposalClamped`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31)
+with mask `33` (`LP_ABOVE_MAX | ECONOMIC_VETO`) in block 9,731,036. No funds moved. The
+pool's flow was supplied by 22 labelled $10 market-maker swaps, recorded in
+`deployments/scenarios.json`; they are scripted, not organic, and lower the measured
+volatility below the exit so that the veto is reached on the fee edge rather than on
+volatility.
 
 The worst proposal latency is cycle 160: **5.3 hours**. It was posted while the host was
 recovering from the DNS outage, and the contract refused it with `CYCLE_MISMATCH` rather

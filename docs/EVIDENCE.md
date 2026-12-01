@@ -4,17 +4,17 @@ Every row below was read off the two chains by `scripts/collect-evidence.py`, wh
 
 * **Enforcer (Reactive Lasna, 5318007)** — `0xcc7F393dB71703D3E1124863fC57C9445F0De211`
 * **Vault (Base Sepolia, 84532)** — `0x4211cCccaC705Cb185B19669D626Fd2f93122E98`
-* **Collected:** 2026-12-01T23:06:37.827924+00:00 · Base blocks 64567757–66222273 · Lasna blocks 9425109–9730072
+* **Collected:** 2026-12-01T23:27:16.119372+00:00 · Base blocks 64567757–66228380 · Lasna blocks 9425109–9731195
 * **RPC:** Base `https://base-sepolia-rpc.publicnode.com` · Lasna `https://lasna-rpc.rnk.dev`
-* **Cycles seen:** 306 · **full cycles:** 64
-* **Proposals clamped by the contract:** 60
-* **Proposals stopped by the economic veto:** 6
+* **Cycles seen:** 307 · **full cycles:** 66
+* **Proposals clamped by the contract:** 62
+* **Proposals stopped by the economic veto:** 7
 * **Proposals rejected before execution:** 5
 * **Rebalances that moved funds:** 2 (of which 1 opened a liquidity position)
 * **Autonomous exits (contract acted without the model):** 1
-* **No-trades (move below the minimum trade):** 59
+* **No-trades (move below the minimum trade):** 61
 * **Cycles written off unanswered:** 240
-* **Scripted scenarios recorded:** 4 — operator-made moves, listed in the section below. None of them is organic market data.
+* **Scripted scenarios recorded:** 26 — operator-made moves, listed in the section below. None of them is organic market data.
 * **The longest unanswered run:** 68 cycles, 67–134, from 2026-11-28 23:01 UTC to 2026-11-29 19:11 UTC
 
 Why each window expired, in the operator's own record (`deployments/outages.json`):
@@ -56,6 +56,28 @@ A testnet has no organic market. The operator made the moves below on purpose, a
 | market_maker_swap-2 | market maker swap | $25,000 | [`0x64e871…`](https://sepolia.basescan.org/tx/0x64e8712d9c3c301fbd7e88703a5c62200bce6718e81330b1f4fcfab58473fd95) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
 | rejected_proposal-1 | rejected proposal | cycle 5 | [`0x765465…`](https://sepolia.basescan.org/tx/0x76546574a154352d1a6b902a3131bb5af966c802bc2057436f233ea484e029a1) | [`0xfd2343…`](https://lasna.reactscan.net/tx/0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711) | A well-formed proposal for a cycle that was already over, posted by the operator on purpose so the contract's rejection guard is visible on chain. It is a demonstration of the guard, not a failure of the agent. |
 | price_shock-1 | price shock | 18,000 bps | [`0x7500df…`](https://sepolia.basescan.org/tx/0x7500dfa2eec8d304f9f0cfbc0b49c6513c330f74ff7ab9c48454d76592a24598) | [`0x4111d6…`](https://lasna.reactscan.net/tx/0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385) | A deliberate price move applied to the mock pool by the operator. The contract reacted to it as it would react to any price move. It is not an organic market event and it is not strategy performance. |
+| market_maker_swap-3 | market maker swap | $10 | [`0x4a2927…`](https://sepolia.basescan.org/tx/0x4a2927d14fd0fe67bb597577b864b25a7b1ef7683f080095271f80452c9cadd3) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-4 | market maker swap | $10 | [`0x4a5325…`](https://sepolia.basescan.org/tx/0x4a5325de7bf5cc5ed0c9fb3b31859c218a8d935cd63b31e916689fb19802d2a9) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-5 | market maker swap | $10 | [`0x8cb170…`](https://sepolia.basescan.org/tx/0x8cb1708f01619f4f21f30544e1f7f5b8c4e9d383a4fcbd85d38da0e49b7391a8) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-6 | market maker swap | $10 | [`0xd52ee6…`](https://sepolia.basescan.org/tx/0xd52ee602c5cc3733f2138f0b61684f4e8198def757422561d1b0625044ac20d5) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-7 | market maker swap | $10 | [`0x61a6f7…`](https://sepolia.basescan.org/tx/0x61a6f7edf460ef350e4eb85660bf1a44acbaaa15962efa2aaafe01c940d4f3f5) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-8 | market maker swap | $10 | [`0x6bdeeb…`](https://sepolia.basescan.org/tx/0x6bdeeb33c81f8890d5a7d117dbcca6928a539c8db6f027a13afc4651995f3286) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-9 | market maker swap | $10 | [`0x2bb88d…`](https://sepolia.basescan.org/tx/0x2bb88dbf261340940594f1a54863d2c26d1af9e24613c1af7cac3d0726a2cd39) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-10 | market maker swap | $10 | [`0x365bac…`](https://sepolia.basescan.org/tx/0x365bac59b9590c7e0b07ad924f8a112d11ea653f1582a04f6b9b3417802c3425) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-11 | market maker swap | $10 | [`0x2ba662…`](https://sepolia.basescan.org/tx/0x2ba66262249a569926ee8c3132da94acc1b9af1b78b280d121b717aae72c9ab7) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-12 | market maker swap | $10 | [`0xe63b7e…`](https://sepolia.basescan.org/tx/0xe63b7e7a47f48b06f42bcf53ef8362f0dea8412dde2f5ce0bbff83039c10e999) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-13 | market maker swap | $10 | [`0x39be3c…`](https://sepolia.basescan.org/tx/0x39be3c8e15cb9ba4340f25d899c57db907df9d1543a50acb16f228c31f74f1b1) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-14 | market maker swap | $10 | [`0x36b2e8…`](https://sepolia.basescan.org/tx/0x36b2e804db27f3e2c43141e5811095f9a38da30b54bf73342924a6ebee0be6c5) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-15 | market maker swap | $10 | [`0xf866f3…`](https://sepolia.basescan.org/tx/0xf866f350e2c609b1d5a805d926b74997598ced9711e57f81e130c67c5baeb9cb) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-16 | market maker swap | $10 | [`0xa28b5d…`](https://sepolia.basescan.org/tx/0xa28b5dc459e5ff448feeabc7453b59ac2f1eb1c327e7f786011e18a3fc213955) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-17 | market maker swap | $10 | [`0x5984df…`](https://sepolia.basescan.org/tx/0x5984dfd931d2f4da56c387c5fcd68cda108b000141e41a153ca8808c3b105b01) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-18 | market maker swap | $10 | [`0x1d4bc8…`](https://sepolia.basescan.org/tx/0x1d4bc889fb7183fc3e644b58eef60b6431128862c88fa82720ad62e3b992958a) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-19 | market maker swap | $10 | [`0xdb7200…`](https://sepolia.basescan.org/tx/0xdb7200c9b5aa97f0bf2d003166ae58f7fc38428b5472a51053e7c1e5d1a35968) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-20 | market maker swap | $10 | [`0xee5d79…`](https://sepolia.basescan.org/tx/0xee5d799ff29bb39408e9f676fab6e38f06b2a44823cf5428ea7d205e2230b9c3) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-21 | market maker swap | $10 | [`0x003146…`](https://sepolia.basescan.org/tx/0x003146e5e35bcc9ca3ad8b1c0b51fec30bbfa06c0d92941fc8b5fd79aba07414) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-22 | market maker swap | $10 | [`0xe2d822…`](https://sepolia.basescan.org/tx/0xe2d822b6f995375a27fbe15bdeb0c6b4a2c1fd2e8a9909064b6471e3ebe6f4c3) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-23 | market maker swap | $10 | [`0x6efd15…`](https://sepolia.basescan.org/tx/0x6efd15c0b94d95cf85fc956cdc2b0f1d549d1c1ea02afa8bcf22b0eaa28664c9) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
+| market_maker_swap-24 | market maker swap | $10 | [`0x92ee27…`](https://sepolia.basescan.org/tx/0x92ee27256159765091523558eb9f6e8a3a86700c3cc2ff083ef067c0f2a5fac3) | — | A scripted swap in the mock pool, made by the operator so that the pool has some flow for the contract to measure a fee edge from. The mock market is not a real market and its fees are not real fees. |
 
 **The price shock is not a return.** It is a deliberate move applied to a mock pool. The contract's reaction to it — the autonomous exit — is real and is the thing being demonstrated. The price move itself is not market data, and no performance number in this repository is computed from it.
 
@@ -131,6 +153,8 @@ A full cycle has six legs. The first three are the Reactive part: the contract o
 | 293 | [`0x6399d9…`](https://lasna.reactscan.net/tx/0x6399d992274ebeb23840588a46231e0e58d016e1356c6f113384a8c84c790eda) | [`0x2f748c…`](https://sepolia.basescan.org/tx/0x2f748ca216cf3ec21bfae07811122405c0c0228e631b6a49ea41407000ea4026) | [`0xde8c81…`](https://sepolia.basescan.org/tx/0xde8c8146d922fbfdf5ea6c3e0c315adbbc1a1f37c70db3737711fa00346ee58a) | [`0x377d2e…`](https://lasna.reactscan.net/tx/0x377d2ee43d6db803c816053f9388b285d34ee0abc2c1853c46f2ffae257298dc) | [`0x377d2e…`](https://lasna.reactscan.net/tx/0x377d2ee43d6db803c816053f9388b285d34ee0abc2c1853c46f2ffae257298dc) | rejected | 9354 → — bps | CYCLE_MISMATCH |
 | 303 | [`0xe8b4fc…`](https://lasna.reactscan.net/tx/0xe8b4fc28b06984da483458eb8714840cda09e41a1e9d381941cf3b0fb8b677dd) | [`0x508fbf…`](https://sepolia.basescan.org/tx/0x508fbf0b03620129574b0687391ef84811a6170f39381502dfa51b87d399e3f6) | [`0x5ddfed…`](https://sepolia.basescan.org/tx/0x5ddfed35cc47ed136ebe65f11234e357f65ae7899f6abe7bd8a1fbb4a30de524) | [`0xcb36c4…`](https://lasna.reactscan.net/tx/0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204) | — | no_trade | 9648 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
 | 305 | [`0x699593…`](https://lasna.reactscan.net/tx/0x69959366f9d70968668b5acac000cdc6d287bc7ec223df59bd057ec62ae5707d) | [`0x1271a6…`](https://sepolia.basescan.org/tx/0x1271a6fa272534a718740d97ba14a8ad5dc8dd04a3114d6fb84d81c852c44be2) | [`0x231123…`](https://sepolia.basescan.org/tx/0x2311231efe1d342ca6ef26cf8deb9a765897b806114b749a1e53dd116b002c15) | [`0xa7f109…`](https://lasna.reactscan.net/tx/0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee) | — | no_trade | 9022 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 306 | [`0x475329…`](https://lasna.reactscan.net/tx/0x4753290ce4c230729f943b0c32590f1bb4f4d6fe67df5d5fcb129441cfc24892) | [`0xd4b636…`](https://sepolia.basescan.org/tx/0xd4b636bcb829d8c401362e63d6d3eb16e91bdf79ddad0e41878755785a8ac9c1) | [`0x146eec…`](https://sepolia.basescan.org/tx/0x146eec970397eca8917a4e57bc76bea8fa7839df6bcc5338b34df91704fb9d8d) | [`0x0b2588…`](https://lasna.reactscan.net/tx/0x0b25881acf89b7e288cd5973758697ebbb844573ce89c751c773b043c9ff6629) | — | no_trade | 9304 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 307 | [`0xf34d25…`](https://lasna.reactscan.net/tx/0xf34d252d6906f0a6ccb5b1d8b0e74588e4dc8d8befd768d48f17791bb366994b) | [`0xc53317…`](https://sepolia.basescan.org/tx/0xc5331775e008b86906e8fedafefa06c5f63438765fdd7e1bd1b946686ba9c2a5) | [`0x3cdbd9…`](https://sepolia.basescan.org/tx/0x3cdbd9aa8e173a129f896e0ec234eeb657ddacf06cadf0ab126e15a070630111) | [`0x2c5ce4…`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31) | — | no_trade | 9304 → 0 bps | LP_ABOVE_MAX, ECONOMIC_VETO |
 
 ## Every cycle, including the ones that did not complete
 
@@ -441,7 +465,8 @@ A full cycle has six legs. The first three are the Reactive part: the contract o
 | 303 | no_trade | [`0xe8b4fc…`](https://lasna.reactscan.net/tx/0xe8b4fc28b06984da483458eb8714840cda09e41a1e9d381941cf3b0fb8b677dd) | [`0x508fbf…`](https://sepolia.basescan.org/tx/0x508fbf0b03620129574b0687391ef84811a6170f39381502dfa51b87d399e3f6) | [`0x5ddfed…`](https://sepolia.basescan.org/tx/0x5ddfed35cc47ed136ebe65f11234e357f65ae7899f6abe7bd8a1fbb4a30de524) | [`0xcb36c4…`](https://lasna.reactscan.net/tx/0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204) | [`0xcb36c4…`](https://lasna.reactscan.net/tx/0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204) |
 | 304 | expired | [`0xcefdd2…`](https://lasna.reactscan.net/tx/0xcefdd2bec5588fc5f65b21acd603e99ccec2a2617c62736235a0b900cf23d157) | [`0x889c05…`](https://sepolia.basescan.org/tx/0x889c05be84d97b0a8643745b124ff56142ac5a8ed92784491d22e2bf35fb2501) | — | — | [`0x699593…`](https://lasna.reactscan.net/tx/0x69959366f9d70968668b5acac000cdc6d287bc7ec223df59bd057ec62ae5707d) |
 | 305 | no_trade | [`0x699593…`](https://lasna.reactscan.net/tx/0x69959366f9d70968668b5acac000cdc6d287bc7ec223df59bd057ec62ae5707d) | [`0x1271a6…`](https://sepolia.basescan.org/tx/0x1271a6fa272534a718740d97ba14a8ad5dc8dd04a3114d6fb84d81c852c44be2) | [`0x231123…`](https://sepolia.basescan.org/tx/0x2311231efe1d342ca6ef26cf8deb9a765897b806114b749a1e53dd116b002c15) | [`0xa7f109…`](https://lasna.reactscan.net/tx/0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee) | [`0xa7f109…`](https://lasna.reactscan.net/tx/0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee) |
-| 306 | open | [`0x475329…`](https://lasna.reactscan.net/tx/0x4753290ce4c230729f943b0c32590f1bb4f4d6fe67df5d5fcb129441cfc24892) | [`0xd4b636…`](https://sepolia.basescan.org/tx/0xd4b636bcb829d8c401362e63d6d3eb16e91bdf79ddad0e41878755785a8ac9c1) | — | — | — |
+| 306 | no_trade | [`0x475329…`](https://lasna.reactscan.net/tx/0x4753290ce4c230729f943b0c32590f1bb4f4d6fe67df5d5fcb129441cfc24892) | [`0xd4b636…`](https://sepolia.basescan.org/tx/0xd4b636bcb829d8c401362e63d6d3eb16e91bdf79ddad0e41878755785a8ac9c1) | [`0x146eec…`](https://sepolia.basescan.org/tx/0x146eec970397eca8917a4e57bc76bea8fa7839df6bcc5338b34df91704fb9d8d) | [`0x0b2588…`](https://lasna.reactscan.net/tx/0x0b25881acf89b7e288cd5973758697ebbb844573ce89c751c773b043c9ff6629) | [`0x0b2588…`](https://lasna.reactscan.net/tx/0x0b25881acf89b7e288cd5973758697ebbb844573ce89c751c773b043c9ff6629) |
+| 307 | no_trade | [`0xf34d25…`](https://lasna.reactscan.net/tx/0xf34d252d6906f0a6ccb5b1d8b0e74588e4dc8d8befd768d48f17791bb366994b) | [`0xc53317…`](https://sepolia.basescan.org/tx/0xc5331775e008b86906e8fedafefa06c5f63438765fdd7e1bd1b946686ba9c2a5) | [`0x3cdbd9…`](https://sepolia.basescan.org/tx/0x3cdbd9aa8e173a129f896e0ec234eeb657ddacf06cadf0ab126e15a070630111) | [`0x2c5ce4…`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31) | [`0x2c5ce4…`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31) |
 
 ## The five things the judges are asked to look for
 
@@ -523,9 +548,11 @@ The event announcement asks for latency measured across the full loop, not one l
 | 293 | 10316s | — | — |
 | 303 | 98s | 97s | — |
 | 305 | 239s | 239s | — |
+| 306 | 134s | 133s | — |
+| 307 | 38s | 37s | — |
 
-* Open → proposal: median **56s**, worst **18983s** over 64 cycles.
-* Open → enforced: median **53s**, worst **470s** over 60 cycles.
+* Open → proposal: median **56s**, worst **18983s** over 66 cycles.
+* Open → enforced: median **53s**, worst **470s** over 62 cycles.
 
 ## Full transaction hashes
 
@@ -1334,3 +1361,11 @@ The event announcement asks for latency measured across the full loop, not one l
 | 305 | noTrade | Lasna | `0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee` |
 | 306 | opened | Lasna | `0x4753290ce4c230729f943b0c32590f1bb4f4d6fe67df5d5fcb129441cfc24892` |
 | 306 | requested | Base Sepolia | `0xd4b636bcb829d8c401362e63d6d3eb16e91bdf79ddad0e41878755785a8ac9c1` |
+| 306 | posted | Base Sepolia | `0x146eec970397eca8917a4e57bc76bea8fa7839df6bcc5338b34df91704fb9d8d` |
+| 306 | evaluated | Lasna | `0x0b25881acf89b7e288cd5973758697ebbb844573ce89c751c773b043c9ff6629` |
+| 306 | noTrade | Lasna | `0x0b25881acf89b7e288cd5973758697ebbb844573ce89c751c773b043c9ff6629` |
+| 307 | opened | Lasna | `0xf34d252d6906f0a6ccb5b1d8b0e74588e4dc8d8befd768d48f17791bb366994b` |
+| 307 | requested | Base Sepolia | `0xc5331775e008b86906e8fedafefa06c5f63438765fdd7e1bd1b946686ba9c2a5` |
+| 307 | posted | Base Sepolia | `0x3cdbd9aa8e173a129f896e0ec234eeb657ddacf06cadf0ab126e15a070630111` |
+| 307 | evaluated | Lasna | `0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31` |
+| 307 | noTrade | Lasna | `0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31` |

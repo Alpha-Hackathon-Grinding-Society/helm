@@ -98,10 +98,10 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | Artifact path in repository | `contracts/out/<Contract>.sol/<Contract>.json` |
 | Artifact keccak-256 and byte length | `docs/CLAIMS.md`, "Artifact identity" (generated) |
 | On-chain runtime keccak-256 and byte length | `docs/CLAIMS.md`, "Artifact identity" (generated) |
-| Comparison result | byte-identical outside the immutable sites for both contracts — `scripts/verify-bytecode.py`, run inside `scripts/verify-deployment.sh` (26 checks, exit 0, 2026-11-25) |
-| Deployment transaction and block | the explorers linked from `docs/DEPLOYMENTS.md`; the vault's creation block is 59,724,169 on Base Sepolia |
-| Test suite re-run against this configuration | 2026-11-25: 37 Foundry tests, 46 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
-| Verification script and its exit status against the live deployment | `bash scripts/verify-deployment.sh` → exit 0, 26 checks, 2026-11-25 |
+| Comparison result | byte-identical outside the immutable sites for both contracts — `scripts/verify-bytecode.py`, run inside `scripts/verify-deployment.sh` (30 checks, exit 0, 2026-12-01) |
+| Deployment transaction and block | the explorers linked from `docs/DEPLOYMENTS.md`; the vault's creation block is 64,567,757 on Base Sepolia |
+| Test suite re-run against this configuration | 2026-12-01: 56 Foundry tests, 118 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
+| Verification script and its exit status against the live deployment | `bash scripts/verify-deployment.sh` → exit 0, 30 checks, 2026-12-01 |
 
 ## Headline claim enforcement
 
@@ -109,7 +109,7 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | --- | --- | --- |
 | "Helm keeps your stablecoins earning" | `HelmVault.rebalance()` moves the vault's balance between the lending pool and the LP position to the target split; the vault holds no strategy of its own | ☑ |
 | "under limits you set once" | `HelmVault.setLimits()` stores the envelope; the owner approves it with one signature; `HelmReactive` mirrors the envelope from the vault's `LimitsUpdated` event and cannot widen it | ☑ |
-| "a neural network proposes the split every cycle" | `agent/helm_agent/model.py` produces the forecast; `agent/helm_agent/policy.py` turns it into the split; the agent posts `ProposalPosted` on Base Sepolia. Every cycle the agent sees is answered; the record also shows the 586 cycles it did not see while the process was down, and the contract's behaviour then (below) | ☑ |
+| "a neural network proposes the split every cycle" | `agent/helm_agent/model.py` produces the forecast; `agent/helm_agent/policy.py` turns it into the split; the agent posts `ProposalPosted` on Base Sepolia. Every cycle the agent can answer inside the 600 s freshness window is answered; the record also shows the 240 cycles it did not, in twelve windows, and the contract's behaviour then (below) | ☑ |
 | "every cycle" | `HelmReactive` opens a cycle on its cron subscription (1,000 Lasna blocks, ~17 min), on a rate move, or on a volatility move, and increments `cycleId`. A cycle with no proposal inside the 600 s freshness window is written off; no funds move | ☑ |
 | "a reactive contract clamps every proposal to your limits on-chain" | `HelmReactive._evaluate()` clamps `lpShareBps` and `rangeWidthBps` into the stored bounds, applies the economic veto, and emits the clamp mask with the evaluated proposal | ☑ |
 | "the contract enforces" | `HelmReactive` rejects a proposal whose `cycleId` does not match an open request, whose timestamp is outside the freshness window, or whose sender is not the registered agent; the vault rejects a repeated `cycleId` and refuses to act without a callback from the proxy | ☑ |
@@ -173,7 +173,7 @@ Status is one of: `testnet only` (exercised on Base Sepolia / Lasna), `unit test
 | Command or endpoint | `python -m helm_agent.cli` runs the loop; `python -m helm_agent.cli --status` prints the deployment; `GET /api/state` and `GET /proof.json` on the dashboard; `scripts/collect-evidence.py`, `scripts/claims.py`, `scripts/verify-deployment.sh` |
 | Required environment | `HELM_AGENT_PRIVATE_KEY` and `HELM_AGENT_ADDRESS` for the loop; `HELM_RPC_URL`; `HELM_LLM_API_KEY` only for the optional paid explanation. Addresses default to `deployments/base-sepolia.json` |
 | Output that proves it works | `--status` prints the addresses; `/proof.json` returns the deployment and the last cycle; `/api/state` returns the vault, the enforcer, the envelope, the ledger and the backtest |
-| How the output is checked against the chain or service | `scripts/verify-deployment.sh` runs 26 checks, including the runtime-vs-artifact comparison for both contracts, and exits non-zero on any mismatch |
+| How the output is checked against the chain or service | `scripts/verify-deployment.sh` runs 30 checks, including the runtime-vs-artifact comparison for both contracts, and exits non-zero on any mismatch |
 | Clean-checkout run confirmed | ☑ — `python -m helm_agent.cli --status` needs only the committed deployment record; see the gate result A11 |
 
 ## Evidence table
@@ -195,17 +195,17 @@ Status is one of: `testnet only` (exercised on Base Sepolia / Lasna), `unit test
 
 | Gate | Result | Note |
 | --- | --- | --- |
-| A1 on-chain runtime equals committed artifact | **pass** | `scripts/verify-bytecode.py` for both `HelmReactive` and `HelmVault`: identical at every byte outside the immutable sites, and every site holds the expected address (2026-11-25) |
-| A2 verification script exits zero against live deployment | **pass** | `bash scripts/verify-deployment.sh` → 26 checks, all passed, exit 0 (2026-11-25) |
+| A1 on-chain runtime equals committed artifact | **pass** | `scripts/verify-bytecode.py` for both `HelmReactive` and `HelmVault`: identical at every byte outside the immutable sites, and every site holds the expected address (2026-12-01) |
+| A2 verification script exits zero against live deployment | **pass** | `bash scripts/verify-deployment.sh` → 30 checks, all passed, exit 0 (2026-12-01) |
 | A3 one toolchain and configuration for test, build, deploy | **pass** | one `contracts/foundry.toml` (solc pinned by `svm`/Foundry, optimizer 200, cancun, no viaIR) used by `forge test`, `forge build` and `scripts/deploy.sh` |
-| A4 suite re-run against the deployed configuration | **pass** | 37 Foundry tests + 46 Python tests re-run 2026-11-25; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
+| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 118 Python tests + 25 dashboard tests re-run 2026-12-01; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
 | A5 no required form field empty | **blocked on the owner** | two fields remain: the DoraHacks builder profile URL and the submitted revision (filled at submission time) |
 | A6 video public and shows the required build and transaction | **pass** | `https://helm-dashboard-six.vercel.app/helm-demo.mp4`, 167.36 s, unauthenticated 200, sha256 `37cd6807…` matches the committed `docs/helm-demo.mp4`; it shows the live dashboard, Cycle 7 clamped and executed, Cycle 19 refused as `STALE`, the `ProposalClamped` topic0 and the confirmed Base Sepolia callback |
 | A7 every headline claim enforced | **pass** | see the headline-claim table above; the agent-offline week is stated, not hidden |
 | A8 every value-moving branch has a test and a status | **pass** | see the branch table above; two owner branches are `unit test only` and say so |
 | A9 every factual number comes from the claims registry | **pass** | `docs/CLAIMS.md` regenerated by `scripts/claims.py` after the final evidence pass; README and submission counts are copied from it |
 | A10 every evidence link opens and shows what it claims | **partially verified** | every Lasna Reactscan link opens; BaseScan's Cloudflare protection refuses this build machine's headless requests, so the Base Sepolia links were verified by reading the same transactions through the public RPC instead |
-| A11 software surface runs from a clean checkout | **pass** | fresh `git clone` → `cd agent && uv sync` → `python -m helm_agent.cli --status` prints the deployment and `pytest` passes 46 (2026-11-25) |
+| A11 software surface runs from a clean checkout | **pass** | fresh `git clone` → `cd agent && uv sync` → `python -m helm_agent.cli --status` prints the deployment and `pytest` passes 118 (2026-12-01) |
 | A12 network labels correct everywhere | **pass** | every address is labelled Lasna 5318007 or Base Sepolia 84532; the earlier Unichain Sepolia rows are removed |
 
 ## Competitive field
@@ -232,10 +232,10 @@ See `docs/COMPETITIVE-SCAN.md` for the full scan with links.
 | Public URL | dashboard `https://helm-dashboard-six.vercel.app` (Vercel project `helm-dashboard`, team `oxunify`); video at `https://helm-dashboard-six.vercel.app/helm-demo.mp4`. The dashboard reads the public RPCs `https://lasna-rpc.rnk.dev/` and `https://base-sepolia-rpc.publicnode.com` on every request. |
 | Verified limits that matter for this build | Reactive tx gas cap **900,000**; callback gas limit minimum **100,000**; Lasna fee = `max(gasPrice, baseFee) × (gasUsed + 100,000)` with coefficient 1000/1000 and baseFee 100 gwei; the callback proxy charges the **recipient** about 0.000925 ETH per callback; a contract with debt > 0 receives nothing. |
 | Restriction that could bite (commercial use, build caps, timeouts) | The 900,000 gas cap — `react()` must fit inside it, which the suite checks with `test_TheLiveEnvelopeRebalanceFitsInsideTheCallbackGasLimit`. lREACT is the real budget: measured at **0.0125–0.0147 lREACT per `react()`**, so a shortfall silently drops the subscription and can leave network debt. |
-| Recurring cost and who pays | $0 for the testnets. lREACT comes from the Reactive faucet (1 Base Sepolia ETH → 100 lREACT); the enforcer currently holds 17.9 lREACT ≈ 1,378 more calls. The optional LLM explanation is paid from the owner's Kite Passport allowance (one recorded call cost $0.0073). |
+| Recurring cost and who pays | $0 for the testnets. lREACT comes from the Reactive faucet (1 Base Sepolia ETH → 100 lREACT); the enforcer currently holds 7.58 lREACT ≈ 583 more calls (2026-12-01). The optional LLM explanation is paid from the owner's Kite Passport allowance (one recorded call cost $0.0073). |
 | Sponsor allowance, if any, source, expiry, how to claim | Reactive faucet `0x2afaFD298b23b62760711756088F75B7409f5967` on Base Sepolia: `request(address)` with value, 1 ETH → 100 lREACT, max 5 ETH per tx. `scripts/topup-lreact.sh` wraps it, then `coverDebt()` and `setCronTopic()`. |
 | Environment variables and where their values come from | `.env.example` lists every one; the real agent key lives only in `~/.helm/keys/addresses.txt` (outside the working tree) and the environment of the running process. |
-| Verified how, and on what date | RPCs, chain ids, contract addresses, limits and balances read directly from the chains on **2026-11-25** by `scripts/verify-deployment.sh` (26 checks, exit 0): Lasna `https://lasna-rpc.rnk.dev/` (chainId 5318007, baseFee 100 gwei, `_extraGas` 100000, `_gasPriceCoeffPer1000` 1000), Base Sepolia `https://base-sepolia-rpc.publicnode.com` (chainId 84532). Callback proxy on Base Sepolia: `0x476F44b11F5C942c58f4c8E3d0300E5710743585`. |
+| Verified how, and on what date | RPCs, chain ids, contract addresses, limits and balances read directly from the chains on **2026-12-01** by `scripts/verify-deployment.sh` (30 checks, exit 0): Lasna `https://lasna-rpc.rnk.dev/` (chainId 5318007, baseFee 100 gwei, `_extraGas` 100000, `_gasPriceCoeffPer1000` 1000), Base Sepolia `https://base-sepolia-rpc.publicnode.com` (chainId 84532). Callback proxy on Base Sepolia: `0x476F44b11F5C942c58f4c8E3d0300E5710743585`. |
 
 ## Benchmark and gap routing
 
@@ -247,5 +247,5 @@ See `docs/BENCHMARK.md`. Internal weights: Impact on the user 30 · Technical ex
 | --- | --- | --- | --- |
 | DoraHacks builder profile URL and the wallet to list as builder | owner | before submission | **open — the owner said they would share it; the only remaining form field besides the revision** |
 | Kite Passport allowance for the Anthropic endpoint | owner | before the LLM layer is exercised | **resolved 2026-11-23** — the allowance reset and cycle 795 used it for a paid explanation ($0.0073, payment tx recorded in `agent/ledger/cycles.jsonl`) |
-| Testnet ETH for the deployer `0x7225cC8352e80d402E83828EAdBC80767C04d222` and the agent `0x26127Ee61ECE6C105B575eD3296C5698323F029A` | owner | before deployment | **resolved** — both are funded (agent 0.174 ETH, vault 0.149 ETH for callback fees on 2026-11-25) and the loop is live |
-| Whether the submission can be edited after submitting | — | before submission | unverified, assumption: yes |
+| Testnet ETH for the deployer `0x2B60BeD9D2a873813e5b334ecD8AAe10ac443De4` and the agent `0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682` | owner | before deployment | **resolved** — deployer 0.0128 ETH and agent 0.0100 ETH on Base Sepolia; the vault holds a callback reserve and the loop is live |
+| Whether the submission can be edited after submitting | — | before submission | **verified** — DoraHacks allows project/BUIDL edits until the deadline; the organizer's additional questions are fixed at first submit, so they are filled completely the first time |

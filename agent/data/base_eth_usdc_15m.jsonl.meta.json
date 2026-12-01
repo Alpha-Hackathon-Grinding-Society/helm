@@ -1,9 +1,9 @@
 {
   "pool": "0xd0b53D9277642d899DF5C87A3966A349A798F224",
   "from_block": 51010865,
-  "last_block": 64883107,
-  "last_synced_at": 1796166997,
-  "bars": 8175,
+  "last_block": 64890851,
+  "last_synced_at": 1796168545,
+  "bars": 8176,
   "block_time_sec": 0.2,
   "days": 45,
   "bucket_sec": 900,

@@ -19,11 +19,19 @@ score with no artefact behind it is a guess, and this file exists to avoid exact
 The end score is the citable one, and the design decisions it rests on are in
 [`BRIEF.md`](BRIEF.md).
 
+**The independent judge scored the same build 12/20** (Execution 3, Integration 4,
+Usefulness 2, Craft 3); its report is [`judge-report.md`](judge-report.md). The self-score
+below is the builder's reading of the same evidence and is not a prediction of the event's
+result. Where the two differ, the judge's lower score is the one to trust: it was produced
+without access to this file's reasoning, and its findings are specific. The self-score was
+revised down from 19/20 on 2026-12-01 after the measured veto landed and the coverage
+numbers were read again.
+
 ---
 
 ## 1. The event rubric (1–5, equal weight)
 
-### Execution — 5/5
+### Execution — 4/5
 
 *Criterion: "Does it run? We want to see the reactive transactions and the callbacks they
 trigger on-chain. Entries without them aren't scored further."*
@@ -33,12 +41,16 @@ trigger on-chain. Entries without them aren't scored further."*
 | A running loop, not a recording | The agent process answers live cycles: `agent/logs/agent.log`, `agent/ledger/cycles-v2.jsonl`. The most recent answered cycle is in the ledger. |
 | Reactive transactions on chain | `docs/EVIDENCE.md` lists every cycle with the Lasna transaction that opened it and the Lasna transaction that judged it. `agent/ledger/chain-events.jsonl` is the machine-readable copy. |
 | Callbacks they trigger | Every judged proposal carries the Base Sepolia transaction the callback produced: the vault's `Rebalanced` or `NoTrade`. `docs/EVIDENCE.md`, result column. |
-| Well past the ten-cycle floor | The current run has 39 complete cycles out of 179 opened and is still going; the previous deployment's record, kept as v1 history, has 171 full cycles out of 807 opened — more than ten times the event's minimum. |
+| Well past the ten-cycle floor | The current run has 66 complete cycles out of 307 opened and is still going; the previous deployment's record, kept as v1 history, has 171 full cycles out of 807 opened — more than ten times the event's minimum. |
 | Proof that the deployed code is the committed code | `scripts/verify-bytecode.py` compares the deployed runtime against `contracts/out/…` byte by byte outside the immutable sites, and checks each site holds the expected address. `bash scripts/verify-deployment.sh` runs it with 29 other checks and exits non-zero on any mismatch. |
 | A single hash a judge can open | Cycle 7: the model asks for 9669 bps, the contract allows 4000, and the vault moves $40,000 of test funds. Lasna [`0x0ed24a17…`](https://lasna.reactscan.net/tx/0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f) → Base Sepolia [`0xca088015…`](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff). |
 
-**Why not 4.** The gate is exercised, not merely satisfied: the record contains clamps, a
-refusal, an economic veto and an autonomous exit, each on chain with a hash.
+**Why not 5.** The gate is exercised, not merely satisfied: the record contains clamps, a
+refusal, an economic veto, a measured economic veto and an autonomous exit, each on chain
+with a hash. The missing point is coverage: 240 of 307 cycles were written off unanswered,
+mostly while the history cache was catching up and the agent correctly refused to post a
+stale forecast. The contract stayed safe in every one of them, but a user would have seen
+long stretches with no new decision.
 
 ### Integration — 5/5
 
@@ -53,7 +65,7 @@ The reactive contract is the decision-maker, not a forwarder. `contracts/src/Hel
 | Refuses a proposal that is stale, foreign, mismatched, replayed, or arrives with no limits | `test_StaleProposalIsRejected`, `test_ProposalFromAStrangerIsRejected`, `test_ProposalForTheWrongCycleIsRejected`, `test_ReplayIsRejected`, `test_ProposalWithoutLimitsIsRejected`, `test_ProposalPreparedBeforeTheCycleOpenedIsRejected`, `test_PausedVaultRejectsProposals` | cycle 5: refused, `CYCLE_MISMATCH` |
 | Rate-limits itself | `test_CronHonoursTheCooldown`, `test_TheOwnerCanExpireAPendingCycle` | the 20 s cooldown in the deployed envelope |
 | Skips a move that is not worth the gas | `test_NoTradeBelowTheMinimumTradeSizeIsSkipped` | the `NoTrade` rows in the cycle log |
-| Vetoes the liquidity leg when the fee yield it measured does not beat lending | `test_EconomicVetoKeepsTheVaultOutOfLp`, `test_EconomicVetoDoesNotFireWhenFeesBeatLending`, `test_TheFeeWindowStartsWithTheFirstFeeTheContractSees` | cycle 1: 9777 → 0 bps, mask `LP_ABOVE_MAX|ECONOMIC_VETO` |
+| Vetoes the liquidity leg when the fee yield it measured does not beat lending | `test_EconomicVetoKeepsTheVaultOutOfLp`, `test_EconomicVetoDoesNotFireWhenFeesBeatLending`, `test_TheFeeWindowStartsWithTheFirstFeeTheContractSees` | cycle 1 (nothing measured yet): 9777 → 0 bps, mask `LP_ABOVE_MAX|ECONOMIC_VETO`; cycle 307 (22 fee samples measured, 33 bps fee APR against 300 bps lending, volatility 412 bps): 9304 → 0 bps, same mask, [`0x2c5ce411…`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31) |
 | Acts **without the model** when volatility breaches the exit level | `test_AutonomousExitWhenVolatilityBreaksTheExitLevel`, `test_AutonomousExitMovesRealFundsOutOfThePool` | cycle 8: 9012 bps of volatility, LP forced to zero, no proposal in the cycle |
 | Grades the model's forecast against what actually happened | `test_ForecastIsGradedOnTheNextCycle` | `ForecastGraded` rows in the evidence |
 | Moves real funds only through the pinned callback path | `test_EndToEndMoveMovesRealFunds`, `test_TheLiveEnvelopeRebalanceFitsInsideTheCallbackGasLimit` | 2 rebalances in the current record, 1 of which opened an LP position; 4 in the v1 record, 2 of which did |
@@ -65,7 +77,7 @@ and moved no funds. Nothing needed to be switched off or protected by hand. That
 in the evidence record and is described in [`EVIDENCE.md`](EVIDENCE.md) and
 [`CLAIMS.md`](CLAIMS.md).
 
-### Usefulness — 4/5
+### Usefulness — 3/5
 
 *Criterion: "Does it solve a problem real users have?"*
 
@@ -91,31 +103,39 @@ points** on this window: it halved the liquidity exposure but doubled the trades
 whipsaw cost more than the impermanent loss it avoided. That is in the README, the
 submission, the generated report and the dashboard, not in a footnote.
 
-**Why not 5.** The only regime evaluated is a falling market, and in that regime the
-cheapest strategy wins. The claim "Helm allocates well" is demonstrated against one
-baseline family and not against the do-nothing baseline that actually matters to a user.
-The build says so in the README, on the dashboard, in the submission and here.
+**Why not 4.** The only regime evaluated is a falling market, and in that regime the
+cheapest strategy wins. Helm loses to `all lending` by 5.15 points, and the independent
+judge's reading is that the simplest real substitute beats the product on the evidence
+published. The enforced mechanism is real, but a mechanism that costs money against doing
+nothing is a risk-control story, not yet a yield story. The build says so in the README, on
+the dashboard, in the submission and here.
 
 | Fix | Work | Cost | Time | Worth it? |
 | --- | --- | --- | --- | --- |
 | Add a second evaluation window in a rising or sideways regime | Find an archive with more than the ~70 days of Base mainnet history available from public RPC (an Alchemy or QuickNode free key covers years), re-run `python -m helm_agent.train` over a date range that includes a rally, and report both regimes side by side | $0 on a free archive tier; a paid key is not needed for one backfill | 3–4 h including the re-run and the doc updates | **Yes, if there is time.** It is the single change that would move this score, and the harness already supports it — only the history file changes. It cannot be done by tuning the existing window, and pretending otherwise would be dishonest. |
 
-### Craft — 5/5
+### Craft — 4/5
 
 *Criterion: "Readable code, a working demo, and documentation someone else could follow."*
 
 | What the criterion asks for | Evidence |
 | --- | --- |
 | Readable code | Contracts are split into `HelmTypes`, `HelmReactive`, `HelmVault`, the mock pools and the token; the Python agent is split by concern (`model`, `features`, `policy`, `listener`, `chain`, `backtest`, `train`); the dashboard is two pages of components. |
-| A working demo | [The live dashboard](https://helm-dashboard-six.vercel.app) reads the chain on every request (`dynamic = "force-dynamic"`, no fixtures, no cache), and the video is a screen recording of it: [`helm-demo.mp4`](helm-demo.mp4), 2 min 45 s, under the three-minute limit. |
+| A working demo | [The live dashboard](https://helm-dashboard-six.vercel.app) reads the chain on every request (`dynamic = "force-dynamic"`, no fixtures, no cache), and the video is a screen recording of it: [`helm-demo.mp4`](helm-demo.mp4), 2 min 47 s, under the three-minute limit. |
 | Documentation someone else could follow | `README.md` follows the PRD's order; `docs/ARCHITECTURE.md`, `docs/DEPLOYMENTS.md`, `docs/BENCHMARK.md`, `docs/CLAIMS.md`, `docs/EVIDENCE.md`, `docs/SUBMISSION.md`, `docs/DEMO-SCRIPT.md`, `docs/BRIEF.md` and this file. |
-| Tests | 56 Foundry tests (36 on the reactive rules, 20 on the vault's money paths, including a fuzz test over the clamp), 107 Python tests over the model, the policy mirror, the chain decoders, the features, the backtest and the documentation drift guards, and 20 dashboard tests (data, integration join, verdict labels). |
+| Tests | 56 Foundry tests (36 on the reactive rules, 20 on the vault's money paths, including a fuzz test over the clamp), 118 Python tests over the model, the policy mirror, the chain decoders, the features, the backtest and the documentation drift guards, and 25 dashboard tests (data, integration join, verdict labels, freshness). |
 | Reproducibility | `python -m helm_agent.train` regenerates the backtest; `scripts/collect-evidence.py` regenerates the on-chain record; `scripts/claims.py` regenerates every number; `bash scripts/verify-deployment.sh` checks the live deployment. |
 | Licence | MIT, `LICENSE`. |
 
-**Caveats that are not hidden.** There is no CI workflow; the agent is restarted by hand
-and one live crash (a TLS drop inside a cycle) was found and fixed rather than papered
-over; the video is silent.
+**Why not 5.** The video is silent and has no narration, so a judge has to read it; the
+dashboard's operational envelope is set by a script rather than in the interface; and five
+of the twelve outage windows have no recorded cause, so the record says "undiagnosed"
+rather than inventing one. The code, the tests and the generated evidence do carry the
+build. The independent judge scored Craft 3/5, lower than this self-score; its specific
+objections are in the report.
+
+**Caveats that are not hidden.** CI exists and runs the three suites
+(`.github/workflows/ci.yml`); the agent is supervised by systemd; the video is silent.
 
 ---
 
@@ -126,20 +146,20 @@ Weights: Impact on the user 30 · Technical execution 20 · Innovation 15 · Dem
 
 | Dimension | Weight | Score | Basis (citation) |
 | --- | --- | --- | --- |
-| Impact on the user | 30 | **22** | The problem is real and the mechanism is enforced (`docs/BRIEF.md`, "the weakest part first"). The measured economics are negative against doing nothing: −4.96% against +0.19% (`docs/CLAIMS.md`). No user research, no payer, no demand test. |
-| Technical execution | 20 | **19** | Two chains, 39 complete cycles out of 179 opened in the live v2 run plus 171 of 807 in the documented v1 run, bytecode identity proven for both contracts (`scripts/verify-bytecode.py`), 30 live checks (`scripts/verify-deployment.sh`), 172 tests across three suites, and CI that runs all three on every push (`.github/workflows/ci.yml`). One point off for a manual restart policy and no reorg-awareness. |
+| Impact on the user | 30 | **20** | The problem is real and the mechanism is enforced (`docs/BRIEF.md`, "the weakest part first"). The measured economics are negative against doing nothing: −4.96% against +0.19% (`docs/CLAIMS.md`). No user research, no payer, no demand test; the independent judge scored this criterion 2/5. |
+| Technical execution | 20 | **17** | Two chains, 66 complete cycles out of 307 opened in the live v2 run plus 171 of 807 in the documented v1 run, bytecode identity proven for both contracts (`scripts/verify-bytecode.py`), 30 live checks (`scripts/verify-deployment.sh`), 199 tests across three suites, and CI that runs all three on every push (`.github/workflows/ci.yml`). Three points off for the 240 cycles written off unanswered, a manual restart history before systemd, and no reorg-awareness. |
 | Innovation | 15 | **12** | The split — a network proposes, a contract disposes, and the contract can act with no proposal at all — is a real structural idea, and the field has mostly built circuit breakers instead (`docs/COMPETITIVE-SCAN.md`). It is not a new primitive: clamps and kill-switches exist. |
-| Demo and evidence | 15 | **13** | 2 min 45 s video of the live system, per-cycle hashes, a generated evidence file, a dashboard that reads the chain. Two points off: the video is silent, and the market data in the demo is replayed rather than live. |
+| Demo and evidence | 15 | **13** | 2 min 47 s video of the live system, per-cycle hashes, a generated evidence file, a dashboard that reads the chain. Two points off: the video is silent, and the market data in the demo is replayed rather than live. |
 | Product and UX | 10 | **8** | The dashboard is an instrument panel with real loading, empty and error states, and it works on a phone. Two points off: the envelope is set with `scripts/set-limits.sh`, not in the interface, and there is no deposit or withdraw flow. |
 | Sponsor technology use | 10 | **9** | Reactive is load-bearing: the cron subscription is what opens cycles, the cross-chain callbacks are what carry the decision, and the rules run where the user cannot edit them (`docs/ARCHITECTURE.md`). One point off because a keeper bot could reproduce part of the loop, just not inside a second and not without an off-chain watcher. |
-| **Total** | **100** | **83** | |
+| **Total** | **100** | **79** | |
 
 ### The gaps, and what closing each would take
 
 | Gap | Lever | Work | Cost | Time | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| Impact 22 → 30 | A regime where the allocation is worth making, plus one named user who wants it | Backfill a longer history from an archive node and re-run; and ask five stablecoin holders what they do today | $0 for the backfill; user conversations are free | 3–4 h + a week of conversations | **The backfill is worth it** (see Usefulness). The user research cannot be manufactured in the remaining time, and a fabricated answer would be worse than the honest gap. |
-| Execution 19 → 20 | CI on every push | Add `.github/workflows/ci.yml` running `forge test`, `pytest` and `npm run build`; push and confirm the run is green | $0 | 1 h, plus the wait for the first run | **Cheap and worth it** if the remaining budget allows a verified green run; a red badge would be worse than none, so it is only worth doing with time to fix the first failure. |
+| Impact 20 → 30 | A regime where the allocation is worth making, plus one named user who wants it | Backfill a longer history from an archive node and re-run; and ask five stablecoin holders what they do today | $0 for the backfill; user conversations are free | 3–4 h + a week of conversations | **The backfill is worth it** (see Usefulness). The user research cannot be manufactured in the remaining time, and a fabricated answer would be worse than the honest gap. |
+| Execution 17 → 20 | Answer every cycle, not only the ones with fresh history | Shorten the history sync or run it on a separate schedule; the contract is already safe, this is agent reliability | 3–6 h including a re-test | $0 | **Worth it after submission, not before.** The fix needs days of observation to prove it, and the current record is honest about the gap. |
 | Innovation 12 → 15 | A mechanism nobody else in the field has | E.g. on-chain accountability for the model: stake, slash on measured forecast error, publish a per-model score | Contract work and a new test suite | 8–12 h | **Not worth it.** It changes the product, not the score, at this stage. |
 | Demo 13 → 15 | Narration, and a live rather than replayed market leg | Record a voice-over over the existing capture; the explorer leg is already live | $0 (human voice); a TTS engine is absent | 1 h | **Partially worth it** — a human narration would help, but the build machine has no microphone and no synthesiser, and a synthetic voice reading hashes was judged worse than silence. |
 | UX 8 → 10 | Set the envelope and move funds from the dashboard | Wallet connect, `setLimits` and `deposit` transactions, a limits form with the same validation the contract applies | $0 | 4–6 h | **Not worth it now.** It is the right next product step, and the current split — a script for the owner, a read-only dashboard for everyone else — is stated plainly in the docs. |

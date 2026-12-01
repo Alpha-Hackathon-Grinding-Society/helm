@@ -67,9 +67,9 @@ cd dashboard && npm test            # 9 tests
 | Criterion | The evidence | Where |
 | --- | --- | --- |
 | **Execution** | Two chains, one `cycleId`. Every cycle Helm has opened is in the evidence table, with the full ones complete end to end and the expired ones explained. Every hash is re-readable on the explorers. The live counts are generated in `docs/CLAIMS.md`. | `docs/EVIDENCE.md`, `/proof.json`, `scripts/verify-deployment.sh` |
-| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on measured fee edge, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration` |
+| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on a fee edge it measured itself, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. Cycle 307 is the measured veto on chain: `ProposalClamped(307, 9304, 0, 33)` after 22 fee samples measured a 33 bps fee APR against 300 bps of lending, with volatility at 412 bps — under the exit. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration`, `docs/CLAIMS.md` |
 | **Usefulness** | "Best rate now" is wrong an hour later. The backtest compares Helm with the best-rate baseline on 23.5 days of real Base mainnet swaps: Helm −4.96%, best rate now −25.66%. Helm loses to all-lending by 5.15 points and that is published too. | `README.md` §Backtest, `docs/BENCHMARK.md`, `agent/models/metrics.json` |
-| **Craft** | 56 Foundry, 107 Python, 20 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
+| **Craft** | 56 Foundry, 118 Python, 25 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
 
 ## What it costs to run
 
@@ -81,7 +81,7 @@ readings on 2026-11-30 and the live values are `reserveCallsRemaining()` and
 | --- | --- | --- |
 | lREACT per `react()` call | 0.0125 lREACT | 0.013 is budgeted in the contract, so the runway is never optimistic |
 | Calls per cycle | 2 if the proposal is a no-trade, 4–5 if it executes | cron tick + proposal, then position sync, swap and rate updates |
-| Reserve | 11.07 lREACT ≈ 851 budgeted calls | read from `reserveCallsRemaining()` |
+| Reserve | 7.58 lREACT ≈ 583 budgeted calls | read from `reserveCallsRemaining()` on 2026-12-01 |
 | Runway at the 1,000-block cadence | 2–5 days | 3.5 cycles/h; the low end assumes every cycle executes |
 | Base Sepolia gas, rebalance | 429,526 gas ≈ 0.0000026 ETH | at the 0.006 gwei measured on cycle 7 |
 | Base Sepolia gas, autonomous exit | 258,096 gas ≈ 0.0000015 ETH | cycle 8 |
@@ -93,24 +93,27 @@ That is a deliberate operational lever, not a silent failure.
 
 ## What is real, and what the operator made
 
-A testnet has no organic market. Four moves were made by the operator on purpose:
-two market-maker swaps that give the mock pool flow, one stale proposal that demonstrates
-the refusal guard, and one price shock that triggers the autonomous exit. They are listed
-in `deployments/scenarios.json`, labelled in the dashboard, and named in
+A testnet has no organic market. Twenty-six moves were made by the operator on purpose:
+two 25,000 USD market-maker swaps and 22 labelled 10 USD swaps that give the mock pool
+flow (and, on 1 December, brought the measured volatility under the exit so the economic
+veto could be reached on the fee edge), one stale proposal that demonstrates the refusal
+guard, and one price shock that triggers the autonomous exit. They are listed in
+`deployments/scenarios.json`, labelled in the dashboard, and named in
 `docs/EVIDENCE.md`. The contract's reactions to them are real transactions on real chains.
-None of the four is a return, and none is counted as one.
+None of the twenty-six is a return, and none is counted as one.
 
 ## Limits this entry does not hide
 
 - **The mock pools are mocks.** The lending and LP venues on Base Sepolia are contracts
   written for this build. The price history the model trains on is real Base mainnet
   Uniswap v3 data; the execution venue is not.
-- **Many cycles expired unanswered.** 139 of 179, in six diagnosed windows: two host DNS
-  outages, a history-sync bug in this build (fixed in `8565eb5`), a host restart, one
-  reconciliation delay and the catch-up after the fix. The per-window record is in
-  `deployments/outages.json` and rendered in `docs/EVIDENCE.md`. Outside those windows the
-  loop answered 39 of 40 cycles. The expiry is the designed failure mode: the contract
-  writes the cycle off and stays safe.
+- **Many cycles expired unanswered.** 240 of 307, in twelve windows: this build's
+  history-sync cursor (fixed in `8565eb5`), host DNS outages, a host restart, a supervisor
+  killed with its starting terminal (fixed by the systemd unit), and five windows listed as
+  undiagnosed rather than guessed. The per-window record is in `deployments/outages.json`
+  and rendered in `docs/EVIDENCE.md`. Outside those windows the loop answered 66 of 67
+  cycles. The expiry is the designed failure mode: the contract writes the cycle off and
+  stays safe.
 - **The contract's veto cost 0.86 points** on the backtest window. It cut average LP
   exposure from 37.6% to 17.0% and doubled the trade count. The safety rule is not free and
   the number is published rather than buried.
