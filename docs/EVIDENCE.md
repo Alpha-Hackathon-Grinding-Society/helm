@@ -4,16 +4,16 @@ Every row below was read off the two chains by `scripts/collect-evidence.py`, wh
 
 * **Enforcer (Reactive Lasna, 5318007)** — `0xcc7F393dB71703D3E1124863fC57C9445F0De211`
 * **Vault (Base Sepolia, 84532)** — `0x4211cCccaC705Cb185B19669D626Fd2f93122E98`
-* **Collected:** 2026-12-01T05:44:59.548562+00:00 · Base blocks 64567757–65909946 · Lasna blocks 9425109–9672623
+* **Collected:** 2026-12-01T23:06:37.827924+00:00 · Base blocks 64567757–66222273 · Lasna blocks 9425109–9730072
 * **RPC:** Base `https://base-sepolia-rpc.publicnode.com` · Lasna `https://lasna-rpc.rnk.dev`
-* **Cycles seen:** 248 · **full cycles:** 52
-* **Proposals clamped by the contract:** 49
+* **Cycles seen:** 306 · **full cycles:** 64
+* **Proposals clamped by the contract:** 60
 * **Proposals stopped by the economic veto:** 6
-* **Proposals rejected before execution:** 4
+* **Proposals rejected before execution:** 5
 * **Rebalances that moved funds:** 2 (of which 1 opened a liquidity position)
 * **Autonomous exits (contract acted without the model):** 1
-* **No-trades (move below the minimum trade):** 48
-* **Cycles written off unanswered:** 195
+* **No-trades (move below the minimum trade):** 59
+* **Cycles written off unanswered:** 240
 * **Scripted scenarios recorded:** 4 — operator-made moves, listed in the section below. None of them is organic market data.
 * **The longest unanswered run:** 68 cycles, 67–134, from 2026-11-28 23:01 UTC to 2026-11-29 19:11 UTC
 
@@ -30,8 +30,11 @@ Why each window expired, in the operator's own record (`deployments/outages.json
 | 5 | 186–190 | 11-30 10:52 UTC → 11-30 12:05 UTC | the supervisor was killed with the terminal session that started it | `deployments/helm-agent.service` |
 | 11 | 196–206 | 11-30 13:54 UTC → 11-30 16:55 UTC | undiagnosed | — |
 | 40 | 208–247 | 11-30 17:31 UTC → 12-01 05:15 UTC | undiagnosed | — |
+| 35 | 258–292 | 12-01 08:33 UTC → 12-01 18:50 UTC | undiagnosed | — |
+| 9 | 294–302 | 12-01 19:26 UTC → 12-01 21:51 UTC | undiagnosed | — |
+| 1 | 304 | 12-01 22:27 UTC → 12-01 22:27 UTC | undiagnosed | — |
 
-2 window(s) have no recorded cause. They are listed as undiagnosed rather than guessed.
+5 window(s) have no recorded cause. They are listed as undiagnosed rather than guessed.
 
 - **Cycles 18–18:** Cycle 17 was answered, then the agent waited on its receipt and position sync. Cycle 18's 600 s freshness window closed before the loop came back around. One cycle, not a pattern.
 - **Cycles 20–64:** The agent logged 'Temporary failure in name resolution' and could not read the vault or sync history. The cache went 13 hours stale and the freshness gate refused to post. The gate behaved as designed: no stale forecast was published. No agent change fixes a DNS outage.
@@ -116,6 +119,18 @@ A full cycle has six legs. The first three are the Reactive part: the contract o
 | 195 | [`0x94e40c…`](https://lasna.reactscan.net/tx/0x94e40c46937b2235b6903abe006026a4807025f595c9031a13510a2335d2c2c0) | [`0x49b5ae…`](https://sepolia.basescan.org/tx/0x49b5ae7db3e906040603a6dc579eeef07adc0a289c0ec9bdae50953ec226e4d1) | [`0x681ee7…`](https://sepolia.basescan.org/tx/0x681ee79f835457513b504f5aec8745c8301595f441e4c427777aad46aec6c84c) | [`0x4e8b20…`](https://lasna.reactscan.net/tx/0x4e8b2062927a0834f3ebd91a635b51296beec0803dcc302c82a0632480fa9b43) | — | no_trade | 7110 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
 | 207 | [`0x19ed1b…`](https://lasna.reactscan.net/tx/0x19ed1b6e24cd72fe67b4cb05c1b7d2b8d5a0e527a9d60ff8fe1c095ce10bf7e0) | [`0x39584c…`](https://sepolia.basescan.org/tx/0x39584cb3c403015ae56d665e09558d8df02ce93af58480eab09d08400ca7f9a6) | [`0x446c90…`](https://sepolia.basescan.org/tx/0x446c908a72369b497f3f3e39a76ff05f5856732ebba205087f691fdafdec02b0) | [`0x10a43f…`](https://lasna.reactscan.net/tx/0x10a43f0fba9f0efeab5b98595caf8ef4a0020798401a4c81421e87e7b9a52b57) | — | no_trade | 8267 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
 | 248 | [`0xa29b0b…`](https://lasna.reactscan.net/tx/0xa29b0b4ae842d2a7b56f54de9643aeafedbd8e70a1f28d8a938058f1d47d581c) | [`0xc00934…`](https://sepolia.basescan.org/tx/0xc009349d23f0eb91e9606b292df00795a4358e6ecc34ee74376d7edfdc86606d) | [`0x224af8…`](https://sepolia.basescan.org/tx/0x224af81702773c5f1ffd8b25ebfd06cb029a47d6a2ad86bce4825571178b7bb9) | [`0x1ee735…`](https://lasna.reactscan.net/tx/0x1ee735cdc3182f16282ecf84a134d6073adc6f798b3e01ad26c0bceaa5523294) | — | no_trade | 9544 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 249 | [`0x4e4aed…`](https://lasna.reactscan.net/tx/0x4e4aed4508ee2bc3ee743ca7bfdeb15d9ebcc277a1910f0a90324df534bdcd41) | [`0x6a8c95…`](https://sepolia.basescan.org/tx/0x6a8c95a610845f1a59e7f2b25d2dc732f83c7487535cd9439b42cd51ec935f50) | [`0x78f7bd…`](https://sepolia.basescan.org/tx/0x78f7bd076f1ffbfa255c14e2c0629d71cfc46b5a181e2a3b1f6d79dd1599f0b2) | [`0x55d306…`](https://lasna.reactscan.net/tx/0x55d30601fe426eb4fc0734e2b5dca410035e40feb28dd18c10a5fda8cb377995) | — | no_trade | 9671 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 250 | [`0xf4c112…`](https://lasna.reactscan.net/tx/0xf4c1124c73e81151ff68286758f27e0c782e1f3ccdcdd4094d0f96bd3318b40f) | [`0x91b988…`](https://sepolia.basescan.org/tx/0x91b9889171c69b552d93a9cd0ae68c3c95ea3ec11189a7c0cb4d7dcbb776061c) | [`0x6cb59a…`](https://sepolia.basescan.org/tx/0x6cb59a72987e46b664765a1930baac768935bb6bc5a3230d0becc299ebc8ebd8) | [`0xbb6a0d…`](https://lasna.reactscan.net/tx/0xbb6a0d8a8c8da9e659b27b837bf601d45935d49cba23edae2ade5916ca137e3e) | — | no_trade | 9562 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 251 | [`0x6a4099…`](https://lasna.reactscan.net/tx/0x6a409929b8923b624f777a39040daa0d66d183a1aa71e43d9ff934040bdc50a5) | [`0xbd10b8…`](https://sepolia.basescan.org/tx/0xbd10b8076da205154049fea108c6afe382ca2937e45b28371321f88ea4c02e6b) | [`0x1d39b1…`](https://sepolia.basescan.org/tx/0x1d39b1ba96bf2e7330d0c38a500608ed0dc34485500f8c956845db6b4010c0b8) | [`0x9a397e…`](https://lasna.reactscan.net/tx/0x9a397e9c3c486e445e804d14875f9b166236d75c008dd0a68a2a6e59dbdb88d9) | — | no_trade | 6720 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 252 | [`0x01e4a6…`](https://lasna.reactscan.net/tx/0x01e4a65b8b92c5db1132ec139865698ad649cd647d23cbbc649e71fbb26c4b2b) | [`0x5e2abe…`](https://sepolia.basescan.org/tx/0x5e2abeb3cb02fdcf8b51b84fe6ca749429311bc434bafbbeb4d28bb5c6d4b683) | [`0x37eb71…`](https://sepolia.basescan.org/tx/0x37eb71a4fe55b1379c4f87ead143f8d484ccee7aa590f4a0061bf15818b586d4) | [`0xe27ecd…`](https://lasna.reactscan.net/tx/0xe27ecdc56b7e440e6b34414a4d52abe8d02d64e04e4a1fd80f05f5d4f1583db2) | — | no_trade | 9599 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 253 | [`0xda0b1d…`](https://lasna.reactscan.net/tx/0xda0b1d4f359459315c6dcad9a6746ea54279914878be814a6b26e9eac3d5d128) | [`0xe1c87b…`](https://sepolia.basescan.org/tx/0xe1c87b5242f542df1d6a5a14308fc00b24c29789ebfbc403efb388d62103dbbd) | [`0x2d4e6c…`](https://sepolia.basescan.org/tx/0x2d4e6cec46ca2fd35b47d8bdf05ee369b3949a692ef818ad89ba022632443612) | [`0xd6c996…`](https://lasna.reactscan.net/tx/0xd6c996ec0752140c3070d63c6212270e01493d1fb4a4df8de22253de89f6801d) | — | no_trade | 9669 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 254 | [`0xd6a876…`](https://lasna.reactscan.net/tx/0xd6a87645251c3cca8656c79d050e0860d7b4bc49694ee04435b4af27ac66bb07) | [`0xc71fa9…`](https://sepolia.basescan.org/tx/0xc71fa9ec5c3cf2da6080a6549a46a2fc7b458c07b575a63201b7738b8b6164ad) | [`0x4aea75…`](https://sepolia.basescan.org/tx/0x4aea757111e901e44b8fab186a599462f124c928856c075b0fe10ac87edd3895) | [`0x614c93…`](https://lasna.reactscan.net/tx/0x614c931ca152512dd21b110288f07e92afe90ad00b58977094bd91c38a870c16) | — | no_trade | 9595 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 255 | [`0x921c41…`](https://lasna.reactscan.net/tx/0x921c412b1dba88834c446e65672c3b1d8f12cbb245e3add4d2c269f06a930287) | [`0xbc746f…`](https://sepolia.basescan.org/tx/0xbc746ff51091eb5aff76682242b2d881e898328c60c85632e4e613d98ed9efaa) | [`0xc517c8…`](https://sepolia.basescan.org/tx/0xc517c8d1beaca9c7d67de1c7940453d30b0d32c7024b91116ecf487a0e4098b3) | [`0xb0fc21…`](https://lasna.reactscan.net/tx/0xb0fc219ef3101cbe3a3120422f59f5570512b2013de89c0cdbd292c7bf96aace) | — | no_trade | 9538 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 256 | [`0x89e987…`](https://lasna.reactscan.net/tx/0x89e987ee4a334f31a760f3bddd2421bc2d3449e8a64540f87e98700867dcc513) | [`0xcf7965…`](https://sepolia.basescan.org/tx/0xcf79650ed817056228297b300d68a3c940a2653dfdcf64d6bb500c50655eca44) | [`0xb71e0b…`](https://sepolia.basescan.org/tx/0xb71e0be35547f9a1a2a08992c03a2ae71b442e66ff45ef3b73d825cd2eba9cb0) | [`0x795920…`](https://lasna.reactscan.net/tx/0x795920eb51930d523855d46a32f0875154eb72e48596a74acba4dc86f63ba9dd) | — | no_trade | 9553 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 257 | [`0xa5e76a…`](https://lasna.reactscan.net/tx/0xa5e76afe7d2f76eaf6ad923796cd929566d3d3e4058933225a1f94b89b02b686) | [`0x0b3b1d…`](https://sepolia.basescan.org/tx/0x0b3b1d06ef46ca8a3f02a4be7b8dbe94423b7b13ee55e5051baddf2e655cdefd) | [`0x14c569…`](https://sepolia.basescan.org/tx/0x14c5697644224d74e092eae4bc30a0e5a98ff851bf5a56037421f551938f9693) | [`0x24db52…`](https://lasna.reactscan.net/tx/0x24db524a942f70bb5dd7c03cecdce38f81f8ebe8ff12acc32f300c37fb1fabcb) | — | no_trade | 6814 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 293 | [`0x6399d9…`](https://lasna.reactscan.net/tx/0x6399d992274ebeb23840588a46231e0e58d016e1356c6f113384a8c84c790eda) | [`0x2f748c…`](https://sepolia.basescan.org/tx/0x2f748ca216cf3ec21bfae07811122405c0c0228e631b6a49ea41407000ea4026) | [`0xde8c81…`](https://sepolia.basescan.org/tx/0xde8c8146d922fbfdf5ea6c3e0c315adbbc1a1f37c70db3737711fa00346ee58a) | [`0x377d2e…`](https://lasna.reactscan.net/tx/0x377d2ee43d6db803c816053f9388b285d34ee0abc2c1853c46f2ffae257298dc) | [`0x377d2e…`](https://lasna.reactscan.net/tx/0x377d2ee43d6db803c816053f9388b285d34ee0abc2c1853c46f2ffae257298dc) | rejected | 9354 → — bps | CYCLE_MISMATCH |
+| 303 | [`0xe8b4fc…`](https://lasna.reactscan.net/tx/0xe8b4fc28b06984da483458eb8714840cda09e41a1e9d381941cf3b0fb8b677dd) | [`0x508fbf…`](https://sepolia.basescan.org/tx/0x508fbf0b03620129574b0687391ef84811a6170f39381502dfa51b87d399e3f6) | [`0x5ddfed…`](https://sepolia.basescan.org/tx/0x5ddfed35cc47ed136ebe65f11234e357f65ae7899f6abe7bd8a1fbb4a30de524) | [`0xcb36c4…`](https://lasna.reactscan.net/tx/0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204) | — | no_trade | 9648 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
+| 305 | [`0x699593…`](https://lasna.reactscan.net/tx/0x69959366f9d70968668b5acac000cdc6d287bc7ec223df59bd057ec62ae5707d) | [`0x1271a6…`](https://sepolia.basescan.org/tx/0x1271a6fa272534a718740d97ba14a8ad5dc8dd04a3114d6fb84d81c852c44be2) | [`0x231123…`](https://sepolia.basescan.org/tx/0x2311231efe1d342ca6ef26cf8deb9a765897b806114b749a1e53dd116b002c15) | [`0xa7f109…`](https://lasna.reactscan.net/tx/0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee) | — | no_trade | 9022 → 0 bps | LP_ABOVE_MAX, VOLATILITY_EXIT |
 
 ## Every cycle, including the ones that did not complete
 
@@ -369,6 +384,64 @@ A full cycle has six legs. The first three are the Reactive part: the contract o
 | 246 | expired | [`0xcfb237…`](https://lasna.reactscan.net/tx/0xcfb23719b5e93b40f7cf46648422aa3f0deb35368e6b29c4b3d943f0c55196fe) | [`0x0d9e41…`](https://sepolia.basescan.org/tx/0x0d9e41ca19cee7bfdf976ce5bd8941e7571b06d2d8c3f6510d51a4b63befef7f) | — | — | [`0xdd35fa…`](https://lasna.reactscan.net/tx/0xdd35fadf82960fbacf58adf0e1c3f77f09decaf4f5ff0198460767512d6140c9) |
 | 247 | expired | [`0xdd35fa…`](https://lasna.reactscan.net/tx/0xdd35fadf82960fbacf58adf0e1c3f77f09decaf4f5ff0198460767512d6140c9) | [`0xa03cfb…`](https://sepolia.basescan.org/tx/0xa03cfb0293b8c6d5c4dad3f903917b2a39e2e24331319c0221dc3cce131f2c07) | — | — | [`0xa29b0b…`](https://lasna.reactscan.net/tx/0xa29b0b4ae842d2a7b56f54de9643aeafedbd8e70a1f28d8a938058f1d47d581c) |
 | 248 | no_trade | [`0xa29b0b…`](https://lasna.reactscan.net/tx/0xa29b0b4ae842d2a7b56f54de9643aeafedbd8e70a1f28d8a938058f1d47d581c) | [`0xc00934…`](https://sepolia.basescan.org/tx/0xc009349d23f0eb91e9606b292df00795a4358e6ecc34ee74376d7edfdc86606d) | [`0x224af8…`](https://sepolia.basescan.org/tx/0x224af81702773c5f1ffd8b25ebfd06cb029a47d6a2ad86bce4825571178b7bb9) | [`0x1ee735…`](https://lasna.reactscan.net/tx/0x1ee735cdc3182f16282ecf84a134d6073adc6f798b3e01ad26c0bceaa5523294) | [`0x1ee735…`](https://lasna.reactscan.net/tx/0x1ee735cdc3182f16282ecf84a134d6073adc6f798b3e01ad26c0bceaa5523294) |
+| 249 | no_trade | [`0x4e4aed…`](https://lasna.reactscan.net/tx/0x4e4aed4508ee2bc3ee743ca7bfdeb15d9ebcc277a1910f0a90324df534bdcd41) | [`0x6a8c95…`](https://sepolia.basescan.org/tx/0x6a8c95a610845f1a59e7f2b25d2dc732f83c7487535cd9439b42cd51ec935f50) | [`0x78f7bd…`](https://sepolia.basescan.org/tx/0x78f7bd076f1ffbfa255c14e2c0629d71cfc46b5a181e2a3b1f6d79dd1599f0b2) | [`0x55d306…`](https://lasna.reactscan.net/tx/0x55d30601fe426eb4fc0734e2b5dca410035e40feb28dd18c10a5fda8cb377995) | [`0x55d306…`](https://lasna.reactscan.net/tx/0x55d30601fe426eb4fc0734e2b5dca410035e40feb28dd18c10a5fda8cb377995) |
+| 250 | no_trade | [`0xf4c112…`](https://lasna.reactscan.net/tx/0xf4c1124c73e81151ff68286758f27e0c782e1f3ccdcdd4094d0f96bd3318b40f) | [`0x91b988…`](https://sepolia.basescan.org/tx/0x91b9889171c69b552d93a9cd0ae68c3c95ea3ec11189a7c0cb4d7dcbb776061c) | [`0x6cb59a…`](https://sepolia.basescan.org/tx/0x6cb59a72987e46b664765a1930baac768935bb6bc5a3230d0becc299ebc8ebd8) | [`0xbb6a0d…`](https://lasna.reactscan.net/tx/0xbb6a0d8a8c8da9e659b27b837bf601d45935d49cba23edae2ade5916ca137e3e) | [`0xbb6a0d…`](https://lasna.reactscan.net/tx/0xbb6a0d8a8c8da9e659b27b837bf601d45935d49cba23edae2ade5916ca137e3e) |
+| 251 | no_trade | [`0x6a4099…`](https://lasna.reactscan.net/tx/0x6a409929b8923b624f777a39040daa0d66d183a1aa71e43d9ff934040bdc50a5) | [`0xbd10b8…`](https://sepolia.basescan.org/tx/0xbd10b8076da205154049fea108c6afe382ca2937e45b28371321f88ea4c02e6b) | [`0x1d39b1…`](https://sepolia.basescan.org/tx/0x1d39b1ba96bf2e7330d0c38a500608ed0dc34485500f8c956845db6b4010c0b8) | [`0x9a397e…`](https://lasna.reactscan.net/tx/0x9a397e9c3c486e445e804d14875f9b166236d75c008dd0a68a2a6e59dbdb88d9) | [`0x9a397e…`](https://lasna.reactscan.net/tx/0x9a397e9c3c486e445e804d14875f9b166236d75c008dd0a68a2a6e59dbdb88d9) |
+| 252 | no_trade | [`0x01e4a6…`](https://lasna.reactscan.net/tx/0x01e4a65b8b92c5db1132ec139865698ad649cd647d23cbbc649e71fbb26c4b2b) | [`0x5e2abe…`](https://sepolia.basescan.org/tx/0x5e2abeb3cb02fdcf8b51b84fe6ca749429311bc434bafbbeb4d28bb5c6d4b683) | [`0x37eb71…`](https://sepolia.basescan.org/tx/0x37eb71a4fe55b1379c4f87ead143f8d484ccee7aa590f4a0061bf15818b586d4) | [`0xe27ecd…`](https://lasna.reactscan.net/tx/0xe27ecdc56b7e440e6b34414a4d52abe8d02d64e04e4a1fd80f05f5d4f1583db2) | [`0xe27ecd…`](https://lasna.reactscan.net/tx/0xe27ecdc56b7e440e6b34414a4d52abe8d02d64e04e4a1fd80f05f5d4f1583db2) |
+| 253 | no_trade | [`0xda0b1d…`](https://lasna.reactscan.net/tx/0xda0b1d4f359459315c6dcad9a6746ea54279914878be814a6b26e9eac3d5d128) | [`0xe1c87b…`](https://sepolia.basescan.org/tx/0xe1c87b5242f542df1d6a5a14308fc00b24c29789ebfbc403efb388d62103dbbd) | [`0x2d4e6c…`](https://sepolia.basescan.org/tx/0x2d4e6cec46ca2fd35b47d8bdf05ee369b3949a692ef818ad89ba022632443612) | [`0xd6c996…`](https://lasna.reactscan.net/tx/0xd6c996ec0752140c3070d63c6212270e01493d1fb4a4df8de22253de89f6801d) | [`0xd6c996…`](https://lasna.reactscan.net/tx/0xd6c996ec0752140c3070d63c6212270e01493d1fb4a4df8de22253de89f6801d) |
+| 254 | no_trade | [`0xd6a876…`](https://lasna.reactscan.net/tx/0xd6a87645251c3cca8656c79d050e0860d7b4bc49694ee04435b4af27ac66bb07) | [`0xc71fa9…`](https://sepolia.basescan.org/tx/0xc71fa9ec5c3cf2da6080a6549a46a2fc7b458c07b575a63201b7738b8b6164ad) | [`0x4aea75…`](https://sepolia.basescan.org/tx/0x4aea757111e901e44b8fab186a599462f124c928856c075b0fe10ac87edd3895) | [`0x614c93…`](https://lasna.reactscan.net/tx/0x614c931ca152512dd21b110288f07e92afe90ad00b58977094bd91c38a870c16) | [`0x614c93…`](https://lasna.reactscan.net/tx/0x614c931ca152512dd21b110288f07e92afe90ad00b58977094bd91c38a870c16) |
+| 255 | no_trade | [`0x921c41…`](https://lasna.reactscan.net/tx/0x921c412b1dba88834c446e65672c3b1d8f12cbb245e3add4d2c269f06a930287) | [`0xbc746f…`](https://sepolia.basescan.org/tx/0xbc746ff51091eb5aff76682242b2d881e898328c60c85632e4e613d98ed9efaa) | [`0xc517c8…`](https://sepolia.basescan.org/tx/0xc517c8d1beaca9c7d67de1c7940453d30b0d32c7024b91116ecf487a0e4098b3) | [`0xb0fc21…`](https://lasna.reactscan.net/tx/0xb0fc219ef3101cbe3a3120422f59f5570512b2013de89c0cdbd292c7bf96aace) | [`0xb0fc21…`](https://lasna.reactscan.net/tx/0xb0fc219ef3101cbe3a3120422f59f5570512b2013de89c0cdbd292c7bf96aace) |
+| 256 | no_trade | [`0x89e987…`](https://lasna.reactscan.net/tx/0x89e987ee4a334f31a760f3bddd2421bc2d3449e8a64540f87e98700867dcc513) | [`0xcf7965…`](https://sepolia.basescan.org/tx/0xcf79650ed817056228297b300d68a3c940a2653dfdcf64d6bb500c50655eca44) | [`0xb71e0b…`](https://sepolia.basescan.org/tx/0xb71e0be35547f9a1a2a08992c03a2ae71b442e66ff45ef3b73d825cd2eba9cb0) | [`0x795920…`](https://lasna.reactscan.net/tx/0x795920eb51930d523855d46a32f0875154eb72e48596a74acba4dc86f63ba9dd) | [`0x795920…`](https://lasna.reactscan.net/tx/0x795920eb51930d523855d46a32f0875154eb72e48596a74acba4dc86f63ba9dd) |
+| 257 | no_trade | [`0xa5e76a…`](https://lasna.reactscan.net/tx/0xa5e76afe7d2f76eaf6ad923796cd929566d3d3e4058933225a1f94b89b02b686) | [`0x0b3b1d…`](https://sepolia.basescan.org/tx/0x0b3b1d06ef46ca8a3f02a4be7b8dbe94423b7b13ee55e5051baddf2e655cdefd) | [`0x14c569…`](https://sepolia.basescan.org/tx/0x14c5697644224d74e092eae4bc30a0e5a98ff851bf5a56037421f551938f9693) | [`0x24db52…`](https://lasna.reactscan.net/tx/0x24db524a942f70bb5dd7c03cecdce38f81f8ebe8ff12acc32f300c37fb1fabcb) | [`0x24db52…`](https://lasna.reactscan.net/tx/0x24db524a942f70bb5dd7c03cecdce38f81f8ebe8ff12acc32f300c37fb1fabcb) |
+| 258 | expired | [`0x3325da…`](https://lasna.reactscan.net/tx/0x3325dacc7280b3a172c836cf5c0afb5b7094e4c9db678783e936d6006585b965) | [`0x131558…`](https://sepolia.basescan.org/tx/0x131558de394b28dd5d45c3a73092240872b0830ae65c2dd0eb2a0094a1329a56) | — | — | [`0x8c4541…`](https://lasna.reactscan.net/tx/0x8c45415e9393db82ec28736928b37f42a872a6ba3ebc239aa9c0867f369d3a9b) |
+| 259 | expired | [`0x8c4541…`](https://lasna.reactscan.net/tx/0x8c45415e9393db82ec28736928b37f42a872a6ba3ebc239aa9c0867f369d3a9b) | [`0x818f93…`](https://sepolia.basescan.org/tx/0x818f93b160e9fa9a5a1d6572ce74abdc2afcc72c8b8885369cca24e657274fc4) | — | — | [`0x82ea35…`](https://lasna.reactscan.net/tx/0x82ea35e986a3fd09b76107884e0fa84df71d1b0b04414237244f8fe9f9f859b0) |
+| 260 | expired | [`0x82ea35…`](https://lasna.reactscan.net/tx/0x82ea35e986a3fd09b76107884e0fa84df71d1b0b04414237244f8fe9f9f859b0) | [`0x2a6b84…`](https://sepolia.basescan.org/tx/0x2a6b843195e240724d89e999a9b48146340307b0e32a20739d8311b1bf7c30ce) | — | — | [`0x7017e4…`](https://lasna.reactscan.net/tx/0x7017e44c6bfeac3227f1a8a6c96ae7acb1255a14f4246f8ed14f4918cfb77d1f) |
+| 261 | expired | [`0x7017e4…`](https://lasna.reactscan.net/tx/0x7017e44c6bfeac3227f1a8a6c96ae7acb1255a14f4246f8ed14f4918cfb77d1f) | [`0x43ff32…`](https://sepolia.basescan.org/tx/0x43ff3235a6460084f4e1ff9e71fc4e6051d01cbd9d8bfb73ede36221e0c65ab1) | — | — | [`0xc66875…`](https://lasna.reactscan.net/tx/0xc66875a28a205734b72d8723100cc86825103fba53effab2ffa64267f4d8e231) |
+| 262 | expired | [`0xc66875…`](https://lasna.reactscan.net/tx/0xc66875a28a205734b72d8723100cc86825103fba53effab2ffa64267f4d8e231) | [`0x05e43d…`](https://sepolia.basescan.org/tx/0x05e43d3446d7b601fe6306619d64939c80ff9d8f4d02ac8b2e13537c77924f2e) | — | — | [`0x85e793…`](https://lasna.reactscan.net/tx/0x85e7935d13c0bcf0355d2f548a42cc8e57422e2aae210a85f007608a16d3a769) |
+| 263 | expired | [`0x85e793…`](https://lasna.reactscan.net/tx/0x85e7935d13c0bcf0355d2f548a42cc8e57422e2aae210a85f007608a16d3a769) | [`0xeb2bfa…`](https://sepolia.basescan.org/tx/0xeb2bfa84aa28616312e2d6f14e71145620aee0163b38130620d0515ce7c3c63c) | — | — | [`0x1d4288…`](https://lasna.reactscan.net/tx/0x1d428895e4e016ebc40754dbbc6d5dc0a7c257b81248dc5bc5ba0c98a0dee098) |
+| 264 | expired | [`0x1d4288…`](https://lasna.reactscan.net/tx/0x1d428895e4e016ebc40754dbbc6d5dc0a7c257b81248dc5bc5ba0c98a0dee098) | [`0x32f981…`](https://sepolia.basescan.org/tx/0x32f9813ae8fa8f677dfae6a3b6d6ba50cf23954ac64aa3a822d8b0cc32312427) | — | — | [`0xefcb3d…`](https://lasna.reactscan.net/tx/0xefcb3dfc43f2b6d8f2fcad7d4d09778bd8da0194d1cbf31f857786e82fac3c12) |
+| 265 | expired | [`0xefcb3d…`](https://lasna.reactscan.net/tx/0xefcb3dfc43f2b6d8f2fcad7d4d09778bd8da0194d1cbf31f857786e82fac3c12) | [`0x3c1104…`](https://sepolia.basescan.org/tx/0x3c11040229459ea4b69ed4d0479737a52d38ac479553210cc3db94ba097bc1b2) | — | — | [`0x0e4b27…`](https://lasna.reactscan.net/tx/0x0e4b27af5392cc65ffd71e8bfc5efe71fca48e602931c2db1c42be940822b307) |
+| 266 | expired | [`0x0e4b27…`](https://lasna.reactscan.net/tx/0x0e4b27af5392cc65ffd71e8bfc5efe71fca48e602931c2db1c42be940822b307) | [`0x1edec6…`](https://sepolia.basescan.org/tx/0x1edec6a842703e2e64a6a1fcb033754edd0a2a786c365eea3f561f173f192cfb) | — | — | [`0xf5e753…`](https://lasna.reactscan.net/tx/0xf5e753647140277011e80b9b06a5b1934d5f48e0ef756467f2731b355e84b338) |
+| 267 | expired | [`0xf5e753…`](https://lasna.reactscan.net/tx/0xf5e753647140277011e80b9b06a5b1934d5f48e0ef756467f2731b355e84b338) | [`0xbc0695…`](https://sepolia.basescan.org/tx/0xbc06951e4b7d2b7cfe2571beef267fafd8115572abc6d8453978142e9bb8f785) | — | — | [`0x3ec83b…`](https://lasna.reactscan.net/tx/0x3ec83b180bc635339d1e7dfe9497addfab93327c0159c76ce4fae282bb230fee) |
+| 268 | expired | [`0x3ec83b…`](https://lasna.reactscan.net/tx/0x3ec83b180bc635339d1e7dfe9497addfab93327c0159c76ce4fae282bb230fee) | [`0xe0e8c3…`](https://sepolia.basescan.org/tx/0xe0e8c3545800166e1d9c475df3c19ad6b88a26d43af585e704bd57af764436af) | — | — | [`0xcf1381…`](https://lasna.reactscan.net/tx/0xcf1381dda654e5c555fc69471841c8368cf90b85fae0e12e4876a4048ed37212) |
+| 269 | expired | [`0xcf1381…`](https://lasna.reactscan.net/tx/0xcf1381dda654e5c555fc69471841c8368cf90b85fae0e12e4876a4048ed37212) | [`0x2e3329…`](https://sepolia.basescan.org/tx/0x2e33299987967b1db73aeb2d56ba3689b216ef1b69cac38c2b10eda3603ba94e) | — | — | [`0xec96c3…`](https://lasna.reactscan.net/tx/0xec96c34595cb8fe230aad002c891b8c7100b4f1e3e5b9944c6c082bcfd3fe391) |
+| 270 | expired | [`0xec96c3…`](https://lasna.reactscan.net/tx/0xec96c34595cb8fe230aad002c891b8c7100b4f1e3e5b9944c6c082bcfd3fe391) | [`0x0fde67…`](https://sepolia.basescan.org/tx/0x0fde67e688d1695c56bf82c7a853198b3ced41252719346a304684b7da4d778b) | — | — | [`0x7fd6c5…`](https://lasna.reactscan.net/tx/0x7fd6c5dee04ac40f8d1440794b0eeb7cf32563b7967f9439ea8f9199ae999840) |
+| 271 | expired | [`0x7fd6c5…`](https://lasna.reactscan.net/tx/0x7fd6c5dee04ac40f8d1440794b0eeb7cf32563b7967f9439ea8f9199ae999840) | [`0xfed62d…`](https://sepolia.basescan.org/tx/0xfed62d98b5fede34c037a4314b062597537ce933c5fa0af4c304d52c184125c6) | — | — | [`0x61b556…`](https://lasna.reactscan.net/tx/0x61b556009cb13e709e6e08418b98c0a04054a19eeaa22a8e09e7ee2a120ad9bd) |
+| 272 | expired | [`0x61b556…`](https://lasna.reactscan.net/tx/0x61b556009cb13e709e6e08418b98c0a04054a19eeaa22a8e09e7ee2a120ad9bd) | [`0xb6eb38…`](https://sepolia.basescan.org/tx/0xb6eb38bb360e9de6094510eb312aba045ce166ac7546e5868d64273f91338c47) | — | — | [`0xbd2423…`](https://lasna.reactscan.net/tx/0xbd2423512ef72aad97f450a89bcb8f8add0ab1ca833cd2f476cd39ee7c1a8c4a) |
+| 273 | expired | [`0xbd2423…`](https://lasna.reactscan.net/tx/0xbd2423512ef72aad97f450a89bcb8f8add0ab1ca833cd2f476cd39ee7c1a8c4a) | [`0x9108ea…`](https://sepolia.basescan.org/tx/0x9108eaf717fcebbd160e0b1a6d3f043a1e0696e285e4449181a5d6e6e3adc9a9) | — | — | [`0xb75143…`](https://lasna.reactscan.net/tx/0xb751435193f14deefc5ab394d5f174b661a0368fb4f9db7c4b5dae5e6c107e03) |
+| 274 | expired | [`0xb75143…`](https://lasna.reactscan.net/tx/0xb751435193f14deefc5ab394d5f174b661a0368fb4f9db7c4b5dae5e6c107e03) | [`0x86689c…`](https://sepolia.basescan.org/tx/0x86689c491f9ff1b986d41f082196320c26ac84dda090a4593167f59cf45563d6) | — | — | [`0x3859c0…`](https://lasna.reactscan.net/tx/0x3859c048c16e41b845e2382fb6a01397f014edf56d2e518637dafeeadb94a6c8) |
+| 275 | expired | [`0x3859c0…`](https://lasna.reactscan.net/tx/0x3859c048c16e41b845e2382fb6a01397f014edf56d2e518637dafeeadb94a6c8) | [`0x15f468…`](https://sepolia.basescan.org/tx/0x15f4689613ed75f773c56cd8865f2ed8f7ccbdd8006ab72a145a37162f3533ea) | — | — | [`0x204a05…`](https://lasna.reactscan.net/tx/0x204a058357e4c775f9e5fb78dcc8a20eac35f55079e4a8d5129531753bd91f54) |
+| 276 | expired | [`0x204a05…`](https://lasna.reactscan.net/tx/0x204a058357e4c775f9e5fb78dcc8a20eac35f55079e4a8d5129531753bd91f54) | [`0x0640b5…`](https://sepolia.basescan.org/tx/0x0640b5185a5c26ffd6849424abe78ed2176a1aa6eceb2a79e71412501f21ca69) | — | — | [`0xf9a113…`](https://lasna.reactscan.net/tx/0xf9a113aea9a285d376143f0e5f0fd0858c81f4c8dcd64b3ad51029d23a800928) |
+| 277 | expired | [`0xf9a113…`](https://lasna.reactscan.net/tx/0xf9a113aea9a285d376143f0e5f0fd0858c81f4c8dcd64b3ad51029d23a800928) | [`0xf3a805…`](https://sepolia.basescan.org/tx/0xf3a805073b4149ef7dc8d33f42399f123ca38eb760c541927bbbf8ab32424417) | — | — | [`0x4c5834…`](https://lasna.reactscan.net/tx/0x4c58348f41b2aa3c21074df418bf056437a2f6d3f4397a74d74b0817816f32a9) |
+| 278 | expired | [`0x4c5834…`](https://lasna.reactscan.net/tx/0x4c58348f41b2aa3c21074df418bf056437a2f6d3f4397a74d74b0817816f32a9) | [`0xda3223…`](https://sepolia.basescan.org/tx/0xda3223afa326bf28d2917c33d96afb01cd6644882a1a3bf1502f7a376b307c4b) | — | — | [`0xf02aae…`](https://lasna.reactscan.net/tx/0xf02aaee4729b9e479a8c77586452f6d2b2716311f80e708254ac014fdd76e298) |
+| 279 | expired | [`0xf02aae…`](https://lasna.reactscan.net/tx/0xf02aaee4729b9e479a8c77586452f6d2b2716311f80e708254ac014fdd76e298) | [`0x5bbe0b…`](https://sepolia.basescan.org/tx/0x5bbe0b85d3918c27af75aaa63cbee95bb943c366ba9ae06e326a484b1fceb2c8) | — | — | [`0xb09a98…`](https://lasna.reactscan.net/tx/0xb09a9807fb4d4ddfee1bccbe342080ead294e7028b05b45955138d0bb46c2b54) |
+| 280 | expired | [`0xb09a98…`](https://lasna.reactscan.net/tx/0xb09a9807fb4d4ddfee1bccbe342080ead294e7028b05b45955138d0bb46c2b54) | [`0x464ac0…`](https://sepolia.basescan.org/tx/0x464ac0f994a5b68405f066a5fae5afd6114a7c5ae13dcb00d1e6fea31055bbac) | — | — | [`0xec8def…`](https://lasna.reactscan.net/tx/0xec8def826d4bd9d66cb80ac5cdc36f5dbda73fa179fbdbb9d9c8c78c01fee575) |
+| 281 | expired | [`0xec8def…`](https://lasna.reactscan.net/tx/0xec8def826d4bd9d66cb80ac5cdc36f5dbda73fa179fbdbb9d9c8c78c01fee575) | [`0x8dc079…`](https://sepolia.basescan.org/tx/0x8dc079d5437caf8bd46ab8bfe52a960c9fe52fa0b6d9dffc4f276194626a6fb8) | — | — | [`0x05a533…`](https://lasna.reactscan.net/tx/0x05a5336cc9d94b25a9daedd026fc30da4593a1d4082e66c3d47ca1918a7622f6) |
+| 282 | expired | [`0x05a533…`](https://lasna.reactscan.net/tx/0x05a5336cc9d94b25a9daedd026fc30da4593a1d4082e66c3d47ca1918a7622f6) | [`0xf4e2e5…`](https://sepolia.basescan.org/tx/0xf4e2e59465fe7a0ff6058624336d6c7d07326e1dfa1d567e6683617ab31816bb) | — | — | [`0x6a9eab…`](https://lasna.reactscan.net/tx/0x6a9eab994083fdcdd7cbcf6fb26f953b5e69b429c52dbce5a3b8357ee0dd2d46) |
+| 283 | expired | [`0x6a9eab…`](https://lasna.reactscan.net/tx/0x6a9eab994083fdcdd7cbcf6fb26f953b5e69b429c52dbce5a3b8357ee0dd2d46) | [`0xff2073…`](https://sepolia.basescan.org/tx/0xff207395d5081d52ac0912fefdc0300ea8508d7a3a86027c0622877f6f2f7fcc) | — | — | [`0x498470…`](https://lasna.reactscan.net/tx/0x49847030f3c798672d9f18ce6a7bac12202fd1dcdea58a1db6600304c11cc69d) |
+| 284 | expired | [`0x498470…`](https://lasna.reactscan.net/tx/0x49847030f3c798672d9f18ce6a7bac12202fd1dcdea58a1db6600304c11cc69d) | [`0xe14641…`](https://sepolia.basescan.org/tx/0xe1464150b5e0f8d453c2d621ea1abf08d532e29d2f4a62d696f3220ab3a29160) | — | — | [`0xce61ee…`](https://lasna.reactscan.net/tx/0xce61ee29a29bfe0e06a321732a845ff1ddbea7064e91d79ed06af1ce1023fd2e) |
+| 285 | expired | [`0xce61ee…`](https://lasna.reactscan.net/tx/0xce61ee29a29bfe0e06a321732a845ff1ddbea7064e91d79ed06af1ce1023fd2e) | [`0xd97fc4…`](https://sepolia.basescan.org/tx/0xd97fc441f5bc2a011bb38cddc141f4df9b2367f9908daee6179e92904e188910) | — | — | [`0x836534…`](https://lasna.reactscan.net/tx/0x8365344c86633d39ac1b14068a7c4ca9ea7df49f01f4ad9aa1e23edf331f9586) |
+| 286 | expired | [`0x836534…`](https://lasna.reactscan.net/tx/0x8365344c86633d39ac1b14068a7c4ca9ea7df49f01f4ad9aa1e23edf331f9586) | [`0x5ac9de…`](https://sepolia.basescan.org/tx/0x5ac9de96c12d695afea32112e5e9491fae7885452a869bbe10b4d39e90addf5b) | — | — | [`0xb9e641…`](https://lasna.reactscan.net/tx/0xb9e64178e1195493ced3bd7562f667153cb88c6b89c27f09d7cc75748474b0d7) |
+| 287 | expired | [`0xb9e641…`](https://lasna.reactscan.net/tx/0xb9e64178e1195493ced3bd7562f667153cb88c6b89c27f09d7cc75748474b0d7) | [`0xcf894b…`](https://sepolia.basescan.org/tx/0xcf894b9f24a7dae18a4c920ba46679197a19987e731361fe36ae4955370ee072) | — | — | [`0x12f8b1…`](https://lasna.reactscan.net/tx/0x12f8b1a0c2e7a024bafa01aa09f75c7e9bebd6cd14ecff2700fec6f4924a32b9) |
+| 288 | expired | [`0x12f8b1…`](https://lasna.reactscan.net/tx/0x12f8b1a0c2e7a024bafa01aa09f75c7e9bebd6cd14ecff2700fec6f4924a32b9) | [`0x25d142…`](https://sepolia.basescan.org/tx/0x25d142f35ac234c03d7c08fcd2aacd113925beb56d390a0f540479fffe550b2b) | — | — | [`0x7928ea…`](https://lasna.reactscan.net/tx/0x7928ea7be3c384713fc093d24a7bfbf61464694eadef26340aa19387d4d7d799) |
+| 289 | expired | [`0x7928ea…`](https://lasna.reactscan.net/tx/0x7928ea7be3c384713fc093d24a7bfbf61464694eadef26340aa19387d4d7d799) | [`0x641580…`](https://sepolia.basescan.org/tx/0x641580c90f6247bbe2bf68605d31485bd8cd13a24df79837b1edfacf69c011ea) | — | — | [`0x246d0a…`](https://lasna.reactscan.net/tx/0x246d0a514329258792f649d6cf8cd5a060f97a7b779ed1fe6a99f15706ea0573) |
+| 290 | expired | [`0x246d0a…`](https://lasna.reactscan.net/tx/0x246d0a514329258792f649d6cf8cd5a060f97a7b779ed1fe6a99f15706ea0573) | [`0x407fb8…`](https://sepolia.basescan.org/tx/0x407fb84ca12d9ba2aff73052d03c79b407c7c69fa371be0c8b21523acfcc1791) | — | — | [`0x0b8c3f…`](https://lasna.reactscan.net/tx/0x0b8c3fab2ec4fdf1a4e325385415ef26be6155e03aee7e24aab77af209d979e1) |
+| 291 | expired | [`0x0b8c3f…`](https://lasna.reactscan.net/tx/0x0b8c3fab2ec4fdf1a4e325385415ef26be6155e03aee7e24aab77af209d979e1) | [`0xca2e9e…`](https://sepolia.basescan.org/tx/0xca2e9eb22ce90891a741eb573debfb2e5e9b9f55256d352cc6fbba46803dae29) | — | — | [`0x2b35aa…`](https://lasna.reactscan.net/tx/0x2b35aa70cdceb6aa36226101162bbb6736bc09ac2e3576ec9f48d32094bdd214) |
+| 292 | expired | [`0x2b35aa…`](https://lasna.reactscan.net/tx/0x2b35aa70cdceb6aa36226101162bbb6736bc09ac2e3576ec9f48d32094bdd214) | [`0xb3cfb0…`](https://sepolia.basescan.org/tx/0xb3cfb06533efdbcda21badc8b80e7204815c582cedd5a61aeef3a1f3845f69a3) | — | — | [`0x6399d9…`](https://lasna.reactscan.net/tx/0x6399d992274ebeb23840588a46231e0e58d016e1356c6f113384a8c84c790eda) |
+| 293 | rejected | [`0x6399d9…`](https://lasna.reactscan.net/tx/0x6399d992274ebeb23840588a46231e0e58d016e1356c6f113384a8c84c790eda) | [`0x2f748c…`](https://sepolia.basescan.org/tx/0x2f748ca216cf3ec21bfae07811122405c0c0228e631b6a49ea41407000ea4026) | [`0xde8c81…`](https://sepolia.basescan.org/tx/0xde8c8146d922fbfdf5ea6c3e0c315adbbc1a1f37c70db3737711fa00346ee58a) | [`0x377d2e…`](https://lasna.reactscan.net/tx/0x377d2ee43d6db803c816053f9388b285d34ee0abc2c1853c46f2ffae257298dc) | [`0x377d2e…`](https://lasna.reactscan.net/tx/0x377d2ee43d6db803c816053f9388b285d34ee0abc2c1853c46f2ffae257298dc) · [`0xcae300…`](https://lasna.reactscan.net/tx/0xcae30026b168c99af4f1e1e451dcc256f961f77efd0bbda221ed819ba9004869) |
+| 294 | expired | [`0xcae300…`](https://lasna.reactscan.net/tx/0xcae30026b168c99af4f1e1e451dcc256f961f77efd0bbda221ed819ba9004869) | [`0x2a0515…`](https://sepolia.basescan.org/tx/0x2a0515642f327b6b091028f2e3ee24c85133b7a2e3b7ca88b8178ad3a4662270) | — | — | [`0xdddad4…`](https://lasna.reactscan.net/tx/0xdddad43ff83bb562742527bdabb57c41b4194ce65da95a9facde74d406366a7b) |
+| 295 | expired | [`0xdddad4…`](https://lasna.reactscan.net/tx/0xdddad43ff83bb562742527bdabb57c41b4194ce65da95a9facde74d406366a7b) | [`0x96523c…`](https://sepolia.basescan.org/tx/0x96523cfe3517f3bca8908a609e58098aa4bfed3779b28139bf7e49f40172d56d) | — | — | [`0x03597b…`](https://lasna.reactscan.net/tx/0x03597b4fe85470dd8cbe703306ec5532bdca6d18d17eeed39317facd42472669) |
+| 296 | expired | [`0x03597b…`](https://lasna.reactscan.net/tx/0x03597b4fe85470dd8cbe703306ec5532bdca6d18d17eeed39317facd42472669) | [`0x1d98bb…`](https://sepolia.basescan.org/tx/0x1d98bb12f4da914d7e9fa3b5ee2b5a7a2199686a7a328178e84b3267bfed7636) | — | — | [`0xdad832…`](https://lasna.reactscan.net/tx/0xdad83262326024f91323aa096fa0624e7ec7151ea29f782de10a4787a05198c8) |
+| 297 | expired | [`0xdad832…`](https://lasna.reactscan.net/tx/0xdad83262326024f91323aa096fa0624e7ec7151ea29f782de10a4787a05198c8) | [`0xeae75b…`](https://sepolia.basescan.org/tx/0xeae75b68a50ea88d6bf966a2a7e1efd8e1ba5c2663885d7b066a8e3fff34abd9) | — | — | [`0x64a0c7…`](https://lasna.reactscan.net/tx/0x64a0c7cad4219893097ffe492325ad273a15aa4969899464a21d34573259a8e2) |
+| 298 | expired | [`0x64a0c7…`](https://lasna.reactscan.net/tx/0x64a0c7cad4219893097ffe492325ad273a15aa4969899464a21d34573259a8e2) | [`0x53067f…`](https://sepolia.basescan.org/tx/0x53067fb4ea437c34b00a7b759b0b9c1c609be5d3ad8d9a881b9c4e5b6bdd87af) | — | — | [`0x0e1e9b…`](https://lasna.reactscan.net/tx/0x0e1e9b77d59dc153841a24912554cc79d25cd1d4a0c0e8ee3335590c288227f3) |
+| 299 | expired | [`0x0e1e9b…`](https://lasna.reactscan.net/tx/0x0e1e9b77d59dc153841a24912554cc79d25cd1d4a0c0e8ee3335590c288227f3) | [`0x5dc4ea…`](https://sepolia.basescan.org/tx/0x5dc4ea0df5c59ab4631adb8d156b8322be775c944da899b4fff419beb62217e2) | — | — | [`0x3bb173…`](https://lasna.reactscan.net/tx/0x3bb17397a6485453f48af8785c37235717468d6b983058d1c43288e7c91fa4e2) |
+| 300 | expired | [`0x3bb173…`](https://lasna.reactscan.net/tx/0x3bb17397a6485453f48af8785c37235717468d6b983058d1c43288e7c91fa4e2) | [`0xd04955…`](https://sepolia.basescan.org/tx/0xd04955917d515f9995b7c6c8c6ef77375441dcf9dbb0b79345a628b2f21f08e0) | — | — | [`0xb9865c…`](https://lasna.reactscan.net/tx/0xb9865c41d972c88dc94aa5597321c0298a13bd30878ea6138e16e163cee32e47) |
+| 301 | expired | [`0xb9865c…`](https://lasna.reactscan.net/tx/0xb9865c41d972c88dc94aa5597321c0298a13bd30878ea6138e16e163cee32e47) | [`0x33ba42…`](https://sepolia.basescan.org/tx/0x33ba422c71de09d16bdb82e7390d42f0bcdf27fc51f128383083a16c7c22b4e2) | — | — | [`0x8edd04…`](https://lasna.reactscan.net/tx/0x8edd045fc1e35d842a99d31990e0e234694f2b836cb4cb204f417528bd94120a) |
+| 302 | expired | [`0x8edd04…`](https://lasna.reactscan.net/tx/0x8edd045fc1e35d842a99d31990e0e234694f2b836cb4cb204f417528bd94120a) | [`0xc9af97…`](https://sepolia.basescan.org/tx/0xc9af97da093b97b965e53cb6c14b2f8dc5d6ee3875bd730129371034bda86b7b) | — | — | [`0xe8b4fc…`](https://lasna.reactscan.net/tx/0xe8b4fc28b06984da483458eb8714840cda09e41a1e9d381941cf3b0fb8b677dd) |
+| 303 | no_trade | [`0xe8b4fc…`](https://lasna.reactscan.net/tx/0xe8b4fc28b06984da483458eb8714840cda09e41a1e9d381941cf3b0fb8b677dd) | [`0x508fbf…`](https://sepolia.basescan.org/tx/0x508fbf0b03620129574b0687391ef84811a6170f39381502dfa51b87d399e3f6) | [`0x5ddfed…`](https://sepolia.basescan.org/tx/0x5ddfed35cc47ed136ebe65f11234e357f65ae7899f6abe7bd8a1fbb4a30de524) | [`0xcb36c4…`](https://lasna.reactscan.net/tx/0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204) | [`0xcb36c4…`](https://lasna.reactscan.net/tx/0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204) |
+| 304 | expired | [`0xcefdd2…`](https://lasna.reactscan.net/tx/0xcefdd2bec5588fc5f65b21acd603e99ccec2a2617c62736235a0b900cf23d157) | [`0x889c05…`](https://sepolia.basescan.org/tx/0x889c05be84d97b0a8643745b124ff56142ac5a8ed92784491d22e2bf35fb2501) | — | — | [`0x699593…`](https://lasna.reactscan.net/tx/0x69959366f9d70968668b5acac000cdc6d287bc7ec223df59bd057ec62ae5707d) |
+| 305 | no_trade | [`0x699593…`](https://lasna.reactscan.net/tx/0x69959366f9d70968668b5acac000cdc6d287bc7ec223df59bd057ec62ae5707d) | [`0x1271a6…`](https://sepolia.basescan.org/tx/0x1271a6fa272534a718740d97ba14a8ad5dc8dd04a3114d6fb84d81c852c44be2) | [`0x231123…`](https://sepolia.basescan.org/tx/0x2311231efe1d342ca6ef26cf8deb9a765897b806114b749a1e53dd116b002c15) | [`0xa7f109…`](https://lasna.reactscan.net/tx/0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee) | [`0xa7f109…`](https://lasna.reactscan.net/tx/0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee) |
+| 306 | open | [`0x475329…`](https://lasna.reactscan.net/tx/0x4753290ce4c230729f943b0c32590f1bb4f4d6fe67df5d5fcb129441cfc24892) | [`0xd4b636…`](https://sepolia.basescan.org/tx/0xd4b636bcb829d8c401362e63d6d3eb16e91bdf79ddad0e41878755785a8ac9c1) | — | — | — |
 
 ## The five things the judges are asked to look for
 
@@ -438,9 +511,21 @@ The event announcement asks for latency measured across the full loop, not one l
 | 195 | 42s | 41s | — |
 | 207 | 448s | 447s | — |
 | 248 | 29s | 28s | — |
+| 249 | 74s | 73s | — |
+| 250 | 188s | 187s | — |
+| 251 | 64s | 63s | — |
+| 252 | 43s | 43s | — |
+| 253 | 59s | 59s | — |
+| 254 | 54s | 53s | — |
+| 255 | 84s | 83s | — |
+| 256 | 55s | 55s | — |
+| 257 | 246s | 245s | — |
+| 293 | 10316s | — | — |
+| 303 | 98s | 97s | — |
+| 305 | 239s | 239s | — |
 
-* Open → proposal: median **51s**, worst **18983s** over 52 cycles.
-* Open → enforced: median **49s**, worst **470s** over 49 cycles.
+* Open → proposal: median **56s**, worst **18983s** over 64 cycles.
+* Open → enforced: median **53s**, worst **470s** over 60 cycles.
 
 ## Full transaction hashes
 
@@ -1098,3 +1183,154 @@ The event announcement asks for latency measured across the full loop, not one l
 | 248 | posted | Base Sepolia | `0x224af81702773c5f1ffd8b25ebfd06cb029a47d6a2ad86bce4825571178b7bb9` |
 | 248 | evaluated | Lasna | `0x1ee735cdc3182f16282ecf84a134d6073adc6f798b3e01ad26c0bceaa5523294` |
 | 248 | noTrade | Lasna | `0x1ee735cdc3182f16282ecf84a134d6073adc6f798b3e01ad26c0bceaa5523294` |
+| 249 | opened | Lasna | `0x4e4aed4508ee2bc3ee743ca7bfdeb15d9ebcc277a1910f0a90324df534bdcd41` |
+| 249 | requested | Base Sepolia | `0x6a8c95a610845f1a59e7f2b25d2dc732f83c7487535cd9439b42cd51ec935f50` |
+| 249 | posted | Base Sepolia | `0x78f7bd076f1ffbfa255c14e2c0629d71cfc46b5a181e2a3b1f6d79dd1599f0b2` |
+| 249 | evaluated | Lasna | `0x55d30601fe426eb4fc0734e2b5dca410035e40feb28dd18c10a5fda8cb377995` |
+| 249 | noTrade | Lasna | `0x55d30601fe426eb4fc0734e2b5dca410035e40feb28dd18c10a5fda8cb377995` |
+| 250 | opened | Lasna | `0xf4c1124c73e81151ff68286758f27e0c782e1f3ccdcdd4094d0f96bd3318b40f` |
+| 250 | requested | Base Sepolia | `0x91b9889171c69b552d93a9cd0ae68c3c95ea3ec11189a7c0cb4d7dcbb776061c` |
+| 250 | posted | Base Sepolia | `0x6cb59a72987e46b664765a1930baac768935bb6bc5a3230d0becc299ebc8ebd8` |
+| 250 | evaluated | Lasna | `0xbb6a0d8a8c8da9e659b27b837bf601d45935d49cba23edae2ade5916ca137e3e` |
+| 250 | noTrade | Lasna | `0xbb6a0d8a8c8da9e659b27b837bf601d45935d49cba23edae2ade5916ca137e3e` |
+| 251 | opened | Lasna | `0x6a409929b8923b624f777a39040daa0d66d183a1aa71e43d9ff934040bdc50a5` |
+| 251 | requested | Base Sepolia | `0xbd10b8076da205154049fea108c6afe382ca2937e45b28371321f88ea4c02e6b` |
+| 251 | posted | Base Sepolia | `0x1d39b1ba96bf2e7330d0c38a500608ed0dc34485500f8c956845db6b4010c0b8` |
+| 251 | evaluated | Lasna | `0x9a397e9c3c486e445e804d14875f9b166236d75c008dd0a68a2a6e59dbdb88d9` |
+| 251 | noTrade | Lasna | `0x9a397e9c3c486e445e804d14875f9b166236d75c008dd0a68a2a6e59dbdb88d9` |
+| 252 | opened | Lasna | `0x01e4a65b8b92c5db1132ec139865698ad649cd647d23cbbc649e71fbb26c4b2b` |
+| 252 | requested | Base Sepolia | `0x5e2abeb3cb02fdcf8b51b84fe6ca749429311bc434bafbbeb4d28bb5c6d4b683` |
+| 252 | posted | Base Sepolia | `0x37eb71a4fe55b1379c4f87ead143f8d484ccee7aa590f4a0061bf15818b586d4` |
+| 252 | evaluated | Lasna | `0xe27ecdc56b7e440e6b34414a4d52abe8d02d64e04e4a1fd80f05f5d4f1583db2` |
+| 252 | noTrade | Lasna | `0xe27ecdc56b7e440e6b34414a4d52abe8d02d64e04e4a1fd80f05f5d4f1583db2` |
+| 253 | opened | Lasna | `0xda0b1d4f359459315c6dcad9a6746ea54279914878be814a6b26e9eac3d5d128` |
+| 253 | requested | Base Sepolia | `0xe1c87b5242f542df1d6a5a14308fc00b24c29789ebfbc403efb388d62103dbbd` |
+| 253 | posted | Base Sepolia | `0x2d4e6cec46ca2fd35b47d8bdf05ee369b3949a692ef818ad89ba022632443612` |
+| 253 | evaluated | Lasna | `0xd6c996ec0752140c3070d63c6212270e01493d1fb4a4df8de22253de89f6801d` |
+| 253 | noTrade | Lasna | `0xd6c996ec0752140c3070d63c6212270e01493d1fb4a4df8de22253de89f6801d` |
+| 254 | opened | Lasna | `0xd6a87645251c3cca8656c79d050e0860d7b4bc49694ee04435b4af27ac66bb07` |
+| 254 | requested | Base Sepolia | `0xc71fa9ec5c3cf2da6080a6549a46a2fc7b458c07b575a63201b7738b8b6164ad` |
+| 254 | posted | Base Sepolia | `0x4aea757111e901e44b8fab186a599462f124c928856c075b0fe10ac87edd3895` |
+| 254 | evaluated | Lasna | `0x614c931ca152512dd21b110288f07e92afe90ad00b58977094bd91c38a870c16` |
+| 254 | noTrade | Lasna | `0x614c931ca152512dd21b110288f07e92afe90ad00b58977094bd91c38a870c16` |
+| 255 | opened | Lasna | `0x921c412b1dba88834c446e65672c3b1d8f12cbb245e3add4d2c269f06a930287` |
+| 255 | requested | Base Sepolia | `0xbc746ff51091eb5aff76682242b2d881e898328c60c85632e4e613d98ed9efaa` |
+| 255 | posted | Base Sepolia | `0xc517c8d1beaca9c7d67de1c7940453d30b0d32c7024b91116ecf487a0e4098b3` |
+| 255 | evaluated | Lasna | `0xb0fc219ef3101cbe3a3120422f59f5570512b2013de89c0cdbd292c7bf96aace` |
+| 255 | noTrade | Lasna | `0xb0fc219ef3101cbe3a3120422f59f5570512b2013de89c0cdbd292c7bf96aace` |
+| 256 | opened | Lasna | `0x89e987ee4a334f31a760f3bddd2421bc2d3449e8a64540f87e98700867dcc513` |
+| 256 | requested | Base Sepolia | `0xcf79650ed817056228297b300d68a3c940a2653dfdcf64d6bb500c50655eca44` |
+| 256 | posted | Base Sepolia | `0xb71e0be35547f9a1a2a08992c03a2ae71b442e66ff45ef3b73d825cd2eba9cb0` |
+| 256 | evaluated | Lasna | `0x795920eb51930d523855d46a32f0875154eb72e48596a74acba4dc86f63ba9dd` |
+| 256 | noTrade | Lasna | `0x795920eb51930d523855d46a32f0875154eb72e48596a74acba4dc86f63ba9dd` |
+| 257 | opened | Lasna | `0xa5e76afe7d2f76eaf6ad923796cd929566d3d3e4058933225a1f94b89b02b686` |
+| 257 | requested | Base Sepolia | `0x0b3b1d06ef46ca8a3f02a4be7b8dbe94423b7b13ee55e5051baddf2e655cdefd` |
+| 257 | posted | Base Sepolia | `0x14c5697644224d74e092eae4bc30a0e5a98ff851bf5a56037421f551938f9693` |
+| 257 | evaluated | Lasna | `0x24db524a942f70bb5dd7c03cecdce38f81f8ebe8ff12acc32f300c37fb1fabcb` |
+| 257 | noTrade | Lasna | `0x24db524a942f70bb5dd7c03cecdce38f81f8ebe8ff12acc32f300c37fb1fabcb` |
+| 258 | opened | Lasna | `0x3325dacc7280b3a172c836cf5c0afb5b7094e4c9db678783e936d6006585b965` |
+| 258 | requested | Base Sepolia | `0x131558de394b28dd5d45c3a73092240872b0830ae65c2dd0eb2a0094a1329a56` |
+| 259 | opened | Lasna | `0x8c45415e9393db82ec28736928b37f42a872a6ba3ebc239aa9c0867f369d3a9b` |
+| 259 | requested | Base Sepolia | `0x818f93b160e9fa9a5a1d6572ce74abdc2afcc72c8b8885369cca24e657274fc4` |
+| 260 | opened | Lasna | `0x82ea35e986a3fd09b76107884e0fa84df71d1b0b04414237244f8fe9f9f859b0` |
+| 260 | requested | Base Sepolia | `0x2a6b843195e240724d89e999a9b48146340307b0e32a20739d8311b1bf7c30ce` |
+| 261 | opened | Lasna | `0x7017e44c6bfeac3227f1a8a6c96ae7acb1255a14f4246f8ed14f4918cfb77d1f` |
+| 261 | requested | Base Sepolia | `0x43ff3235a6460084f4e1ff9e71fc4e6051d01cbd9d8bfb73ede36221e0c65ab1` |
+| 262 | opened | Lasna | `0xc66875a28a205734b72d8723100cc86825103fba53effab2ffa64267f4d8e231` |
+| 262 | requested | Base Sepolia | `0x05e43d3446d7b601fe6306619d64939c80ff9d8f4d02ac8b2e13537c77924f2e` |
+| 263 | opened | Lasna | `0x85e7935d13c0bcf0355d2f548a42cc8e57422e2aae210a85f007608a16d3a769` |
+| 263 | requested | Base Sepolia | `0xeb2bfa84aa28616312e2d6f14e71145620aee0163b38130620d0515ce7c3c63c` |
+| 264 | opened | Lasna | `0x1d428895e4e016ebc40754dbbc6d5dc0a7c257b81248dc5bc5ba0c98a0dee098` |
+| 264 | requested | Base Sepolia | `0x32f9813ae8fa8f677dfae6a3b6d6ba50cf23954ac64aa3a822d8b0cc32312427` |
+| 265 | opened | Lasna | `0xefcb3dfc43f2b6d8f2fcad7d4d09778bd8da0194d1cbf31f857786e82fac3c12` |
+| 265 | requested | Base Sepolia | `0x3c11040229459ea4b69ed4d0479737a52d38ac479553210cc3db94ba097bc1b2` |
+| 266 | opened | Lasna | `0x0e4b27af5392cc65ffd71e8bfc5efe71fca48e602931c2db1c42be940822b307` |
+| 266 | requested | Base Sepolia | `0x1edec6a842703e2e64a6a1fcb033754edd0a2a786c365eea3f561f173f192cfb` |
+| 267 | opened | Lasna | `0xf5e753647140277011e80b9b06a5b1934d5f48e0ef756467f2731b355e84b338` |
+| 267 | requested | Base Sepolia | `0xbc06951e4b7d2b7cfe2571beef267fafd8115572abc6d8453978142e9bb8f785` |
+| 268 | opened | Lasna | `0x3ec83b180bc635339d1e7dfe9497addfab93327c0159c76ce4fae282bb230fee` |
+| 268 | requested | Base Sepolia | `0xe0e8c3545800166e1d9c475df3c19ad6b88a26d43af585e704bd57af764436af` |
+| 269 | opened | Lasna | `0xcf1381dda654e5c555fc69471841c8368cf90b85fae0e12e4876a4048ed37212` |
+| 269 | requested | Base Sepolia | `0x2e33299987967b1db73aeb2d56ba3689b216ef1b69cac38c2b10eda3603ba94e` |
+| 270 | opened | Lasna | `0xec96c34595cb8fe230aad002c891b8c7100b4f1e3e5b9944c6c082bcfd3fe391` |
+| 270 | requested | Base Sepolia | `0x0fde67e688d1695c56bf82c7a853198b3ced41252719346a304684b7da4d778b` |
+| 271 | opened | Lasna | `0x7fd6c5dee04ac40f8d1440794b0eeb7cf32563b7967f9439ea8f9199ae999840` |
+| 271 | requested | Base Sepolia | `0xfed62d98b5fede34c037a4314b062597537ce933c5fa0af4c304d52c184125c6` |
+| 272 | opened | Lasna | `0x61b556009cb13e709e6e08418b98c0a04054a19eeaa22a8e09e7ee2a120ad9bd` |
+| 272 | requested | Base Sepolia | `0xb6eb38bb360e9de6094510eb312aba045ce166ac7546e5868d64273f91338c47` |
+| 273 | opened | Lasna | `0xbd2423512ef72aad97f450a89bcb8f8add0ab1ca833cd2f476cd39ee7c1a8c4a` |
+| 273 | requested | Base Sepolia | `0x9108eaf717fcebbd160e0b1a6d3f043a1e0696e285e4449181a5d6e6e3adc9a9` |
+| 274 | opened | Lasna | `0xb751435193f14deefc5ab394d5f174b661a0368fb4f9db7c4b5dae5e6c107e03` |
+| 274 | requested | Base Sepolia | `0x86689c491f9ff1b986d41f082196320c26ac84dda090a4593167f59cf45563d6` |
+| 275 | opened | Lasna | `0x3859c048c16e41b845e2382fb6a01397f014edf56d2e518637dafeeadb94a6c8` |
+| 275 | requested | Base Sepolia | `0x15f4689613ed75f773c56cd8865f2ed8f7ccbdd8006ab72a145a37162f3533ea` |
+| 276 | opened | Lasna | `0x204a058357e4c775f9e5fb78dcc8a20eac35f55079e4a8d5129531753bd91f54` |
+| 276 | requested | Base Sepolia | `0x0640b5185a5c26ffd6849424abe78ed2176a1aa6eceb2a79e71412501f21ca69` |
+| 277 | opened | Lasna | `0xf9a113aea9a285d376143f0e5f0fd0858c81f4c8dcd64b3ad51029d23a800928` |
+| 277 | requested | Base Sepolia | `0xf3a805073b4149ef7dc8d33f42399f123ca38eb760c541927bbbf8ab32424417` |
+| 278 | opened | Lasna | `0x4c58348f41b2aa3c21074df418bf056437a2f6d3f4397a74d74b0817816f32a9` |
+| 278 | requested | Base Sepolia | `0xda3223afa326bf28d2917c33d96afb01cd6644882a1a3bf1502f7a376b307c4b` |
+| 279 | opened | Lasna | `0xf02aaee4729b9e479a8c77586452f6d2b2716311f80e708254ac014fdd76e298` |
+| 279 | requested | Base Sepolia | `0x5bbe0b85d3918c27af75aaa63cbee95bb943c366ba9ae06e326a484b1fceb2c8` |
+| 280 | opened | Lasna | `0xb09a9807fb4d4ddfee1bccbe342080ead294e7028b05b45955138d0bb46c2b54` |
+| 280 | requested | Base Sepolia | `0x464ac0f994a5b68405f066a5fae5afd6114a7c5ae13dcb00d1e6fea31055bbac` |
+| 281 | opened | Lasna | `0xec8def826d4bd9d66cb80ac5cdc36f5dbda73fa179fbdbb9d9c8c78c01fee575` |
+| 281 | requested | Base Sepolia | `0x8dc079d5437caf8bd46ab8bfe52a960c9fe52fa0b6d9dffc4f276194626a6fb8` |
+| 282 | opened | Lasna | `0x05a5336cc9d94b25a9daedd026fc30da4593a1d4082e66c3d47ca1918a7622f6` |
+| 282 | requested | Base Sepolia | `0xf4e2e59465fe7a0ff6058624336d6c7d07326e1dfa1d567e6683617ab31816bb` |
+| 283 | opened | Lasna | `0x6a9eab994083fdcdd7cbcf6fb26f953b5e69b429c52dbce5a3b8357ee0dd2d46` |
+| 283 | requested | Base Sepolia | `0xff207395d5081d52ac0912fefdc0300ea8508d7a3a86027c0622877f6f2f7fcc` |
+| 284 | opened | Lasna | `0x49847030f3c798672d9f18ce6a7bac12202fd1dcdea58a1db6600304c11cc69d` |
+| 284 | requested | Base Sepolia | `0xe1464150b5e0f8d453c2d621ea1abf08d532e29d2f4a62d696f3220ab3a29160` |
+| 285 | opened | Lasna | `0xce61ee29a29bfe0e06a321732a845ff1ddbea7064e91d79ed06af1ce1023fd2e` |
+| 285 | requested | Base Sepolia | `0xd97fc441f5bc2a011bb38cddc141f4df9b2367f9908daee6179e92904e188910` |
+| 286 | opened | Lasna | `0x8365344c86633d39ac1b14068a7c4ca9ea7df49f01f4ad9aa1e23edf331f9586` |
+| 286 | requested | Base Sepolia | `0x5ac9de96c12d695afea32112e5e9491fae7885452a869bbe10b4d39e90addf5b` |
+| 287 | opened | Lasna | `0xb9e64178e1195493ced3bd7562f667153cb88c6b89c27f09d7cc75748474b0d7` |
+| 287 | requested | Base Sepolia | `0xcf894b9f24a7dae18a4c920ba46679197a19987e731361fe36ae4955370ee072` |
+| 288 | opened | Lasna | `0x12f8b1a0c2e7a024bafa01aa09f75c7e9bebd6cd14ecff2700fec6f4924a32b9` |
+| 288 | requested | Base Sepolia | `0x25d142f35ac234c03d7c08fcd2aacd113925beb56d390a0f540479fffe550b2b` |
+| 289 | opened | Lasna | `0x7928ea7be3c384713fc093d24a7bfbf61464694eadef26340aa19387d4d7d799` |
+| 289 | requested | Base Sepolia | `0x641580c90f6247bbe2bf68605d31485bd8cd13a24df79837b1edfacf69c011ea` |
+| 290 | opened | Lasna | `0x246d0a514329258792f649d6cf8cd5a060f97a7b779ed1fe6a99f15706ea0573` |
+| 290 | requested | Base Sepolia | `0x407fb84ca12d9ba2aff73052d03c79b407c7c69fa371be0c8b21523acfcc1791` |
+| 291 | opened | Lasna | `0x0b8c3fab2ec4fdf1a4e325385415ef26be6155e03aee7e24aab77af209d979e1` |
+| 291 | requested | Base Sepolia | `0xca2e9eb22ce90891a741eb573debfb2e5e9b9f55256d352cc6fbba46803dae29` |
+| 292 | opened | Lasna | `0x2b35aa70cdceb6aa36226101162bbb6736bc09ac2e3576ec9f48d32094bdd214` |
+| 292 | requested | Base Sepolia | `0xb3cfb06533efdbcda21badc8b80e7204815c582cedd5a61aeef3a1f3845f69a3` |
+| 293 | opened | Lasna | `0x6399d992274ebeb23840588a46231e0e58d016e1356c6f113384a8c84c790eda` |
+| 293 | requested | Base Sepolia | `0x2f748ca216cf3ec21bfae07811122405c0c0228e631b6a49ea41407000ea4026` |
+| 293 | posted | Base Sepolia | `0xde8c8146d922fbfdf5ea6c3e0c315adbbc1a1f37c70db3737711fa00346ee58a` |
+| 293 | rejected | Lasna | `0x377d2ee43d6db803c816053f9388b285d34ee0abc2c1853c46f2ffae257298dc` |
+| 294 | opened | Lasna | `0xcae30026b168c99af4f1e1e451dcc256f961f77efd0bbda221ed819ba9004869` |
+| 294 | requested | Base Sepolia | `0x2a0515642f327b6b091028f2e3ee24c85133b7a2e3b7ca88b8178ad3a4662270` |
+| 295 | opened | Lasna | `0xdddad43ff83bb562742527bdabb57c41b4194ce65da95a9facde74d406366a7b` |
+| 295 | requested | Base Sepolia | `0x96523cfe3517f3bca8908a609e58098aa4bfed3779b28139bf7e49f40172d56d` |
+| 296 | opened | Lasna | `0x03597b4fe85470dd8cbe703306ec5532bdca6d18d17eeed39317facd42472669` |
+| 296 | requested | Base Sepolia | `0x1d98bb12f4da914d7e9fa3b5ee2b5a7a2199686a7a328178e84b3267bfed7636` |
+| 297 | opened | Lasna | `0xdad83262326024f91323aa096fa0624e7ec7151ea29f782de10a4787a05198c8` |
+| 297 | requested | Base Sepolia | `0xeae75b68a50ea88d6bf966a2a7e1efd8e1ba5c2663885d7b066a8e3fff34abd9` |
+| 298 | opened | Lasna | `0x64a0c7cad4219893097ffe492325ad273a15aa4969899464a21d34573259a8e2` |
+| 298 | requested | Base Sepolia | `0x53067fb4ea437c34b00a7b759b0b9c1c609be5d3ad8d9a881b9c4e5b6bdd87af` |
+| 299 | opened | Lasna | `0x0e1e9b77d59dc153841a24912554cc79d25cd1d4a0c0e8ee3335590c288227f3` |
+| 299 | requested | Base Sepolia | `0x5dc4ea0df5c59ab4631adb8d156b8322be775c944da899b4fff419beb62217e2` |
+| 300 | opened | Lasna | `0x3bb17397a6485453f48af8785c37235717468d6b983058d1c43288e7c91fa4e2` |
+| 300 | requested | Base Sepolia | `0xd04955917d515f9995b7c6c8c6ef77375441dcf9dbb0b79345a628b2f21f08e0` |
+| 301 | opened | Lasna | `0xb9865c41d972c88dc94aa5597321c0298a13bd30878ea6138e16e163cee32e47` |
+| 301 | requested | Base Sepolia | `0x33ba422c71de09d16bdb82e7390d42f0bcdf27fc51f128383083a16c7c22b4e2` |
+| 302 | opened | Lasna | `0x8edd045fc1e35d842a99d31990e0e234694f2b836cb4cb204f417528bd94120a` |
+| 302 | requested | Base Sepolia | `0xc9af97da093b97b965e53cb6c14b2f8dc5d6ee3875bd730129371034bda86b7b` |
+| 303 | opened | Lasna | `0xe8b4fc28b06984da483458eb8714840cda09e41a1e9d381941cf3b0fb8b677dd` |
+| 303 | requested | Base Sepolia | `0x508fbf0b03620129574b0687391ef84811a6170f39381502dfa51b87d399e3f6` |
+| 303 | posted | Base Sepolia | `0x5ddfed35cc47ed136ebe65f11234e357f65ae7899f6abe7bd8a1fbb4a30de524` |
+| 303 | evaluated | Lasna | `0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204` |
+| 303 | noTrade | Lasna | `0xcb36c458bcf48625a2dc867513ea3d1fafd59b41de8d2603dad04ec63548c204` |
+| 304 | opened | Lasna | `0xcefdd2bec5588fc5f65b21acd603e99ccec2a2617c62736235a0b900cf23d157` |
+| 304 | requested | Base Sepolia | `0x889c05be84d97b0a8643745b124ff56142ac5a8ed92784491d22e2bf35fb2501` |
+| 305 | opened | Lasna | `0x69959366f9d70968668b5acac000cdc6d287bc7ec223df59bd057ec62ae5707d` |
+| 305 | requested | Base Sepolia | `0x1271a6fa272534a718740d97ba14a8ad5dc8dd04a3114d6fb84d81c852c44be2` |
+| 305 | posted | Base Sepolia | `0x2311231efe1d342ca6ef26cf8deb9a765897b806114b749a1e53dd116b002c15` |
+| 305 | evaluated | Lasna | `0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee` |
+| 305 | noTrade | Lasna | `0xa7f109e301637f7b63f3f63677f43c2b6d4caca9277a97c11a13908802dba8ee` |
+| 306 | opened | Lasna | `0x4753290ce4c230729f943b0c32590f1bb4f4d6fe67df5d5fcb129441cfc24892` |
+| 306 | requested | Base Sepolia | `0xd4b636bcb829d8c401362e63d6d3eb16e91bdf79ddad0e41878755785a8ac9c1` |

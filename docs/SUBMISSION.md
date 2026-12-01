@@ -4,9 +4,6 @@
 
 - [ ] **Repository revision submitted** — this is filled at submission time from the submitted public Git commit.
 - [ ] **Builder profile URL** — the owner still has to supply the DoraHacks builder profile URL.
-- [ ] **Demo video** — the committed recording is the v1 run. The v2 recording is made before
-      submission and this section is updated with its hash and length; it must not be
-      submitted pointing at the v1 file.
 
 The fields below are the text to paste into the submission form.
 The two fields marked below must not be submitted in that state.
@@ -194,9 +191,13 @@ The vault requested 4000 bps and the mock pool booked 3999 bps after integer rou
 
 https://helm-dashboard-six.vercel.app/helm-demo.mp4
 
-The video is 164.92 seconds (2 min 45 s), silent, and is a screen recording of the live
-dashboard and the Reactive transaction that clamped a proposal. The committed file is
-`docs/helm-demo.mp4` and the recorder that made it is `scripts/demo-video.mjs`.
+The video is 167.36 seconds (2 min 47 s), silent, 1280×720 H.264, sha256
+`37cd68070adc236a6d6d0d05478f4f4e79c654c2f37315f7ce206314fae9ea08`. It is a screen
+recording of the live dashboard, the Lasna transaction that clamped Cycle 7 (including the
+`ProposalClamped` log's topic0 and the confirmed Base Sepolia callback), the Lasna
+transaction that refused Cycle 19 as `STALE`, and the same two cycles in the dashboard
+with their plain-English explanations. The committed file is `docs/helm-demo.mp4` and the
+recorder that made it is `scripts/demo-video.mjs`.
 
 ## Builder profile URL
 

@@ -379,11 +379,13 @@ async function main() {
     }
     const element = explanation ? card.locator(".note").first() : card;
     try {
+      // `instant`, not `smooth`. The cycle page is hundreds of panels tall, and smooth
+      // scrolling over that distance does not finish inside the hold: the first takes
+      // recorded Cycle 135 where Cycle 19 was asked for, because the scroll was still
+      // travelling when the frame was captured. An instant jump is centred before the
+      // hold starts, so the frame shows the cycle the caption names.
       await withDeadline(
-        element.evaluate(
-          (el, centered) => el.scrollIntoView({ behavior: "smooth", block: centered ? "center" : "start" }),
-          explanation,
-        ),
+        element.evaluate((el) => el.scrollIntoView({ behavior: "instant", block: "center" })),
         10000,
         `scroll to cycle ${cycleId}`,
       );
@@ -392,15 +394,6 @@ async function main() {
       return;
     }
     await sleep(900);
-    if (!explanation) {
-      // Clear the sticky header so the panel's first row is not hidden behind it.
-      await withDeadline(
-        page.evaluate(() => window.scrollBy({ top: -64, behavior: "smooth" })),
-        8000,
-        "header offset",
-      ).catch((error) => console.warn(error.message));
-      await sleep(500);
-    }
     await sleep(holdMs);
   }
 
@@ -443,29 +436,31 @@ async function main() {
 
   // 1 — the problem, then the live system.
   await showCard(0, 5200);
-  await go(`${DASHBOARD}/`, 10000);
+  await go(`${DASHBOARD}/`, 8000);
 
   // 2 — the architecture, then the live envelope the contract enforces.
   await showCard(1, 4600);
   await go(`${DASHBOARD}/policy`, 6000);
   await page.mouse.wheel(0, 760);
-  await sleep(3600);
+  await sleep(3000);
 
   // 3 — the clamp: the Lasna verdict and, on the same page, the Base Sepolia callback it
   // triggered. Reactscan renders the callback's destination transaction and its status,
   // so the proof of the cross-chain leg does not need a second explorer — and a second
   // explorer is exactly what wedged the recorder twice.
-  await showCard(2, 6000);
+  await showCard(2, 5000);
   await go(lasnaTx(clampCycle.evaluated.txHash), 1500);
   // The named log first: the topic the card printed, on the explorer's own page.
   await waitForText("// LOGS");
   await scrollToText(new RegExp(clampTopic.slice(0, 12)), 5500);
-  // Then the cross-chain leg it produced, with its confirmed destination transaction.
-  await scrollToText(/CALLBACKS/, 1500);
+  // Then the cross-chain leg it produced. The destination transaction sits inside the
+  // CALLBACKS section, so scrolling to the hash shows the section and the confirmed
+  // destination in one frame; a separate CALLBACKS stop only added the timeout its
+  // text lookup always paid.
   await scrollToText(new RegExp(clampCycle.rebalanced.txHash.slice(2, 12)), 6000);
 
   // 3 — the refusal: the contract read the proposal, judged it stale and refused it.
-  await showCard(3, 6000);
+  await showCard(3, 5000);
   await go(lasnaTx(refusedCycle.rejected.txHash), 1500);
   await waitForText("// LOGS");
   await scrollToText(new RegExp(refuseTopic.slice(0, 12)), 6500);
@@ -482,7 +477,7 @@ async function main() {
   ).catch((error) => console.warn(error.message));
   await showCycle(refusedCycle.cycleId, { holdMs: 6500 });
   await showCycle(refusedCycle.cycleId, { explanation: true, holdMs: 5500 });
-  await showCycle(clampCycle.cycleId, { holdMs: 8000 });
+  await showCycle(clampCycle.cycleId, { holdMs: 7000 });
   await showCycle(clampCycle.cycleId, { explanation: true, holdMs: 5500 });
 
   // 4 — the honest half: the backtest, including where Helm loses.

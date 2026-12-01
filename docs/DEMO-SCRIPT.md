@@ -4,7 +4,8 @@ The video is a **screen recording of the live system**. Nothing in it is a mock-
 number on screen was read from a testnet while the recording was running, and every
 transaction hash it shows was opened on a public block explorer.
 
-- **File:** [`helm-demo.mp4`](helm-demo.mp4) — 2.15 MB, 1280×720, H.264, **164.92 seconds (2 min 45 s)**
+- **File:** [`helm-demo.mp4`](helm-demo.mp4) — 2.19 MB, 1280×720, H.264, **167.36 seconds
+  (2 min 47 s)**, sha256 `37cd68070adc236a6d6d0d05478f4f4e79c654c2f37315f7ce206314fae9ea08`
 - **Live URL:** <https://helm-dashboard-six.vercel.app/helm-demo.mp4>
 - **Recorded by:** [`scripts/demo-video.mjs`](../scripts/demo-video.mjs), committed so the
   video can be re-recorded rather than merely re-uploaded
@@ -13,20 +14,16 @@ transaction hash it shows was opened on a public block explorer.
   (The build environment has no speech-synthesis engine, and the alternative — shipping a
   video with a synthetic voice reading numbers — was judged worse than no voice at all.)
 
-## The timing the PRD asks for, and where it landed
+## The four things the submission asks the demo to show
 
-The PRD's demo script is a three-minute plan: problem, set the course, steer, enforce,
-proof, architecture. The recording follows that order exactly. The total is 2 min 45 s,
-which leaves fifteen seconds of headroom under the three-minute limit.
+| Asked for | Where it is in the video | What is on screen |
+| --- | --- | --- |
+| The problem | 0:00–0:22 | Title card, then the live dashboard: a model picks the split, but the limits were signed by the owner. |
+| The live Reactive cross-chain architecture | 0:22–0:37 | `/policy`: the six limits the contract enforces on Lasna, and the vault on Base Sepolia that only the enforcer can move. |
+| Real transaction proofs | 0:37–1:44 | The clamp and the refusal, each on the Lasna explorer with its log's topic0, plus the confirmed Base Sepolia destination transaction the clamp caused. |
+| The live dashboard, with one clamped and one rejected proposal | 1:44–2:30 | `/cycles`: Cycle 19 refused as `STALE`, then Cycle 7 clamped 9669 → 4000 bps and executed, each with the event name, topic0 and plain-English explanation. |
 
-| PRD section | PRD budget | In the video | What it shows |
-| --- | --- | --- | --- |
-| The problem | 0:00–0:20 | 0:00–0:21 | Title card, then the live dashboard's opening panel: the current split, the envelope, the last cycle. |
-| Set the course | 0:20–0:45 | 0:21–0:39 | The envelope on `/policy`: LP share, range width, cooldown, volatility exit, minimum trade, freshness — and the fact that the agent is never told where they are. |
-| Steer | 0:45–1:45 | 0:39–1:21 | The cycle log on `/cycles`, scrolled through: the model's split against the contract's answer, cycle by cycle, with the transaction hash for each leg. |
-| Enforce | 1:45–2:15 | 1:21–1:51 | The Reactive transaction that clamped the proposal, on the Lasna block explorer, then back to the dashboard where the same cycle is shown. |
-| Proof | 2:15–2:45 | 1:51–2:13 | The backtest on `/backtest`: Helm against `best rate now`, `static 50/50`, `all lending` and `all LP` — including the column where Helm loses. |
-| Architecture and repo | 2:45–3:00 | 2:13–2:45 | Title card, then the public GitHub repository. |
+The backtest follows at 2:30–2:47, including the column where Helm loses.
 
 ## Shot by shot
 
@@ -34,42 +31,54 @@ Timings are read off the recording, not off the script that produced it.
 
 | # | Time | Screen | What a judge is meant to take away |
 | --- | --- | --- | --- |
-| 1 | 0:00–0:04 | Title card: **Helm — The model proposes. The contract decides.** | The claim, in one line. |
-| 2 | 0:04–0:08 | Title card lines: a neural network splits the vault; a reactive contract clamps every split; Lasna + Base Sepolia, both live | The mechanism, before any detail. |
-| 3 | 0:08–0:21 | Dashboard home, live | The real system: current split (100% lending after the exit), the envelope, the last cycle id, the chain-read timestamp. |
-| 4 | 0:21–0:25 | Title card: **1 · Set the course — The envelope you sign once.** | Section marker. |
-| 5 | 0:25–0:39 | Dashboard `/policy` | The six limits, with what each one stops. The agent never learns where the limits are. |
-| 6 | 0:39–0:43 | Title card: **2 · Steer — The loop, running on two chains** | Section marker. |
-| 7 | 0:43–0:51 | Dashboard `/cycles`, top of the log | The shape of a cycle: trigger, proposal, check, callback, explanation. |
-| 8 | 0:51–1:13 | `/cycles`, scrolled in seven steps | The cycle log itself: the model asks for 7102 bps, the contract says 4000, and the split bar shows the difference. Clamps are amber; refused proposals are red. Every row carries its transaction hashes. |
-| 9 | 1:13–1:21 | `/cycles`, lower down | The economic veto and the autonomous exit: the two cases where the contract acts without the model. |
-| 10 | 1:21–1:25 | Title card: **3 · Enforce — The proposal was clamped on-chain** | Section marker. |
-| 11 | 1:25–1:37 | Lasna block explorer, transaction `0xebd2fb0a…` | The actual Reactive transaction. The model asked for 7102 bps; the envelope allowed 4000. This is the event, on chain, with a hash. |
-| 12 | 1:37–1:51 | Back to `/cycles`, the same cycle | The same cycle in the log, next to the other 170-odd. |
-| 13 | 1:51–1:55 | Title card: **4 · Proof — Out of sample, against the baselines** | Section marker. The number on this card is read out of `agent/models/metrics.json` when the video is recorded, so it cannot go stale. |
-| 14 | 1:55–2:13 | Dashboard `/backtest` | The table. Helm −4.96%, `best rate now` −25.66%, `static 50/50` −6.68%, `all lending` +0.19%, `all LP` −13.56%. The page says plainly that Helm loses to doing nothing on this window, and why: the price fell 25.65%. |
-| 15 | 2:13–2:17 | Title card: **5 · How it fits together — One contract decides. One vault holds the money.** | Section marker. |
-| 16 | 2:17–2:28 | GitHub: the public repository | The code, the tests, the scripts, the docs. |
-| 17 | 2:28–2:45 | GitHub, scrolled | The repository map. |
+| 1 | 0:00–0:04 | Title card: **A model can pick the trade. It must not set the limit.** | The claim, in one line. |
+| 2 | 0:04–0:10 | Title card lines: a neural network splits a stablecoin vault; the owner signs the envelope once; Helm is the contract between them on Lasna and Base Sepolia | The mechanism, before any detail. |
+| 3 | 0:10–0:22 | Dashboard home, live | The real system: the current split (100% lending), the envelope, the chain-read timestamp. |
+| 4 | 0:22–0:26 | Title card: **Two chains. One contract that decides.** | Section marker. |
+| 5 | 0:26–0:37 | Dashboard `/policy` | The six limits, with what each one stops. The agent never learns where they are. |
+| 6 | 0:37–0:42 | Title card: **The model asked for 96.69%. The contract allowed 40.00%.** | The clamp, stated before the proof. |
+| 7 | 0:42–1:01 | Lasna explorer, the clamp transaction | The `// LOGS` section, scrolled to the enforcer's `ProposalClamped` log: topic0 `0xf98f1b25…fb70`, next to `ProposalEvaluated` (`0xbf74832b…`). The card explains why the explorer shows a topic instead of a name. |
+| 8 | 1:01–1:10 | Lasna explorer, same page | `// CALLBACKS [1]`: Base Sepolia (84532), all five states green, **CONFIRMED**, destination tx `0xca0880…46d0ff`. This is the cross-chain leg, attested on the origin chain. |
+| 9 | 1:10–1:15 | Title card: **The model was late. The contract refused it.** | The rejection, stated before the proof. |
+| 10 | 1:15–1:28 | Lasna explorer, the refusal transaction | The `ProposalRejected` log: topic0 `0xa1f0ce68…`, reason `STALE`, no funds moved. |
+| 11 | 1:28–1:34 | Title card: **Read it off the chain, cycle by cycle.** | Section marker. |
+| 12 | 1:34–2:07 | Dashboard `/cycles`, Cycle 19 | The same refusal in the log: model 88.98%, enforced 0.00%, `refused: STALE`, `ProposalRejected`, topic0 `0xa1f0ce68…`, latency 627893 ms against the 600 s freshness window, and the plain-English explanation. |
+| 13 | 2:07–2:23 | Dashboard `/cycles`, Cycle 7 | The clamp in the log: model 96.69%, enforced 40.00%, `LP_ABOVE_MAX`, `ProposalClamped`, topic0 `0xf98f1b25…`, verdict tx `0x0ed24a…`, rebalance tx `0xca0880…`, and the explanation. |
+| 14 | 2:23–2:30 | Title card, then `/backtest` | Out of sample: Helm −4.96%, `best rate now` −25.66%, `static 50/50` −6.68%, `all lending` +0.19%, `all LP` −13.56%. The page says plainly that Helm loses to doing nothing on this window, which is why: the price fell 25.65% over the evaluation region. |
+| 15 | 2:30–2:47 | Close card | Where the code, the proof bundle and the reproduction script are. |
+
+## Why the explorer shows topics, not names
+
+Reactscan does not have this contract's ABI registered, so it prints the raw `topic0` of
+our logs instead of their names. That is why the title card and the cycle page both carry
+the topic next to the name: `keccak256("ProposalClamped(uint256,uint256,uint256,uint8)")`
+is `0xf98f1b25…fb70`, and the log on the explorer's page can be matched to it by eye.
+`agent/tests/test_event_topics.py` checks the same equality in the repository, and the
+dashboard refuses to print an event name when the topic does not match.
+
+The refusal's reason byte is `0x04` (`STALE`). Reactscan's raw field drops the leading
+zero and prints `0x40…`; the video's card says this, so the discrepancy is not left for a
+judge to trip over.
 
 ## Re-recording it
 
-```bash
-# a browser for Playwright
-npx playwright install chromium
+The browser and the Playwright version have to match. A mismatched pair does not
+complain: it records the whole take and then writes no video file at all, because the
+screencast never starts. The pairing that is known to work here is `playwright-core`
+1.64.1 with Chromium 1254:
 
-# record the raw capture
-PLAYWRIGHT_MODULE=./node_modules/playwright-core \
+```bash
+PLAYWRIGHT_MODULE=/path/to/playwright-core \
+CHROMIUM_PATH=/path/to/chromium-1254/chrome \
   node scripts/demo-video.mjs --out /tmp/helm-demo.webm
 
-# encode it
 ffmpeg -i /tmp/helm-demo.webm -c:v libx264 -pix_fmt yuv420p -crf 23 -preset slow \
   -movflags +faststart docs/helm-demo.mp4
 ```
 
 The recorder takes `--dashboard URL` if the dashboard moves, and `--width` / `--height`
-for the capture size. It reads the clamp transaction hash from the constant at the top of
-the script; change that one line to point at a different cycle.
+for the capture size. It finds the clamp and the refusal in the committed chain record, so
+it does not need a transaction hash edited by hand.
 
 ## Why it is silent, and what would fix it
 

@@ -7,6 +7,7 @@ import {
   loadScenarios,
   ledgerFreshness,
   evidenceFreshness,
+  loadChainSnapshotMeta,
   scenarioForChainCycle,
   scenarioLabel,
   type ChainCycle,
@@ -81,17 +82,22 @@ const CLAMP_PLAIN_ENGLISH: Record<string, string> = {  LP_ABOVE_MAX:
 
 export default async function OverviewPage() {
   const deployment = await loadDeployment();
-  const [cycles, chainCycles, metrics, scenarios, snapshot] = await Promise.all([
+  const [cycles, chainCycles, metrics, scenarios, snapshot, snapshotMeta] = await Promise.all([
     loadCycles(deployment),
     loadChainCycles(),
     loadMetrics(),
     loadScenarios(),
     readChainStateWithTimeout(deployment),
+    loadChainSnapshotMeta(),
   ]);
 
   const nowMs = snapshot.fetchedAt;
   const freshness = ledgerFreshness(cycles, nowMs);
-  const evidence = evidenceFreshness(chainCycles, snapshot.reactive?.cycleId ?? null, nowMs);
+  const evidence = evidenceFreshness(
+    chainCycles,
+    snapshot.reactive?.cycleId ?? null,
+    snapshotMeta?.generatedAt ?? null,
+  );
 
   const latest = cycles.length > 0 ? cycles[cycles.length - 1] : null;
   const clampedCycles = cycles.filter((cycle) => {

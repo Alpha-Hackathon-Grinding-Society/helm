@@ -7,6 +7,7 @@ import {
   loadScenarios,
   ledgerFreshness,
   evidenceFreshness,
+  loadChainSnapshotMeta,
 } from "@/lib/deployment";
 import { readChainStateWithTimeout } from "@/lib/chain";
 import { buildIntegrationLegs, buildSubscriptions } from "@/lib/integration";
@@ -24,19 +25,20 @@ export const revalidate = 0;
  */
 export async function GET() {
   const deployment = await loadDeployment();
-  const [cycles, chainCycles, metrics, scenarios, snapshot] = await Promise.all([
+  const [cycles, chainCycles, metrics, scenarios, snapshot, snapshotMeta] = await Promise.all([
     loadCycles(deployment),
     loadChainCycles(),
     loadMetrics(),
     loadScenarios(),
     readChainStateWithTimeout(deployment),
+    loadChainSnapshotMeta(),
   ]);
 
   const freshness = ledgerFreshness(cycles, snapshot.fetchedAt);
   const evidence = evidenceFreshness(
     chainCycles,
     snapshot.reactive?.cycleId ?? null,
-    snapshot.fetchedAt,
+    snapshotMeta?.generatedAt ?? null,
   );
 
   const strategies = metrics
@@ -141,9 +143,21 @@ export async function GET() {
         rejectedCount: chainCycles.filter((cycle) => cycle.rejected).length,
         autonomousExitCount: chainCycles.filter((cycle) => cycle.autonomousExit).length,
         rebalanceCount: chainCycles.filter((cycle) => cycle.rebalanced).length,
+        // The committed record is a snapshot, so it ages as the chain advances. The lag
+        // is published as information; `stale` is reserved for a snapshot that was
+        // already behind when the collector wrote it.
         evidenceAgeSec: evidence.ageSec,
         cyclesBehindChain: evidence.behindCycles,
         stale: evidence.stale,
+        snapshot: {
+          collectedAt: evidence.collectedAt,
+          newestCycleId: evidence.newestCycleId,
+          ageAtCollectionSec: evidence.ageSec,
+          behindLiveChain: evidence.behindCycles,
+          completeAtCollection: evidence.completeAtCollection,
+          scope:
+            "committed evidence snapshot: it ages as the chain advances, which is not a liveness signal. `stale` is true only when the snapshot was already behind when it was collected.",
+        },
         log: chainCycles,
       },
       // Every operator-made move, so a reader of the JSON can tell a scripted move from

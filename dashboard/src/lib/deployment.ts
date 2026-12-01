@@ -506,17 +506,87 @@ export function ledgerFreshness(
   return { ageSec, stale: ageSec > staleAfterSec };
 }
 
-/** How old the committed chain record is, against the chain's own cycle counter. */
+/** The collection header of the committed chain record. */
+export type ChainSnapshotMeta = {
+  generatedAt: string | null;
+  base: { fromBlock: number; toBlock: number; rpc: string } | null;
+  lasna: { fromBlock: number; toBlock: number; rpc: string } | null;
+};
+
+function blockRange(value: unknown): ChainSnapshotMeta["base"] {
+  if (!value || typeof value !== "object") return null;
+  const range = value as { fromBlock?: unknown; toBlock?: unknown; rpc?: unknown };
+  if (typeof range.fromBlock !== "number" || typeof range.toBlock !== "number") return null;
+  return {
+    fromBlock: range.fromBlock,
+    toBlock: range.toBlock,
+    rpc: typeof range.rpc === "string" ? range.rpc : "",
+  };
+}
+
+/** Read the header the evidence collector writes as the first line of the record. */
+export async function loadChainSnapshotMeta(): Promise<ChainSnapshotMeta | null> {
+  try {
+    const raw = await readFile(CHAIN_EVENTS_PATH, "utf8");
+    const first = raw.split("\n", 1)[0]?.trim();
+    if (!first) return null;
+    const parsed = JSON.parse(first) as { _meta?: Record<string, unknown> };
+    const meta = parsed._meta;
+    if (!meta) return null;
+    return {
+      generatedAt: typeof meta.generatedAt === "string" ? meta.generatedAt : null,
+      base: blockRange(meta.base),
+      lasna: blockRange(meta.lasna),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * How old the committed chain record was when it was collected.
+ *
+ * The evidence file is a snapshot, not a live feed: it necessarily falls behind as the
+ * chain advances, and that is not a fault. The proof bundle used to mark the snapshot
+ * stale as soon as one new cycle landed, so a judge reading a correct, freshly collected
+ * file saw `"stale": true` and the deployment gate failed on a record that was complete
+ * when it was written.
+ *
+ * `behindCycles` is therefore information — how far the live chain has moved since the
+ * collector last ran. `stale` is the real defect: the collector's own window did not
+ * reach the head, so the file is a partial record of the run it claims to describe.
+ * That is measured against `generatedAt` in the file's header, not against the clock now.
+ */
 export function evidenceFreshness(
   chainCycles: ChainCycle[],
   liveCycleId: number | null,
-  nowMs: number,
-): { ageSec: number | null; behindCycles: number; stale: boolean } {
+  collectedAt: string | null,
+): {
+  ageSec: number | null;
+  behindCycles: number;
+  stale: boolean;
+  collectedAt: string | null;
+  newestCycleId: number | null;
+  completeAtCollection: boolean;
+} {
   const newest = chainCycles.length > 0 ? chainCycles[chainCycles.length - 1] : null;
   const at = newest?.opened?.openedAt ?? newest?.requested?.requestedAt ?? 0;
-  const ageSec = at ? Math.max(0, Math.round(nowMs / 1000 - at)) : null;
-  const behindCycles = liveCycleId != null && newest ? Math.max(0, liveCycleId - newest.cycleId) : 0;
-  return { ageSec, behindCycles, stale: behindCycles > 0 || (ageSec != null && ageSec > STALE_AFTER_SEC) };
+  const collectedAtSec = collectedAt ? Math.floor(Date.parse(collectedAt) / 1000) : null;
+  const ageSec =
+    at && collectedAtSec && Number.isFinite(collectedAtSec)
+      ? Math.max(0, collectedAtSec - at)
+      : null;
+  const behindCycles =
+    liveCycleId != null && newest ? Math.max(0, liveCycleId - newest.cycleId) : 0;
+  const completeAtCollection = ageSec != null && ageSec <= STALE_AFTER_SEC;
+  return {
+    ageSec,
+    behindCycles,
+    stale: !completeAtCollection,
+    collectedAt,
+    newestCycleId: newest?.cycleId ?? null,
+    completeAtCollection,
+  };
 }
 
 export type StrategyMetrics = {

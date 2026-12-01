@@ -124,16 +124,29 @@ test("an empty ledger is stale rather than fresh", () => {
   assert.equal(result.stale, true, "no cycles at all must not read as fresh");
 });
 
-test("the committed chain record reports how far it is behind the chain", () => {
+test("the committed snapshot reports its lag but is not stale for ageing", () => {
   assert.equal(typeof evidenceFreshness, "function", "evidenceFreshness is missing");
 
   const chainCycles = [
     { cycleId: 4, opened: { openedAt: 1_795_800_000 } },
     { cycleId: 5, opened: { openedAt: 1_795_810_000 } },
   ];
-  const behind = evidenceFreshness(chainCycles, 7, 1_795_846_434_000);
+  // Collected ten minutes after the newest cycle opened, read when the chain is at 7.
+  const collectedAt = new Date(1_795_810_600 * 1000).toISOString();
+  const behind = evidenceFreshness(chainCycles, 7, collectedAt);
   assert.equal(behind.behindCycles, 2, "the record must say how many cycles it is behind");
-  assert.equal(behind.stale, true, "a record behind the chain is stale");
+  assert.equal(behind.stale, false, "a snapshot ageing as the chain advances is not stale");
+  assert.equal(behind.completeAtCollection, true);
+  assert.equal(behind.newestCycleId, 5);
+});
+
+test("a snapshot already behind when collected is stale", () => {
+  const chainCycles = [{ cycleId: 5, opened: { openedAt: 1_795_810_000 } }];
+  const collectedAt = new Date((1_795_810_000 + 3 * 3600) * 1000).toISOString();
+  const stale = evidenceFreshness(chainCycles, 7, collectedAt);
+  assert.equal(stale.ageSec, 3 * 3600);
+  assert.equal(stale.stale, true, "a collector that stopped short of the head is a defect");
+  assert.equal(stale.completeAtCollection, false);
 });
 
 test("a scripted move is identified by its transaction hash, not by time", async () => {

@@ -28,7 +28,7 @@ judged on and what this entry does not hide. The machine-readable bundle is
 | Vault (Base Sepolia, chain 84532) | [`0x4211cCccaC705Cb185B19669D626Fd2f93122E98`](https://sepolia.basescan.org/address/0x4211cCccaC705Cb185B19669D626Fd2f93122E98) |
 | Agent (proposals only; holds no funds) | [`0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682`](https://sepolia.basescan.org/address/0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682) |
 | Live dashboard | <https://helm-dashboard-six.vercel.app> |
-| Demo video (v1 recording; re-recorded against v2 before submission) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
+| Demo video (2 min 47 s, v2 run) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
 | Repository | <https://github.com/Alpha-Hackathon-Grinding-Society/helm> |
 | Historical first run (v1, 17–25 Nov 2026) | [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) |
 | Licence | MIT |

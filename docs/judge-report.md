@@ -116,7 +116,11 @@ The current v2 backtest reports:
 | Best rate now | −25.66% | 438 | $18,863 |
 | Static 50/50 | −6.68% | 0 | $0 |
 | **All lending** | **+0.19%** | 0 | $0 |
-| All LP | −13.56% | 0 | $363 |
+| All LP | −13.56% | 0 | $0 |
+
+*Correction (2026-12-01): the All LP row's rebalance cost was originally printed as $363.
+The metrics file records $0.00 because that strategy never rebalances; the other cells
+are unchanged. The report is otherwise published as written.*
 
 Helm beats the named “best rate now” substitute by 20.70 percentage points, and it beats a static 50/50 split. That is a real comparison, not a missing baseline.
 

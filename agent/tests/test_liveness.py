@@ -9,7 +9,11 @@ These tests pin the three questions the liveness gate now answers:
 
   1. has the enforcer stopped reacting?
   2. has the agent stopped answering?
-  3. does the evidence file still describe the live run?
+  3. was the evidence file complete for the moment it was collected?
+
+Question 3 deliberately does not compare the committed file with the live cycle counter.
+A snapshot is expected to fall behind as the chain advances; treating that as a failure
+made the gate fail on a correct file, which is how a gate stops being read.
 
 They also pin the cadence arithmetic, because the limit on how stale the agent may be
 comes from the cron topic the deployment record names: an agent that missed four cycles
@@ -70,6 +74,8 @@ def test_a_dead_enforcer_fails() -> None:
         last_proposal_block=100,
         base_head=200,
         evidence_cycle=40,
+        evidence_newest_at=1000,
+        evidence_collected_at=1000,
     )
     assert "fail" in statuses(results)
     assert any("has not reacted" in message for _, message, _ in results)
@@ -84,6 +90,8 @@ def test_a_live_enforcer_passes() -> None:
         last_proposal_block=100,
         base_head=200,
         evidence_cycle=40,
+        evidence_newest_at=1000,
+        evidence_collected_at=1000,
     )
     assert "fail" not in statuses(results)
 
@@ -100,12 +108,15 @@ def test_a_dead_agent_fails_even_though_the_enforcer_is_alive() -> None:
         last_proposal_block=1000 - 108_000,
         base_head=1000,
         evidence_cycle=807,
+        evidence_newest_at=10_000_000,
+        evidence_collected_at=10_000_000,
     )
     assert "fail" in statuses(results)
     assert any("last proposal" in message for _, message, _ in results)
 
 
-def test_a_stale_evidence_file_fails() -> None:
+def test_a_snapshot_already_partial_when_collected_fails() -> None:
+    """The collector wrote the file three hours after its newest cycle opened."""
     results = liveness.checks(
         cron_topic=CADENCE_1000,
         live_cycle=850,
@@ -114,39 +125,48 @@ def test_a_stale_evidence_file_fails() -> None:
         last_proposal_block=100,
         base_head=200,
         evidence_cycle=807,
+        evidence_newest_at=1_000_000,
+        evidence_collected_at=1_000_000 + 3 * 3600,
     )
     assert "fail" in statuses(results)
-    assert any("evidence file ends at cycle" in message for _, message, _ in results)
+    assert any("after its newest cycle opened" in message for _, message, _ in results)
 
 
-def test_an_evidence_file_within_the_tolerance_passes() -> None:
+def test_a_snapshot_complete_when_collected_passes_after_the_chain_advances() -> None:
+    """A committed file ages; that is not a defect and must not fail the gate."""
     results = liveness.checks(
         cron_topic=CADENCE_1000,
-        live_cycle=850,
+        live_cycle=900,
         last_react=1000,
         now=1000 + 10,
         last_proposal_block=100,
         base_head=200,
-        evidence_cycle=848,
+        evidence_cycle=850,
+        evidence_newest_at=1_000_000,
+        evidence_collected_at=1_000_060,
     )
     assert "fail" not in statuses(results)
+    assert any("complete when collected" in message for _, message, _ in results)
 
 
-def test_the_evidence_reader_ignores_the_header_line(tmp_path: Path) -> None:
+def test_the_evidence_reader_returns_the_snapshot_times(tmp_path: Path) -> None:
     path = tmp_path / "chain-events.jsonl"
     path.write_text(
         "\n".join(
             [
-                json.dumps({"_meta": {"generatedAt": "now"}}),
-                json.dumps({"cycleId": 3, "fullCycle": True}),
-                json.dumps({"cycleId": 9, "fullCycle": True}),
+                json.dumps({"_meta": {"generatedAt": "2026-12-01T05:44:59+00:00"}}),
+                json.dumps({"cycleId": 3, "fullCycle": True, "opened": {"openedAt": 1_000}}),
+                json.dumps({"cycleId": 9, "fullCycle": True, "opened": {"openedAt": 1_900}}),
             ]
         )
         + "\n"
     )
 
-    assert liveness.evidence_last_cycle(path) == 9
+    last, newest_at, collected_at = liveness.evidence_snapshot(path)
+    assert last == 9
+    assert newest_at == 1_900
+    assert collected_at == 1_796_103_899
 
 
 def test_a_missing_evidence_file_is_reported_as_missing(tmp_path: Path) -> None:
-    assert liveness.evidence_last_cycle(tmp_path / "not-there.jsonl") is None
+    assert liveness.evidence_snapshot(tmp_path / "not-there.jsonl") == (None, None, None)

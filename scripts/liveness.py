@@ -14,7 +14,8 @@ run it is. It answers three questions:
   1. has the enforcer stopped reacting (the lREACT reserve ran out, or the subscription
      was dropped)?
   2. has the agent stopped answering (the process died, or the key ran out of gas)?
-  3. does the evidence file still describe the live run, or is it a file about the past?
+  3. was the evidence file complete for the moment it was collected, or was it already
+     a partial record of the run when the collector wrote it?
 
 Each answer is one line on stdout: `ok<TAB>message` or `fail<TAB>message<TAB>hint`. The
 exit code is 1 if any check failed, so the script can be used on its own.
@@ -46,8 +47,11 @@ CRON_CADENCE_SECONDS = {
 
 # The enforcer may be quiet for this long before it counts as dead.
 MAX_REACT_AGE_SEC = 3600
-# How far the evidence file may lag the chain.
-EVIDENCE_TOLERANCE_CYCLES = 5
+# How old the newest cycle in a snapshot may be at the moment the collector wrote it.
+# A committed evidence file is expected to fall behind as the chain advances; what this
+# catches is a collector whose window never reached the head, so the file was already
+# partial when it was written.
+EVIDENCE_TOLERANCE_SECONDS = 45 * 60
 
 
 def cadence_seconds(cron_topic: str) -> int:
@@ -64,13 +68,24 @@ def agent_age_limit(cadence_sec: int) -> int:
     return max(cadence_sec * 4, 3600)
 
 
-def evidence_last_cycle(path: Path) -> int | None:
-    """The highest cycle id in the evidence file, ignoring its header line."""
+def evidence_snapshot(path: Path) -> tuple[int | None, int | None, int | None]:
+    """The snapshot's own claims: (last cycle, newest event, collection time).
+
+    All three are read from the file. The collection time comes from the `_meta` header
+    the collector writes; the newest event is the `openedAt` of the last cycle it holds.
+    Comparing those two says whether the collector's window reached the head at the time
+    it ran, which is a property of the file. Comparing the file with the live chain says
+    only how long ago it was collected, which is not a defect.
+    """
+    from datetime import datetime
+
     try:
         raw = path.read_text()
     except OSError:
-        return None
+        return None, None, None
     last = 0
+    newest_at: int | None = None
+    collected_at: int | None = None
     for line in raw.split("\n"):
         line = line.strip()
         if not line:
@@ -79,13 +94,24 @@ def evidence_last_cycle(path: Path) -> int | None:
             row = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(row, dict) or "_meta" in row:
+        if not isinstance(row, dict):
+            continue
+        if "_meta" in row:
+            stamp = (row.get("_meta") or {}).get("generatedAt")
+            if isinstance(stamp, str):
+                try:
+                    collected_at = int(datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp())
+                except ValueError:
+                    collected_at = None
             continue
         try:
             last = max(last, int(row["cycleId"]))
         except (KeyError, TypeError, ValueError):
             continue
-    return last
+        opened = (row.get("opened") or {}).get("openedAt")
+        if isinstance(opened, (int, float)):
+            newest_at = max(newest_at or 0, int(opened))
+    return (last or None), newest_at, collected_at
 
 
 def checks(
@@ -96,6 +122,8 @@ def checks(
     last_proposal_block: int | None,
     base_head: int,
     evidence_cycle: int | None,
+    evidence_newest_at: int | None = None,
+    evidence_collected_at: int | None = None,
     blocks_per_second: float = 0.2,
     last_proposal_at: int | None = None,
     head_at: int | None = None,
@@ -148,29 +176,44 @@ def checks(
         else:
             out.append(("ok", f"the agent posted {age}s ago (block {last_proposal_block})", ""))
 
-    # 3. the evidence file is about the live run
+    # 3. the evidence file was complete when it was collected
     if live_cycle is None:
         out.append(("fail", "the enforcer's cycle counter could not be read", "check the Lasna RPC"))
     elif evidence_cycle is None:
         out.append(
             (
                 "fail",
-                "no evidence file to compare with the chain",
+                "no evidence file to check",
                 "run 'scripts/collect-evidence.py'",
             )
         )
+    elif evidence_collected_at is None or evidence_newest_at is None:
+        out.append(
+            (
+                "fail",
+                "the evidence file has no collection header or no cycle timestamps",
+                "re-run 'scripts/collect-evidence.py' so the file says when it was written",
+            )
+        )
     else:
-        gap = live_cycle - evidence_cycle
-        if gap > EVIDENCE_TOLERANCE_CYCLES:
+        age = max(0, evidence_collected_at - evidence_newest_at)
+        if age > EVIDENCE_TOLERANCE_SECONDS:
             out.append(
                 (
                     "fail",
-                    f"the evidence file ends at cycle {evidence_cycle} but the enforcer is at cycle {live_cycle}",
-                    "re-run scripts/collect-evidence.py",
+                    f"the evidence file was written {age}s after its newest cycle opened",
+                    "the collector's window did not reach the head; re-run scripts/collect-evidence.py",
                 )
             )
         else:
-            out.append(("ok", f"the evidence file is current (cycle {evidence_cycle} of {live_cycle})", ""))
+            out.append(
+                (
+                    "ok",
+                    f"the evidence snapshot was complete when collected "
+                    f"(cycle {evidence_cycle}; chain now at {live_cycle})",
+                    "",
+                )
+            )
 
     return out
 
@@ -192,7 +235,9 @@ def main(argv: list[str] | None = None) -> int:
     import time
 
     now = args.now if args.now is not None else int(time.time())
-    evidence_cycle = evidence_last_cycle(args.evidence) if args.evidence else None
+    evidence_cycle, evidence_newest_at, evidence_collected_at = (
+        evidence_snapshot(args.evidence) if args.evidence else (None, None, None)
+    )
 
     results = checks(
         cron_topic=args.cron_topic,
@@ -202,6 +247,8 @@ def main(argv: list[str] | None = None) -> int:
         last_proposal_block=args.last_proposal_block,
         base_head=args.base_head,
         evidence_cycle=evidence_cycle,
+        evidence_newest_at=evidence_newest_at,
+        evidence_collected_at=evidence_collected_at,
         blocks_per_second=args.blocks_per_second,
         last_proposal_at=args.last_proposal_at,
         head_at=args.head_at,

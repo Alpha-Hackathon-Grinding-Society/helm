@@ -57,6 +57,270 @@
         "txHash": "0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385",
         "blockNumber": 9432093
       }
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x4a2927d14fd0fe67bb597577b864b25a7b1ef7683f080095271f80452c9cadd3",
+        "blockNumber": 66224354
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-3",
+      "appliedAt": "2026-12-01T23:12:22.528091+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x4a5325de7bf5cc5ed0c9fb3b31859c218a8d935cd63b31e916689fb19802d2a9",
+        "blockNumber": 66224448
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-4",
+      "appliedAt": "2026-12-01T23:12:41.946968+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x8cb1708f01619f4f21f30544e1f7f5b8c4e9d383a4fcbd85d38da0e49b7391a8",
+        "blockNumber": 66224536
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-5",
+      "appliedAt": "2026-12-01T23:12:58.954337+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0xd52ee602c5cc3733f2138f0b61684f4e8198def757422561d1b0625044ac20d5",
+        "blockNumber": 66224609
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-6",
+      "appliedAt": "2026-12-01T23:13:13.414884+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x61a6f7edf460ef350e4eb85660bf1a44acbaaa15962efa2aaafe01c940d4f3f5",
+        "blockNumber": 66224715
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-7",
+      "appliedAt": "2026-12-01T23:13:36.224608+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x6bdeeb33c81f8890d5a7d117dbcca6928a539c8db6f027a13afc4651995f3286",
+        "blockNumber": 66224792
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-8",
+      "appliedAt": "2026-12-01T23:13:50.857330+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x2bb88dbf261340940594f1a54863d2c26d1af9e24613c1af7cac3d0726a2cd39",
+        "blockNumber": 66224840
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-9",
+      "appliedAt": "2026-12-01T23:13:58.644259+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x365bac59b9590c7e0b07ad924f8a112d11ea653f1582a04f6b9b3417802c3425",
+        "blockNumber": 66224908
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-10",
+      "appliedAt": "2026-12-01T23:14:13.998602+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x2ba66262249a569926ee8c3132da94acc1b9af1b78b280d121b717aae72c9ab7",
+        "blockNumber": 66224946
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-11",
+      "appliedAt": "2026-12-01T23:14:17.768201+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0xe63b7e7a47f48b06f42bcf53ef8362f0dea8412dde2f5ce0bbff83039c10e999",
+        "blockNumber": 66224988
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-12",
+      "appliedAt": "2026-12-01T23:14:29.210663+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x39be3c8e15cb9ba4340f25d899c57db907df9d1543a50acb16f228c31f74f1b1",
+        "blockNumber": 66225043
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-13",
+      "appliedAt": "2026-12-01T23:14:39.188329+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x36b2e804db27f3e2c43141e5811095f9a38da30b54bf73342924a6ebee0be6c5",
+        "blockNumber": 66225118
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-14",
+      "appliedAt": "2026-12-01T23:14:55.270429+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0xf866f350e2c609b1d5a805d926b74997598ced9711e57f81e130c67c5baeb9cb",
+        "blockNumber": 66225179
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-15",
+      "appliedAt": "2026-12-01T23:15:07.568790+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0xa28b5dc459e5ff448feeabc7453b59ac2f1eb1c327e7f786011e18a3fc213955",
+        "blockNumber": 66225213
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-16",
+      "appliedAt": "2026-12-01T23:15:12.215046+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x5984dfd931d2f4da56c387c5fcd68cda108b000141e41a153ca8808c3b105b01",
+        "blockNumber": 66225239
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-17",
+      "appliedAt": "2026-12-01T23:15:20.998721+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x1d4bc889fb7183fc3e644b58eef60b6431128862c88fa82720ad62e3b992958a",
+        "blockNumber": 66225292
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-18",
+      "appliedAt": "2026-12-01T23:15:27.001617+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0xdb7200c9b5aa97f0bf2d003166ae58f7fc38428b5472a51053e7c1e5d1a35968",
+        "blockNumber": 66225304
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-19",
+      "appliedAt": "2026-12-01T23:15:31.948109+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0xee5d799ff29bb39408e9f676fab6e38f06b2a44823cf5428ea7d205e2230b9c3",
+        "blockNumber": 66225335
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-20",
+      "appliedAt": "2026-12-01T23:15:35.538970+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x003146e5e35bcc9ca3ad8b1c0b51fec30bbfa06c0d92941fc8b5fd79aba07414",
+        "blockNumber": 66225360
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-21",
+      "appliedAt": "2026-12-01T23:15:41.786896+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0xe2d822b6f995375a27fbe15bdeb0c6b4a2c1fd2e8a9909064b6471e3ebe6f4c3",
+        "blockNumber": 66225395
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-22",
+      "appliedAt": "2026-12-01T23:15:49.255376+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x6efd15c0b94d95cf85fc956cdc2b0f1d549d1c1ea02afa8bcf22b0eaa28664c9",
+        "blockNumber": 66225421
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-23",
+      "appliedAt": "2026-12-01T23:15:54.266634+00:00"
+    },
+    {
+      "kind": "market_maker_swap",
+      "shockBps": 0,
+      "amountUsd": 10,
+      "base": {
+        "txHash": "0x92ee27256159765091523558eb9f6e8a3a86700c3cc2ff083ef067c0f2a5fac3",
+        "blockNumber": 66225459
+      },
+      "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
+      "id": "market_maker_swap-24",
+      "appliedAt": "2026-12-01T23:16:11.399760+00:00"
     }
   ]
 }
