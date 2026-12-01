@@ -1,0 +1,41 @@
+# The agent supervisor as a user service.
+#
+# The host has restarted once during the evidence run and killed the agent a second time
+# when a session restart tore down the process group it was started from. Both times the
+# contract wrote the unanswered cycles off safely, but the run lost hours it cannot get
+# back. This unit is the fix: systemd owns the supervisor, restarts it if it dies, and
+# starts it at boot (linger is enabled for this user), so no login session and no terminal
+# can take the agent down with it.
+#
+# Install:
+#
+#   cp deployments/helm-agent.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now helm-agent
+#
+# The supervisor itself still holds a lock file (`agent/logs/agent.lock`), so even two
+# copies of this unit cannot post two proposals for one cycle.
+#
+# Inspect:
+#
+#   systemctl --user status helm-agent
+#   journalctl --user -u helm-agent -n 50
+#   tail -f agent/logs/watchdog.log agent/logs/agent.log
+[Unit]
+Description=Helm reactive agent (supervisor + agent)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/helm
+ExecStart=/bin/bash scripts/run-agent.sh
+Restart=always
+RestartSec=30
+# The supervisor writes its own logs; this captures anything the supervisor prints
+# outside them (startup failures, the lock refusal).
+StandardOutput=append:%h/helm/agent/logs/supervisor.out
+StandardError=append:%h/helm/agent/logs/supervisor.out
+
+[Install]
+WantedBy=default.target

@@ -94,7 +94,7 @@ It ran on a 10-block cron cadence and recorded 807 cycles opened on chain, 171 o
 634 of those cycles were written off unanswered, and the longest run was 586 consecutive cycles (182–767, 17–24 Nov 2026) — the week the agent process was down.
 During that week the enforcer kept opening cycles and closed each one with no proposal and no funds moved: the contract stayed safe without the AI, which is the point of the design.
 
-The generated claims registry records 56 passing Foundry tests, 107 passing Python tests and 9 passing dashboard tests.
+The generated claims registry records 56 passing Foundry tests, 107 passing Python tests and 20 passing dashboard tests.
 The live deployment verifier is `bash scripts/verify-deployment.sh`; it checks the addresses, wiring, envelope, deployed bytecode, callback funding, Reactive reserve and evidence record, and exits non-zero on any mismatch.
 
 #### The backtest, including where Helm loses
@@ -152,7 +152,7 @@ Every clamp, refusal, no-trade, rebalance and autonomous exit is emitted as an o
 
 ## Repository URL
 
-https://github.com/Alpha-Hackathon-Grounding-Society/helm
+https://github.com/Alpha-Hackathon-Grinding-Society/helm
 
 ## Repository revision submitted
 
@@ -166,17 +166,18 @@ https://helm-dashboard-six.vercel.app
 
 | Contract | Network | Chain ID | Address | Explorer |
 | --- | --- | --- | --- | --- |
-| Reactive enforcer (`HelmReactive`) | Reactive Lasna | 5318007 | `0xcc7F393dB71703D3E1124863fC57C9445F0De211` | [Reactscan](https://lasna.reactscan.net/address/0xf24f1d13F995a2368015868048F791426AfeD39C) |
-| Vault (`HelmVault`) | Base Sepolia | 84532 | `0x4211cCccaC705Cb185B19669D626Fd2f93122E98` | [BaseScan](https://sepolia.basescan.org/address/0x9ED8FAD6627B89104b5a5C2C31334168Ce73EB77) |
-| Mock USD token | Base Sepolia | 84532 | `0x741C2e0bF2C2B995e30Fe0DC9bDa95894a1922A4` | [BaseScan](https://sepolia.basescan.org/address/0x51555FB414931F12Dc5d14E4cF02d09E7e663730) |
-| Mock LP pool | Base Sepolia | 84532 | `0x18191E5e0Ec17F02cAb661B988Ca18B87423A832` | [BaseScan](https://sepolia.basescan.org/address/0xa2e8273C708C77faFb13867e2406AF87Ee13A12a) |
-| Mock lending pool | Base Sepolia | 84532 | `0x7567278Bdd40d967991e02464409407c1E8E2caf` | [BaseScan](https://sepolia.basescan.org/address/0x49e57e791A9dd7b12F74c6767A8845156Fa0c1ed) |
+| Reactive enforcer (`HelmReactive`) | Reactive Lasna | 5318007 | `0xcc7F393dB71703D3E1124863fC57C9445F0De211` | [Reactscan](https://lasna.reactscan.net/address/0xcc7F393dB71703D3E1124863fC57C9445F0De211) |
+| Vault (`HelmVault`) | Base Sepolia | 84532 | `0x4211cCccaC705Cb185B19669D626Fd2f93122E98` | [BaseScan](https://sepolia.basescan.org/address/0x4211cCccaC705Cb185B19669D626Fd2f93122E98) |
+| Mock USD token | Base Sepolia | 84532 | `0x741C2e0bF2C2B995e30Fe0DC9bDa95894a1922A4` | [BaseScan](https://sepolia.basescan.org/address/0x741C2e0bF2C2B995e30Fe0DC9bDa95894a1922A4) |
+| Mock LP pool | Base Sepolia | 84532 | `0x18191E5e0Ec17F02cAb661B988Ca18B87423A832` | [BaseScan](https://sepolia.basescan.org/address/0x18191E5e0Ec17F02cAb661B988Ca18B87423A832) |
+| Mock lending pool | Base Sepolia | 84532 | `0x7567278Bdd40d967991e02464409407c1E8E2caf` | [BaseScan](https://sepolia.basescan.org/address/0x7567278Bdd40d967991e02464409407c1E8E2caf) |
 | Reactive callback proxy | Base Sepolia | 84532 | `0x476F44b11F5C942c58f4c8E3d0300E5710743585` | [BaseScan](https://sepolia.basescan.org/address/0x476F44b11F5C942c58f4c8E3d0300E5710743585) |
 
 ## Example transaction hash
 
-Cycle 7 on Base Sepolia moved test funds into a 4000 bps liquidity position, after the
-Reactive enforcer had clamped the model's 9669 bps proposal down to the user's envelope.
+Cycle 7 on Base Sepolia moved test funds into a liquidity position after the Reactive
+enforcer had clamped the model's 9669 bps proposal down to the user's 4000 bps maximum.
+The vault requested 4000 bps and the mock pool booked 3999 bps after integer rounding.
 
 `0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff`
 
@@ -229,11 +230,15 @@ The rows are generated from `agent/ledger/chain-events.jsonl`, written by `scrip
 | Funds moved | Base Sepolia | [`0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff`](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff) |
 
 The proposal in that cycle asked for 9669 bps of liquidity; the contract allowed 4000 bps,
-the user's maximum, and the vault opened that position. The refusal is on chain too: a
-well-formed proposal for cycle 5, which was already over, was rejected on Reactive Lasna
-with `CYCLE_MISMATCH` in
-[`0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711`](https://lasna.reactscan.net/tx/0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711),
-and no funds moved.
+the user's maximum, and the vault opened that position.
+
+A refusal is on chain too, of the agent's own proposal: cycle 19's proposal reached the
+contract 627893 ms after the cycle opened, the freshness window is 600 s, and the enforcer
+refused it with `STALE` in
+[`0x742e4e01c922d498e4a8cc9a774583f4a9a5cb5b5b86c4444e273f8db9033fe2`](https://lasna.reactscan.net/tx/0x742e4e01c922d498e4a8cc9a774583f4a9a5cb5b5b86c4444e273f8db9033fe2).
+No funds moved. An earlier scripted test posted a second proposal for the already-spent
+cycle 5; that one was refused with `CYCLE_MISMATCH` in
+[`0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711`](https://lasna.reactscan.net/tx/0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711).
 
 The separate autonomous-exit evidence is the enforcer transaction on Reactive Lasna [`0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385`](https://lasna.reactscan.net/tx/0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385) and the resulting vault transaction on Base Sepolia [`0x8256bc064ca65f6adc98dcdae544e18b611772cba42ec72cac8de81f1f9d24e9`](https://sepolia.basescan.org/tx/0x8256bc064ca65f6adc98dcdae544e18b611772cba42ec72cac8de81f1f9d24e9).
 

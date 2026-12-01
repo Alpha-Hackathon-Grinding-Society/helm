@@ -59,10 +59,10 @@ Checked against the DoraHacks event page and the announcement, not against memor
 | One-line claim (vision) | "Helm keeps your stablecoins earning under limits you set once: a neural network proposes the split every cycle, and a reactive contract clamps every proposal to your limits on-chain." | README line 1 | ☑ |
 | Description | see `docs/SUBMISSION.md` | `docs/SUBMISSION.md` | ☑ |
 | Live app URL | `https://helm-dashboard-six.vercel.app` | checked unauthenticated: `/`, `/cycles`, `/policy`, `/backtest`, `/proof.json` all return 200 | ☑ |
-| Repository URL | `https://github.com/Alpha-Hackathon-Grinding-Society/helm` (mirror: `https://github.com/unifyWeb3/helm`) | `git remote -v` | ☑ |
+| Repository URL | `https://github.com/Alpha-Hackathon-Grinding-Society/helm` | `git remote -v` | ☑ |
 | Repository revision submitted | filled at submission time | `git rev-parse HEAD` | ☐ |
-| Contract address(es) | Lasna enforcer `0xf24f1d13F995a2368015868048F791426AfeD39C`; Base Sepolia vault `0x9ED8FAD6627B89104b5a5C2C31334168Ce73EB77`, token, LP pool, lending pool | `docs/DEPLOYMENTS.md` | ☑ |
-| Example transaction hash | cycle 2: Lasna `0xebd2fb0a4d66dd2ca62ae68af90932ca7d92a7bf3e377fc9e90e0b89c9d23070` → Base Sepolia `0xd3e33f0e1dd7122cd3b0fcb1629305e2690ab86726d970c24910bd80667f0a19` | `docs/EVIDENCE.md` | ☑ |
+| Contract address(es) | Lasna enforcer `0xcc7F393dB71703D3E1124863fC57C9445F0De211`; Base Sepolia vault `0x4211cCccaC705Cb185B19669D626Fd2f93122E98`, token `0x741C2e0b…1922A4`, LP pool `0x18191E5e…23A832`, lending pool `0x7567278B…8E2caf` | `docs/DEPLOYMENTS.md` | ☑ |
+| Example transaction hash | cycle 7: Lasna `0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f` (ProposalClamped, 9669 → 4000 bps) → Base Sepolia `0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff` | `docs/EVIDENCE.md` | ☑ |
 | Explorer link | `https://lasna.reactscan.net/` and `https://sepolia.basescan.org/` | every row in `docs/EVIDENCE.md` | ☑ |
 | Video URL | `https://helm-dashboard-six.vercel.app/helm-demo.mp4` (2 min 45 s) | served by the same deployment, sha256 checked | ☑ |
 | Builder profile URL | DoraHacks profile supplied by the owner | — | ☐ |
