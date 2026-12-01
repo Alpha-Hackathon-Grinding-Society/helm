@@ -288,6 +288,8 @@ export type ChainCycle = {
     evaluatedAt: number;
     blockNumber: number;
     txHash: string;
+    /** The log's topic0: keccak256 of the event signature the contract declared. */
+    topic?: string;
   };
   /** The `ProposalClamped` event, when the contract emitted one. */
   clamped?: {
@@ -297,6 +299,8 @@ export type ChainCycle = {
     clampNames: string[];
     blockNumber: number;
     txHash: string;
+    /** The log's topic0: keccak256 of the event signature the contract declared. */
+    topic?: string;
   };
   rejected?: {
     reason: number;
@@ -304,6 +308,8 @@ export type ChainCycle = {
     proposer: string;
     blockNumber: number;
     txHash: string;
+    /** The log's topic0: keccak256 of the event signature the contract declared. */
+    topic?: string;
   };
   noTrade?: {
     currentLpShareBps: number;

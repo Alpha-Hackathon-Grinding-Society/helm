@@ -7,7 +7,7 @@ import {
   scenarioForChainCycle,
   scenarioLabel,
 } from "@/lib/deployment";
-import { clampNames, rejectNames, verdictEventName } from "@/lib/clamps";
+import { clampNames, rejectNames, verdictEventName, verdictTopic } from "@/lib/clamps";
 import { SplitBar } from "@/components/split-bar";
 import { Badge, EmptyState, Panel, TxLink, bpsPct, timeLabel } from "@/components/bits";
 
@@ -43,6 +43,13 @@ export default async function CyclesPage() {
     loadScenarios(),
   ]);
   const clampedCount = cycles.filter((c) => outcomeOf(c).kind === "clamp").length;
+
+  // The chain record and the agent's ledger are two views of the same cycles. The agent
+  // writes what it believed when it answered; the collector writes what the chains
+  // emitted afterwards. The event's topic0 lives only in the chain record, because only
+  // the collector matched the log by topic in the first place — so the verdict is read
+  // from there, and the agent's copy is the fallback.
+  const chainByCycle = new Map(chainCycles.map((record) => [record.cycleId, record]));
 
   const chainSummary = {
     cycles: chainCycles.length,
@@ -93,6 +100,10 @@ export default async function CyclesPage() {
                 cycle.chain.rebalance?.lpShareBps ??
                 cycle.proposal.expectedLpShareBps;
               const model = cycle.proposal.modelAllocationBps;
+              const chainRecord = chainByCycle.get(cycle.cycleId);
+              const eventName =
+                verdictEventName(chainRecord ?? {}) ?? verdictEventName(cycle.chain);
+              const topic = verdictTopic(chainRecord ?? {}) ?? verdictTopic(cycle.chain);
               return (
                 <Panel
                   key={cycle.cycleId}
@@ -171,8 +182,16 @@ export default async function CyclesPage() {
                             ) : (
                               "—"
                             )}
-                            {verdictEventName(cycle.chain) ? (
-                              <div className="small faint">{verdictEventName(cycle.chain)}</div>
+                            {eventName ? (
+                              <div className="small faint">
+                                {eventName}
+                                {topic ? (
+                                  <>
+                                    <br />
+                                    topic0 {topic.slice(0, 10)}…
+                                  </>
+                                ) : null}
+                              </div>
                             ) : null}
                           </td>
                           <td className="eyebrow">rebalance</td>

@@ -314,6 +314,7 @@ def build_cycles(
                 "evaluatedAt": values[5],
                 "blockNumber": log.block_number,
                 "txHash": log.transaction_hash,
+                "topic": log.topics[0],
             }
         elif topic == PROPOSAL_CLAMPED_TOPIC:
             values = decode_uints(log.data, 3)
@@ -324,6 +325,7 @@ def build_cycles(
                 "clampNames": decode_flags(values[2], CLAMP_NAMES),
                 "blockNumber": log.block_number,
                 "txHash": log.transaction_hash,
+                "topic": log.topics[0],
             }
         elif topic == PROPOSAL_REJECTED_TOPIC:
             reason = decode_uints(log.data, 1)[0]
@@ -333,6 +335,7 @@ def build_cycles(
                 "proposer": decode_address_at(log.data, 1),
                 "blockNumber": log.block_number,
                 "txHash": log.transaction_hash,
+                "topic": log.topics[0],
             }
         elif topic == NO_TRADE_TOPIC:
             values = decode_uints(log.data, 3)
