@@ -155,7 +155,7 @@ economics (measured, and negative against the do-nothing baseline).**
 
 | Claim | Label | Evidence | Confidence |
 | --- | --- | --- | --- |
-| The loop runs end to end on two chains, and every leg has a transaction hash | **verified** | `docs/EVIDENCE.md`; `bash scripts/verify-deployment.sh` passes 30 checks against the live deployment | high |
+| The loop runs end to end on two chains, and every leg has a transaction hash | **verified** | `docs/EVIDENCE.md`; `bash scripts/verify-deployment.sh` passes 31 checks against the live deployment | high |
 | The contract clamps, refuses, vetoes and exits on its own | **verified** | the generated on-chain record in `docs/CLAIMS.md`; 55 Foundry tests | high |
 | The deployed runtime is the committed artifact | **verified** | `scripts/verify-bytecode.py`: identical at every byte outside the immutable address sites | high |
 | Helm beats `best rate now` by 20.70 points out of sample, in 4 of 4 disjoint windows | **verified** | `agent/models/metrics.json`, reproduced by `python -m helm_agent.train`; `docs/BENCHMARK.md` | high |

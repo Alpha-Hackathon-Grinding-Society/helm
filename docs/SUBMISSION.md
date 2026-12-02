@@ -116,8 +116,9 @@ window, and it does so in each of the four consecutive disjoint windows the eval
 region was split into.
 That is not the whole result.
 Helm loses to all lending by 5.15 points.
-Helm's 226 trades cost $3,793 in rebalance cost, and that is most of the 1.72 points
-it wins against static 50/50.
+Helm's 226 trades cost $3,793 in rebalance cost, which is more than twice the 1.72 points
+it wins against static 50/50: the allocation itself earned that cost back before the net
+margin was left over.
 The evaluated window is a falling market, so remaining in lending is the safer result on
 these rows.
 The contract's own economic veto, applied on top of the model's proposals, cost 0.86

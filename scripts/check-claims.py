@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Fail when a published count drifts away from the generated claims registry.
+
+`docs/CLAIMS.md` is generated from the artifacts. The prose that quotes it — README,
+JUDGES, the submission text, the scorecard and the status handoff — is written by hand,
+and hand-written counts go stale. This script reads the canonical values out of
+`docs/CLAIMS.md` and checks every number in a known count phrase against them.
+
+It is deliberately narrow: it checks the quantities that have actually drifted in review
+(cycles, full cycles, clamps, vetoes, refusals, rebalances, exits, unanswered cycles and
+test counts), not every digit in the repository. Historical v1 figures are exempt when
+the line says it is talking about v1, the previous deployment or the first run.
+
+Exit 0 when every phrase agrees with the registry, exit 1 with each disagreement.
+
+Usage:
+    scripts/check-claims.py
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REGISTRY = ROOT / "docs" / "CLAIMS.md"
+DOCS = [
+    ROOT / "README.md",
+    ROOT / "JUDGES.md",
+    ROOT / "STATUS.md",
+    ROOT / "docs" / "SUBMISSION.md",
+    ROOT / "docs" / "SCORING.md",
+    ROOT / "docs" / "EVENT-RULES.md",
+]
+
+EXEMPT = ("v1", "previous deployment", "first run", "historical", "17–24 Nov", "at the time")
+
+
+def registry_value(text: str, label: str) -> int:
+    match = re.search(
+        r"^\| " + re.escape(label) + r"[^|]*\| \*\*(\d+)\*\*", text, re.MULTILINE
+    )
+    if not match:
+        raise SystemExit(f"claims registry has no row for {label!r}")
+    return int(match.group(1))
+
+
+def main() -> int:
+    registry = REGISTRY.read_text()
+    canonical = {
+        "cycles": registry_value(registry, "Cycles opened on chain"),
+        "full": registry_value(registry, "Full cycles (opened → asked → proposed → judged → result)"),
+        "clamped": registry_value(registry, "Proposals clamped by the contract"),
+        "veto": registry_value(registry, "Proposals stopped by the economic veto"),
+        "refused": registry_value(registry, "Proposals refused before execution"),
+        "rebalanced": registry_value(registry, "Rebalances that moved funds"),
+        "exits": registry_value(registry, "Autonomous exits (contract acted with no proposal)"),
+        "unanswered": registry_value(registry, "Cycles written off unanswered"),
+        "answered": registry_value(registry, "Cycles the agent answered and logged"),
+        "foundry": registry_value(registry, "Foundry tests passing"),
+        "python": registry_value(registry, "Python tests passing"),
+        "dashboard": registry_value(registry, "Dashboard tests passing"),
+    }
+
+    # (pattern, {group name: canonical key}). Group names keep "248 of 317" unambiguous.
+    patterns = [
+        (r"(\d+) cycles opened", {"1": "cycles"}),
+        (r"\*\*(\d+) cycles\*\*", {"1": "cycles"}),
+        (r"current deployment contains (\d+) cycles", {"1": "cycles"}),
+        (r"(\d+) (?:complete|full) cycles", {"1": "full"}),
+        (r"\*\*(\d+) complete\*\*", {"1": "full"}),
+        (r"(\d+) proposals? clamped", {"1": "clamped"}),
+        (r"(\d+) proposals? stopped by the economic veto", {"1": "veto"}),
+        (r"(\d+) proposals? refused", {"1": "refused"}),
+        (r"(\d+) rebalances? that moved", {"1": "rebalanced"}),
+        (r"(?<!Cycle )\b(\d+) autonomous exits?", {"1": "exits"}),
+        (r"(?<!of )\b(\d+) cycles were written off", {"1": "unanswered"}),
+        (r"(?<!of )\b(\d+) cycles written off", {"1": "unanswered"}),
+        (r"\b(\d+) of (\d+) cycles were written off", {"1": "unanswered", "2": "cycles"}),
+        (r"answered \*\*(\d+) of (\d+)\*\* cycles", {"1": "answered", "2": "answered_open"}),
+        (r"completion rate is \*\*(\d+) of (\d+)", {"1": "answered", "2": "cycles"}),
+        (r"(\d+) Foundry tests", {"1": "foundry"}),
+        (r"(\d+) Python tests", {"1": "python"}),
+        (r"(\d+) dashboard tests", {"1": "dashboard"}),
+    ]
+    canonical["answered_open"] = canonical["cycles"] - canonical["unanswered"]
+
+    failures: list[str] = []
+    checked = 0
+    for path in DOCS:
+        try:
+            lines = path.read_text().splitlines()
+        except FileNotFoundError:
+            continue
+        for number, line in enumerate(lines, 1):
+            context = " ".join(lines[max(0, number - 3) : number])
+            if any(word in context for word in EXEMPT):
+                continue
+            for pattern, groups in patterns:
+                for match in re.finditer(pattern, line):
+                    for group, key in groups.items():
+                        found = int(match.group(int(group)))
+                        checked += 1
+                        if found != canonical[key]:
+                            failures.append(
+                                f"{path.relative_to(ROOT)}:{number}: {match.group(0)!r} says "
+                                f"{found}, registry {key} is {canonical[key]}"
+                            )
+
+    if failures:
+        for failure in failures:
+            print(failure, file=sys.stderr)
+        print(f"{len(failures)} drifted count(s) across {checked} checked phrases", file=sys.stderr)
+        return 1
+    print(f"{checked} count phrases agree with docs/CLAIMS.md")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

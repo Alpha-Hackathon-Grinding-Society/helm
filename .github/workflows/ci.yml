@@ -5,6 +5,10 @@ name: CI
 # Python suite includes the drift guards that compare the published numbers with
 # `agent/models/metrics.json`, so a doc that disagrees with the run fails here.
 #
+# One more job checks the other direction: `scripts/check-claims.py` compares the counts
+# quoted in the README, JUDGES, STATUS and the submission docs with the generated
+# `docs/CLAIMS.md`, so a count that was right yesterday cannot quietly go stale.
+#
 # Deliberately not included: `forge fmt --check` (the tree is not formatted to the
 # configured style, and reformatting every contract is a change nobody asked for) and
 # anything that needs an RPC or a key. CI proves the code, not the deployment; the live
@@ -78,3 +82,11 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  claims:
+    name: Claims
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Published counts agree with docs/CLAIMS.md
+        run: python3 scripts/check-claims.py

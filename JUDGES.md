@@ -28,16 +28,16 @@ bash scripts/verify-deployment.sh
 ```
 
 It reads the deployment record, then re-checks the live deployment from the two chains:
-bytecode, wiring, limits, the enforcer's mirror, the reserve, and every full cycle's
-transaction hashes. It exits non-zero on the first disagreement. Nothing is taken from the
+bytecode, wiring, limits, the enforcer's mirror, the reserve, and one decisive receipt for
+every full cycle. It exits non-zero if any check fails. Nothing is taken from the
 docs; the docs are what it checks against.
 
 The test suites are three commands:
 
 ```bash
 cd contracts && forge test          # 56 tests
-python -m pytest agent/tests        # 107 tests
-cd dashboard && npm test            # 9 tests
+cd agent && .venv/bin/python -m pytest tests   # 118 tests
+cd dashboard && npm test                        # 25 tests
 ```
 
 ## The ten-minute path

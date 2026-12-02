@@ -73,7 +73,8 @@ export async function GET() {
   // work, or is it bolted on?". The answer is a join: one cycleId, an origin request, an
   // agent proposal, the contract's evaluation, and the callback that moved the money. The
   // join itself is a tested pure function (`src/lib/integration.ts`); here it is read off
-  // the committed chain record. `scripts/verify-deployment.sh` re-reads the receipts.
+  // the committed chain record. `scripts/verify-deployment.sh` re-reads one decisive
+  // receipt per full cycle — the event that closed it — from the chain.
   const fullCycles = chainCycles.filter((cycle) => cycle.fullCycle);
   const legs = buildIntegrationLegs(chainCycles, deployment.agent).map((leg) =>
     leg.callback ? { ...leg, callback: { ...leg.callback, to: deployment.vault } } : leg,
@@ -117,7 +118,7 @@ export async function GET() {
           joinsComplete: legs.length - incompleteCycleIds.length,
           allJoinsComplete: incompleteCycleIds.length === 0,
           incompleteCycleIds,
-          scope: "structural join over the committed chain record; receipts are re-read by scripts/verify-deployment.sh",
+          scope: "structural join over the committed chain record; one decisive receipt per full cycle is re-read from the chain by scripts/verify-deployment.sh",
         },
       },
       deployment,

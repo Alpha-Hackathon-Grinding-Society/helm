@@ -185,10 +185,10 @@ export default async function OverviewPage() {
               <dd>
                 {bpsPct(vault.currentLpShareBps)} / {bpsPct(10000 - vault.currentLpShareBps)}
               </dd>
-              <dt>Cycles requested</dt>
-              <dd>{vault.lastRequestedCycleId}</dd>
-              <dt>Cycles acted on</dt>
-              <dd>{vault.lastExecutedCycleId}</dd>
+              <dt>Last cycle requested</dt>
+              <dd>#{vault.lastRequestedCycleId}</dd>
+              <dt>Last cycle enforced</dt>
+              <dd>#{vault.lastExecutedCycleId}</dd>
               <dt>Vault</dt>
               <dd>
                 <StatusDot state={vault.paused ? "bad" : "live"}>

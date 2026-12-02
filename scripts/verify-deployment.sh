@@ -15,7 +15,8 @@
 #      subscribed to the cron topic the deployment record names;
 #   7. the on-chain record contains the evidence the README points at:
 #      at least ten full cycles, a clamped proposal, an economic veto, a rebalance that
-#      moved funds, and an autonomous exit.
+#      moved funds, an autonomous exit, and a decisive receipt for every full cycle
+#      re-read from the chain with status 0x1 at the recorded block.
 #
 # Usage: scripts/verify-deployment.sh
 set -uo pipefail
@@ -346,6 +347,14 @@ PY
   [[ "${EXITS:-0}" -ge 1 ]] \
     && pass "$EXITS autonomous exits" \
     || fail "no autonomous exit on chain"
+
+  # `/proof.json` says the gate re-reads the receipts; this is where it does it. One
+  # decisive receipt per full cycle, straight from the chain, status and block checked.
+  if RECEIPTS=$("$PYTHON" "$ROOT/scripts/verify-receipts.py" 2>&1); then
+    pass "receipts re-read: $RECEIPTS"
+  else
+    fail "the decisive receipts did not all confirm" "$(echo "$RECEIPTS" | head -1)"
+  fi
 fi
 
 printf '\n'

@@ -1,7 +1,7 @@
 # Helm — build status
 
-Last updated: **2026-12-02 02:45 UTC** (evidence refreshed to 317 cycles; three measured
-economic vetoes on chain; final judge run and submission are the remaining steps).
+Last updated: **2026-12-02 04:50 UTC** (the judge's 14 defects fixed; receipt re-read added
+to the live gate; final judge re-run and submission are the remaining steps).
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -11,14 +11,14 @@ Usefulness, Craft (1–5 each, equal weight).
 
 | | |
 | --- | --- |
-| Code revision | `86c041d` plus the 317-cycle evidence and doc refresh in the working tree |
+| Code revision | `47995aa` plus the judge-defect fixes in the working tree |
 | Tests | **56 Foundry**, **118 Python**, **25 dashboard**; `tsc --noEmit` clean |
-| Live gate | `bash scripts/verify-deployment.sh` → **30 checks, all passed**, exit 0 (2026-12-02) |
+| Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0 (2026-12-02) |
 | On-chain record | **317 cycles**, 68 full, 64 clamped, **9 economic vetoes** (3 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 02:40 UTC**, Base blocks 64,567,757–66,285,207, Lasna 9,425,109–9,741,649; `stale: false` |
 | Video | `docs/helm-demo.mp4`, **167.36 s**, 1280×720 H.264, sha256 `37cd6807…ea08`, live and hash-matched |
-| Independent judge | **12/20** on the 2026-12-01 run (Execution 3, Integration 4, Usefulness 2, Craft 3); final run pending |
-| Agent | systemd unit active; process up since **2026-11-30 12:17:42 UTC** (over 38 h) |
+| Independent judge | **15/20** on `03ba9bb` (Execution 4, Integration 5, Usefulness 3, Craft 3); the 14 defects it found are fixed, re-run pending |
+| Agent | systemd unit active; process up since **2026-11-30 12:17:42 UTC** (over 39 h) |
 
 ## Steps
 
@@ -30,7 +30,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 3 | Enforcer mirror: C5, H5 (+H4) | done | `5f7ee0b` | 3 behaviour-only tests fail on the parent and pass now |
 | 4 | Mock lending interest: C8 | done | `b3aa7f2` | both interest tests fail on the parent and pass now |
 | 5 | Keys: C10 (new v2 deployer/agent) | done | `754815f` | key store at `~/.helm/keys`; nothing secret in the tree |
-| 6 | Redeploy v2 (vault, enforcer, Lasna reactive) | done | `fd79915`, `b2e6ed4` | 21/21 chain checks at the time; 30 now |
+| 6 | Redeploy v2 (vault, enforcer, Lasna reactive) | done | `fd79915`, `b2e6ed4` | 21/21 chain checks at the time; 31 now |
 | 7 | Restart agent + watchdog against v2 | done | `6fafcc6` | now owned by `helm-agent.service`, not a terminal |
 | 8 | Honesty: C9, H10–H12, evidence at HEAD | done | `f92efeb`, `a40b45a`, `19195fc`, `3cbd702`, `feea2ce`, `fca190f`, `08a67a3`, `ce00f7b` | scenario registry; evidence regenerated at HEAD with block ranges |
 | 9 | Dashboard: stale/scripted labels, one source of truth | done | `973c688` | live at <https://helm-dashboard-six.vercel.app> |
@@ -38,7 +38,8 @@ Usefulness, Craft (1–5 each, equal weight).
 | 11 | Remaining Medium/Low audit items | partial | `8565eb5` | partial history-sync progress; still the cause of several unanswered windows |
 | 12 | Steward-derived: judge path, integration proof, clamp fuzz, CI, outage causes, security note | done | `cf525a1`, `48b6eaf`, `022ad36`, `c6d5eb4`, `5921521`, `28f04b0` | 56 Foundry / 107 Python / 15 dashboard at the time |
 | 13 | v2 demo, snapshot freshness, measured veto | done | `d51a0e0`, `86c041d` | 167.36 s video; `stale:false`; cycles 307/308/317 measured vetoes |
-| 14 | Refresh to 317 cycles; label the 309–316 RPC window | **done, uncommitted** | — | 13 windows, 8 diagnosed; three measured vetoes verified on archive state |
+| 14 | Refresh to 317 cycles; label the 309–316 RPC window | done | `03ba9bb` | 13 windows, 8 diagnosed; three measured vetoes verified on archive state |
+| 15 | Fix the judge's 14 defects: receipt re-read, dashboard labels, claims drift guard | **done, uncommitted** | — | 68/68 receipts re-read by the gate (31 checks); 35 count phrases guarded |
 
 ### Step 13–14, in detail
 
@@ -72,13 +73,38 @@ Usefulness, Craft (1–5 each, equal weight).
   metrics file records `$0.00` because that strategy never rebalances. The row now reads
   `$0` with a dated correction note.
 
+### Step 15, in detail
+
+- **The gate re-reads the receipts.** `scripts/verify-receipts.py` takes the event that
+  closed each full cycle — the vault's rebalance or no-trade, or the enforcer's refusal —
+  fetches the receipt over JSON-RPC, and checks `status == 0x1` and the recorded block.
+  `scripts/verify-deployment.sh` runs it as check 31: **68/68 receipts confirmed** on
+  2026-12-02.
+- **The dashboard counters now describe the chain.** "Cycles acted on" was a cycle id
+  rendered under a count label; it is now "Last cycle enforced" with a `#`. The `/cycles`
+  badge reads `64 proposals clamped on chain` from the chain record instead of counting
+  only the agent ledger's executed clamps (`1`).
+- **A refused proposal shows no clamp mask.** Cycle 19 is refused with `STALE`; the card
+  fell back to the proposal's expected mask `17`. It now shows `—`.
+- **`scripts/check-claims.py` guards the counts.** CI's new `claims` job compares the
+  cycles, full cycles, clamps, vetoes, refusals, rebalances, exits, expiries and test
+  counts quoted in README, JUDGES, STATUS, SUBMISSION, SCORING and EVENT-RULES with the
+  generated registry. 35 phrases pass; a stale count fails the job.
+- **The wording defects are fixed**: the video paragraph says v2, the MAE is 41.89%,
+  "four moves" is 26 with the 22 swaps as their own row, the 68-cycle breakdown is
+  63/4/1, the test counts are 56/118/25, the receipt and "first disagreement" claims are
+  accurate, the $3,793 cost is stated as more than the 1.72-point win, and the claims
+  registry no longer claims to hold every number.
+
 ## The live record
 
 The committed evidence snapshot (`agent/ledger/chain-events.jsonl`, rendered in
 `docs/EVIDENCE.md`) contains:
 
 - **317 cycles opened** on Reactive Lasna, **68 complete** (opened → asked → proposed →
-  judged → result), of which 63 were carried out and 5 refused by rule.
+  judged → result): 63 no-trade, 4 refused by rule, 1 rebalanced. Five rejection events
+  are recorded; the fifth is a second proposal on the already-spent cycle 5, so it is not
+  a fifth complete cycle.
 - **64 proposals clamped** by the contract; **9 stopped by the economic veto** (cycle 1
   unmeasured; 307, 308 and 317 measured); **5 refused before execution**.
 - **2 rebalances moved funds**, 1 of them opened a liquidity position; **1 autonomous
@@ -123,12 +149,18 @@ appears.
 ## Judge
 
 - Run #1 (after Step 3): 14/20 — Execution 5, Integration 5, Usefulness 2, Craft 2.
-- Run #2 (2026-12-01): **12/20** — Execution 3, Integration 4, Usefulness 2, Craft 3 —
-  `docs/judge-report.md`. Ranked weaknesses: freshness of the proof bundle, the unanswered
-  cycles, the negative economics against all-lending, and the silent demo.
-- The final run is launched against the public revision after the 317-cycle refresh is
-  pushed. The previous judge subagent timed out before writing anything; nothing from that
-  attempt is used.
+- Run #2 (2026-12-01): 12/20 — Execution 3, Integration 4, Usefulness 2, Craft 3.
+- Run #3 (2026-12-02, public `03ba9bb`): **15/20** — Execution 4, Integration 5,
+  Usefulness 3, Craft 3. It verified six receipts, reproduced the backtest field for field
+  in 4m37s, and found **14 factual or stale defects**: the v1 video paragraph, a 41.13%
+  MAE, "four moves" against 26, a 68-cycle breakdown that did not add up, stale test and
+  check counts, the "first disagreement" and receipt-provenance claims, three dashboard
+  labels, the $3,793 comparison, and the overbroad claims provenance. The report is
+  committed at `47995aa` so it remains the audit of the revision it saw.
+- Every one of the 14 is fixed in Step 15. The material one: the gate now re-reads a
+  decisive receipt for every full cycle (68/68, status `0x1`, block match), so
+  `/proof.json`'s provenance sentence is true rather than aspirational.
+- The final run is launched against the public revision after this commit is pushed.
 
 ## Next action
 

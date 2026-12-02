@@ -42,7 +42,9 @@ export default async function CyclesPage() {
     loadChainCycles(),
     loadScenarios(),
   ]);
-  const clampedCount = cycles.filter((c) => outcomeOf(c).kind === "clamp").length;
+  // The chain record is the authority on proposals clamped: it contains every proposal
+  // the contract judged, not only the ones the agent logged. The agent-ledger copy is
+  // shown per cycle below, where it belongs.
 
   // The chain record and the agent's ledger are two views of the same cycles. The agent
   // writes what it believed when it answered; the collector writes what the chains
@@ -71,8 +73,8 @@ export default async function CyclesPage() {
           <h1 style={{ fontSize: 22 }}>Cycle log</h1>
         </div>
         <div className="row">
-          <Badge kind="plain">{cycles.length} cycles</Badge>
-          <Badge kind="clamp">{clampedCount} clamped</Badge>
+          <Badge kind="plain">{cycles.length} answered by the agent</Badge>
+          <Badge kind="clamp">{chainSummary.clamped} proposals clamped on chain</Badge>
           <a className="button" href="/proof.json">
             Machine-readable
           </a>
@@ -142,7 +144,10 @@ export default async function CyclesPage() {
                         <tr>
                           <td className="eyebrow">clamp mask</td>
                           <td className="num">
-                            {cycle.chain.evaluated?.clampMask ?? cycle.proposal.expectedClampMask}
+                            {cycle.chain.rejected
+                              ? "—"
+                              : (cycle.chain.evaluated?.clampMask ??
+                                cycle.proposal.expectedClampMask)}
                           </td>
                           <td className="eyebrow">reasons</td>
                           <td colSpan={3} className="small dim">
