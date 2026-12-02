@@ -13,7 +13,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | | |
 | --- | --- |
 | Code revision | `230d445` (includes judge #5 fixes at `bb053c6` and the history-sync deadline at `e8edb37`) plus this STATUS commit |
-| Tests | **56 Foundry**, **120 Python**, **33 dashboard**; `tsc --noEmit` clean; clean-clone Python **120 passed** after `forge build` and `uv sync --extra dev` |
+| Tests | **56 Foundry**, **120 Python**, **36 dashboard**; `tsc --noEmit` clean; clean-clone Python **120 passed** after `forge build` and `uv sync --extra dev` |
 | Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-02 10:48 UTC, against this change set) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
@@ -44,6 +44,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 16 | Refresh evidence to 322 cycles and redeploy the dashboard | done | `d0288b8` | 322/73/69/14 on `/proof.json`; live video hash matches |
 | 17 | Fix judge #4's 11 defects; scope published counts to the chain snapshot; re-record the demo | done | `ac97f3c` | 33 dashboard tests; cycle 19 shows `—` for enforced; 128.28 s video hash-matched; the claims guard passes |
 | 18 | Fix judge #5's repository defects: snapshot age, verdict transaction, count guard, recording caption | done | `bb053c6`, `230d445` | 56 Foundry / 120 Python / 33 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
+| 19 | Home page "answered" ratio from one source: 73 of 322 in the committed record, not 73 over the live cycle id; redeploy the dashboard | done | this commit | 56 Foundry / 120 Python / 36 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
 
 ### Step 13–14, in detail
 

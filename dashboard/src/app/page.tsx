@@ -7,6 +7,7 @@ import {
   loadScenarios,
   ledgerFreshness,
   evidenceFreshness,
+  answeredInRecord,
   loadChainSnapshotMeta,
   scenarioForChainCycle,
   scenarioLabel,
@@ -92,6 +93,10 @@ export default async function OverviewPage() {
   const clampedOnChain = chainCycles.filter(
     (cycle) => cycle.evaluated && cycle.evaluated.clampMask !== 0,
   ).length;
+  // Answered and opened from the same committed record, collected at the same moment.
+  // The live enforcer's cycle id is shown in the "Right now" panel, never as this
+  // ratio's denominator.
+  const answered = answeredInRecord(chainCycles);
   const lastJudgedCycleId = chainCycles.reduce(
     (last, cycle) => (cycle.evaluated ? Math.max(last, cycle.cycleId) : last),
     0,
@@ -307,11 +312,11 @@ export default async function OverviewPage() {
           />
           <Stat
             label="Cycles the agent answered"
-            value={cycles.length}
+            value={answered.answered}
             note={
-              reactive
-                ? `of ${reactive.cycleId} opened on chain`
-                : `ledger ${deployment.ledger.split("/").pop()}`
+              answered.opened > 0
+                ? `of ${answered.opened} opened, committed chain record to cycle ${answered.newestCycleId}`
+                : "no committed chain record"
             }
           />
           <Stat

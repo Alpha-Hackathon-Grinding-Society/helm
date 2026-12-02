@@ -38,6 +38,8 @@ const {
   ledgerFreshness,
   evidenceFreshness,
   loadCycles,
+  loadChainCycles,
+  answeredInRecord,
   scenarioForHash,
   scenarioForChainCycle,
   scenarioLabel,
@@ -120,6 +122,51 @@ test("the published cycle list stops at the chain snapshot", async () => {
       `cycle ${cycle.cycleId} is newer than the chain snapshot but still in the published list`,
     );
   }
+});
+
+// Judge-facing regression: the home page printed "73 of 348 opened on chain", dividing
+// the committed snapshot's answered count (cycles 1–322) by the live enforcer's cycle id.
+test("the answered ratio takes both numbers from the committed chain record", () => {
+  assert.equal(typeof answeredInRecord, "function", "answeredInRecord is missing");
+
+  // Five cycles in the record, two answered. The live chain being at cycle 9 must not
+  // change either number: the function is not even given it.
+  const record = [
+    { cycleId: 1, posted: { txHash: "0x1" } },
+    { cycleId: 2, posted: null },
+    { cycleId: 3, posted: null },
+    { cycleId: 4, posted: { txHash: "0x4" } },
+    { cycleId: 5 },
+  ];
+  assert.deepEqual(answeredInRecord(record), { answered: 2, opened: 5, newestCycleId: 5 });
+  assert.deepEqual(answeredInRecord([]), { answered: 0, opened: 0, newestCycleId: null });
+});
+
+test("the committed record's answered count matches the published cycle list", async () => {
+  const chainCycles = await loadChainCycles();
+  const cycles = await loadCycles(liveRecord());
+  const ratio = answeredInRecord(chainCycles);
+  assert.equal(
+    ratio.answered,
+    cycles.length,
+    "the chain record and the published ledger disagree about how many cycles were answered",
+  );
+  assert.equal(ratio.opened, chainCycles.length);
+  assert.ok(ratio.answered <= ratio.opened, "more cycles answered than opened");
+  assert.equal(ratio.newestCycleId, chainCycles[chainCycles.length - 1].cycleId);
+});
+
+test("the home page's answered stat never divides by the live cycle id", () => {
+  const source = readFileSync(path.join(APP_ROOT, "src", "app", "page.tsx"), "utf8");
+  const start = source.indexOf('label="Cycles the agent answered"');
+  assert.ok(start > 0, "the answered stat is missing from the home page");
+  const block = source.slice(start, source.indexOf("/>", start));
+  assert.ok(
+    !/reactive\.|snapshot\.|vault\.|\.cycleId\b/.test(block),
+    "the answered stat reads a live value; both numbers must come from the committed record",
+  );
+  assert.match(block, /answered\.answered/);
+  assert.match(block, /answered\.opened/);
 });
 
 test("freshness is measured in seconds, not in milliseconds", () => {

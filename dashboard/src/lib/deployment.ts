@@ -623,6 +623,30 @@ export function evidenceFreshness(
   };
 }
 
+/**
+ * How many cycles the agent answered, out of how many the enforcer opened, both read
+ * from the committed chain record.
+ *
+ * The home page used to divide the snapshot's answered count by the live enforcer's
+ * cycle id, so a record collected at cycle 322 was printed as "73 of 348 opened on
+ * chain" — a numerator from one moment over a denominator from another, and an answer
+ * rate that fell every 17 minutes the page was not redeployed. Both numbers now come
+ * from the same file, collected at the same moment: a cycle counts as answered when
+ * the chain recorded a proposal for it, and as opened when the record holds it at all.
+ */
+export function answeredInRecord(chainCycles: ChainCycle[]): {
+  answered: number;
+  opened: number;
+  newestCycleId: number | null;
+} {
+  const answered = chainCycles.filter((cycle) => Boolean(cycle.posted)).length;
+  const newestCycleId = chainCycles.reduce<number | null>(
+    (max, cycle) => (max == null || cycle.cycleId > max ? cycle.cycleId : max),
+    null,
+  );
+  return { answered, opened: chainCycles.length, newestCycleId };
+}
+
 export type StrategyMetrics = {
   name: string;
   total_return: number;
