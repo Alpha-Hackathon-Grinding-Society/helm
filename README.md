@@ -28,7 +28,7 @@ judged on and what this entry does not hide. The machine-readable bundle is
 | Vault (Base Sepolia, chain 84532) | [`0x4211cCccaC705Cb185B19669D626Fd2f93122E98`](https://sepolia.basescan.org/address/0x4211cCccaC705Cb185B19669D626Fd2f93122E98) |
 | Agent (proposals only; holds no funds) | [`0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682`](https://sepolia.basescan.org/address/0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682) |
 | Live dashboard | <https://helm-dashboard-six.vercel.app> |
-| Demo video (2 min 47 s, v2 run) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
+| Demo video (2 min 08 s, v2 run) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
 | Repository | <https://github.com/Alpha-Hackathon-Grinding-Society/helm> |
 | Historical first run (v1, 17–25 Nov 2026) | [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) |
 | Licence | MIT |
@@ -55,8 +55,8 @@ argument carried by title cards and the interface; the committed file is
 
 The committed recording is of the **v2** run: the live dashboard, Cycle 7 clamped on chain
 from 9669 to 4000 bps with the `ProposalClamped` topic, Cycle 19 refused as `STALE`, and
-both plain-English explanations. It is 167.36 s, silent, 1280×720 H.264, sha256
-`37cd6807…ea08`.
+both plain-English explanations. It is 128.28 s, silent, 1280×720 H.264, sha256
+`88ea643b…cc64`.
 
 ---
 
@@ -152,7 +152,7 @@ The agent's own proposal for cycle 5 was judged normally.
 | Rebalances that moved funds | **2** (1 of them opened a liquidity position) |
 | Autonomous exits, with no proposal involved | **1** |
 | Cycles written off unanswered | **248**, in thirteen windows (eight with a recorded cause, five not yet diagnosed) |
-| Open → proposal, median | **56 s** |
+| Open → proposal, median | **55 s** |
 | Open → enforced, median / worst | **53 s** / **470 s** |
 
 The complete table, every cycle with every hash, is in
@@ -161,9 +161,11 @@ is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl). The 
 record names the agent's ledger, so the generator and the agent cannot disagree about which
 file is the run's record.
 
-The 248 written-off cycles are not hidden and they are not one number: thirteen windows, each
-with its cause recorded in [`deployments/outages.json`](deployments/outages.json) and
-rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Two windows are this build's own history-sync and catch-up problem (fixed in `8565eb5`), two are host DNS outages, one is a host restart,
+The 248 written-off cycles are not hidden and they are not one number: thirteen windows. Eight
+have their cause recorded in [`deployments/outages.json`](deployments/outages.json) and all
+thirteen are rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Two of the diagnosed
+windows are this build's own history-sync and catch-up problem (fixed in `8565eb5`), two are
+host DNS outages, one is a host restart,
 one is the agent still reconciling the previous cycle, one is a supervisor killed with
 its starting terminal (fixed by the systemd unit), and one is a run of Base Sepolia RPC TLS
 handshake timeouts on 1–2 December. The other five windows are listed as undiagnosed rather
@@ -373,7 +375,10 @@ bash scripts/reproduce-backtest.sh
 
 That script extracts the snapshot from commit `905be61`, checks its sha256
 (`95a990822282c84e2508c8d28e31daa0a6cdd579d4ae866b5c496e65f2920dfa`), re-runs the training
-and the backtest, and writes `agent/models/metrics.json` and `docs/BENCHMARK.md`. A test in
+and the backtest, and compares the fresh metrics with the committed ones field by field. By
+default it writes its outputs to a temporary directory and leaves the repository untouched;
+`--write-repo` is the flag that would rewrite `agent/models/metrics.json` and
+`docs/BENCHMARK.md`, and it never overwrites the committed model weights. A test in
 the Python suite checks that the table above still matches `agent/models/metrics.json`, so
 this README cannot drift away from the run it quotes.
 
@@ -502,13 +507,14 @@ cat docs/EVIDENCE.md   # every cycle, every transaction hash, read off both chai
 bash scripts/verify-deployment.sh
 ```
 
-Thirty checks: the addresses have code on the right chain, the enforcer points at the
+Thirty-one checks: the addresses have code on the right chain, the enforcer points at the
 right vault, pools and agent, the vault's envelope and the enforcer's envelope agree, the
 enforcer's lending-rate mirror matches the pool it reads from, the deployed runtime is the
 committed Foundry artifact byte for byte outside the immutable addresses the constructor
 baked in, the vault can pay for its callbacks, the enforcer owes the Reactive network
 nothing and has lREACT left, and the on-chain record holds the evidence this README points
-at. It exits non-zero if any of that is untrue.
+at — including a decisive receipt re-read from the chain for every full cycle, with its
+status and block checked. It exits non-zero if any of that is untrue.
 
 ### Run the tests
 

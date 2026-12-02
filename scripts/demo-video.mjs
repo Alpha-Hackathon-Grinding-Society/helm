@@ -88,6 +88,19 @@ const cycles = readFileSync(path.join(ROOT, "agent", "ledger", "chain-events.jso
   .filter((record) => typeof record.cycleId === "number")
   .sort((a, b) => a.cycleId - b.cycleId);
 
+/**
+ * When the committed chain record was collected. The closing card prints it, because a
+ * demo is a recording of one moment: without the date, a judge who compares the card
+ * with a later dashboard sees a cycle-count difference with no way to tell whether the
+ * video is wrong or simply older.
+ */
+const recordMeta = readFileSync(path.join(ROOT, "agent", "ledger", "chain-events.jsonl"), "utf8")
+  .split("\n")
+  .filter((line) => line.trim())
+  .map((line) => JSON.parse(line))
+  .find((record) => record._meta);
+const snapshotAt = recordMeta?._meta?.generatedAt ?? null;
+
 const pct = (bps) => `${(bps / 100).toFixed(2)}%`;
 
 /**
@@ -203,8 +216,8 @@ const CARDS = [
     eyebrow: "4 · Live dashboard",
     title: "Read it off the chain, cycle by cycle.",
     lines: [
-      `Cycle ${refusedCycle.cycleId} refused as ${refusedCycle.rejected.reasonNames.join(", ")}. Cycle ${clampCycle.cycleId} clamped, then executed.`,
-      "The cycle page shows the model's number, the contract's number, every clamp bit, the verdict transaction and the plain-English explanation.",
+      `Cycle ${refusedCycle.cycleId} refused as ${refusedCycle.rejected.reasonNames.join(", ")} — no number was enforced and no funds moved. Cycle ${clampCycle.cycleId} clamped, then executed.`,
+      "The cycle page shows the model's number, the number the contract enforced when it judged one, the clamp bits, the verdict transaction and the plain-English explanation.",
     ],
   },
   {
@@ -212,6 +225,9 @@ const CARDS = [
     title: "The model proposes. The contract decides.",
     lines: [
       `${counts.opened} cycles on chain: ${counts.full} complete, ${counts.clamped} clamped, ${counts.refused} refused, ${counts.exits} autonomous exit.`,
+      snapshotAt
+        ? `Counted from both chains at ${snapshotAt.replace("T", " ").replace("+00:00", " UTC")}.`
+        : "Counted from both chains at the time of this recording.",
       "github.com/Alpha-Hackathon-Grinding-Society/helm",
       "helm-dashboard-six.vercel.app",
     ],

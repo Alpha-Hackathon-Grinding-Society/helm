@@ -223,17 +223,46 @@ export async function loadCycles(deployment: Deployment): Promise<Cycle[]> {
   } catch {
     return [];
   }
+  // The chain record is a committed snapshot; the agent's ledger keeps growing after it.
+  // A row newer than the snapshot has no chain-verified verdict yet, so it is not shown:
+  // otherwise the published dashboard would report an answered count that disagrees with
+  // the chain evidence beside it. The live chain panel says how far the snapshot is behind.
+  const chainIds = await chainCycleIds();
   const cycles: Cycle[] = [];
   for (const line of raw.split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     try {
-      cycles.push(JSON.parse(trimmed) as Cycle);
+      const cycle = JSON.parse(trimmed) as Cycle;
+      // An unreadable chain record is reported elsewhere; do not hide the whole ledger
+      // because the evidence file is missing.
+      if (chainIds === null || chainIds.has(cycle.cycleId)) cycles.push(cycle);
     } catch {
       // a partially written line is skipped rather than failing the whole page
     }
   }
   return cycles.sort((a, b) => a.cycleId - b.cycleId);
+}
+
+/** The cycle ids the committed chain record covers, or null when it cannot be read. */
+async function chainCycleIds(): Promise<Set<number> | null> {
+  try {
+    const raw = await readFile(CHAIN_EVENTS_PATH, "utf8");
+    const ids = new Set<number>();
+    for (const line of raw.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const record = JSON.parse(trimmed) as { cycleId?: unknown };
+        if (typeof record.cycleId === "number") ids.add(record.cycleId);
+      } catch {
+        // skip a malformed line; the record itself is verified elsewhere
+      }
+    }
+    return ids;
+  } catch {
+    return null;
+  }
 }
 
 /**

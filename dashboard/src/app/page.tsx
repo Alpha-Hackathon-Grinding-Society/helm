@@ -10,11 +10,10 @@ import {
   loadChainSnapshotMeta,
   scenarioForChainCycle,
   scenarioLabel,
-  type ChainCycle,
-  type Cycle,
   type Scenario,
 } from "@/lib/deployment";
 import { readChainStateWithTimeout } from "@/lib/chain";
+import { resolveVerdict, verdictOutcome } from "@/lib/verdict";
 import { SplitBar } from "@/components/split-bar";
 import {
   AddressLink,
@@ -32,20 +31,6 @@ import {
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-function outcomeOf(cycle: Cycle): { label: string; kind: "ok" | "clamp" | "veto" | "plain" } {
-  if (cycle.chain.rejected) return { label: "rejected", kind: "veto" };
-  if (cycle.chain.noTrade) return { label: "no trade", kind: "plain" };
-  if (cycle.chain.evaluated) {
-    const clamped =
-      cycle.chain.evaluated.modelLpShareBps !== cycle.chain.evaluated.finalLpShareBps ||
-      cycle.chain.evaluated.modelRangeWidthBps !== cycle.chain.evaluated.finalRangeWidthBps;
-    return clamped
-      ? { label: "clamped", kind: "clamp" }
-      : { label: "executed", kind: "ok" };
-  }
-  return { label: "posted", kind: "plain" };
-}
 
 /** Why the contract refused, in plain English. */
 const REFUSAL_PLAIN_ENGLISH: Record<string, string> = {
@@ -100,16 +85,29 @@ export default async function OverviewPage() {
   );
 
   const latest = cycles.length > 0 ? cycles[cycles.length - 1] : null;
-  const clampedCycles = cycles.filter((cycle) => {
-    const evaluated = cycle.chain.evaluated;
-    return (
-      evaluated &&
-      (evaluated.modelLpShareBps !== evaluated.finalLpShareBps ||
-        evaluated.modelRangeWidthBps !== evaluated.finalRangeWidthBps)
-    );
-  });
-  const executedCycles = cycles.filter((cycle) => cycle.chain.rebalance).length;
-  void executedCycles;
+  // The count of proposals the contract clamped comes from the chain record, not from
+  // the agent's ledger: the ledger is missing one evaluation the collector saw, and two
+  // pages of the same dashboard must not print two different totals. The chain record
+  // holds every proposal the contract judged.
+  const clampedOnChain = chainCycles.filter(
+    (cycle) => cycle.evaluated && cycle.evaluated.clampMask !== 0,
+  ).length;
+  const lastJudgedCycleId = chainCycles.reduce(
+    (last, cycle) => (cycle.evaluated ? Math.max(last, cycle.cycleId) : last),
+    0,
+  );
+  // The latest cycle, read from the chain record where the chain record has it. Only a
+  // number the chain emitted can be called "enforced", so the agent's expected value is
+  // never used as a fallback for a cycle the contract refused or has not judged yet.
+  const latestRecord = latest
+    ? chainCycles.find((cycle) => cycle.cycleId === latest.cycleId)
+    : undefined;
+  const chainByCycle = new Map(chainCycles.map((record) => [record.cycleId, record]));
+  const latestVerdict = latest ? resolveVerdict(latestRecord, latest.chain) : null;
+  const latestFinal = latestVerdict?.enforcedLpShareBps ?? null;
+  const latestOutcome = latestVerdict
+    ? verdictOutcome(latestVerdict, Boolean(latest?.chain.noTrade))
+    : null;
   const vault = snapshot.vault;
   const reactive = snapshot.reactive;
   const modelStrategy = metrics?.strategies.model;
@@ -187,7 +185,15 @@ export default async function OverviewPage() {
               </dd>
               <dt>Last cycle requested</dt>
               <dd>#{vault.lastRequestedCycleId}</dd>
-              <dt>Last cycle enforced</dt>
+              <dt>
+                Last proposal judged{" "}
+                <span className="faint">(committed chain record)</span>
+              </dt>
+              <dd>{lastJudgedCycleId > 0 ? `#${lastJudgedCycleId}` : "—"}</dd>
+              <dt>
+                Last vault execution{" "}
+                <span className="faint">(the last cycle that moved the position)</span>
+              </dt>
               <dd>#{vault.lastExecutedCycleId}</dd>
               <dt>Vault</dt>
               <dd>
@@ -308,7 +314,7 @@ export default async function OverviewPage() {
           />
           <Stat
             label="Clamped by contract"
-            value={clampedCycles.length}
+            value={clampedOnChain}
             note="model number changed on chain"
           />
         </div>
@@ -342,7 +348,7 @@ export default async function OverviewPage() {
           actions={
             latest ? (
               <>
-                <Badge kind={outcomeOf(latest).kind}>{outcomeOf(latest).label}</Badge>
+                <Badge kind={latestOutcome?.kind ?? "plain"}>{latestOutcome?.label ?? "—"}</Badge>
                 <TxLink
                   href=""
                   hash={latest.posted.txHash}
@@ -354,18 +360,30 @@ export default async function OverviewPage() {
         >
           {latest ? (
             <>
-              <SplitBar
-                modelLpShareBps={latest.proposal.modelAllocationBps}
-                finalLpShareBps={
-                  latest.chain.evaluated?.finalLpShareBps ??
-                  latest.chain.rebalance?.lpShareBps ??
-                  latest.proposal.expectedLpShareBps
-                }
-                minBps={vault?.limits.lpShareMinBps}
-                maxBps={vault?.limits.lpShareMaxBps}
-                showTicks
-                label={`Cycle ${latest.cycleId}`}
-              />
+              {latestVerdict?.refused ? (
+                <div className="note" style={{ marginTop: "var(--space-3)" }}>
+                  <strong>Refused before evaluation.</strong> The contract read the
+                  proposal and sent it back as{" "}
+                  <code>{latestVerdict.refusedNames.join(", ")}</code>. It never judged
+                  the number, so there is no enforced figure, no clamp mask and no funds
+                  moved.
+                </div>
+              ) : latestFinal == null ? (
+                <div className="note" style={{ marginTop: "var(--space-3)" }}>
+                  <strong>No verdict in the record.</strong> The proposal was posted, but
+                  the committed chain record holds no evaluation event for it, so there is
+                  no enforced figure to show.
+                </div>
+              ) : (
+                <SplitBar
+                  modelLpShareBps={latest.proposal.modelAllocationBps}
+                  finalLpShareBps={latestFinal}
+                  minBps={vault?.limits.lpShareMinBps}
+                  maxBps={vault?.limits.lpShareMaxBps}
+                  showTicks
+                  label={`Cycle ${latest.cycleId}`}
+                />
+              )}
               <div className="grid grid-3" style={{ marginTop: "var(--space-4)" }}>
                 <div>
                   <div className="eyebrow">model said</div>
@@ -376,11 +394,7 @@ export default async function OverviewPage() {
                 <div>
                   <div className="eyebrow">contract enforced</div>
                   <div className="num" style={{ fontSize: 18 }}>
-                    {bpsPct(
-                      latest.chain.evaluated?.finalLpShareBps ??
-                        latest.chain.rebalance?.lpShareBps ??
-                        latest.proposal.expectedLpShareBps,
-                    )}
+                    {latestFinal == null ? "—" : bpsPct(latestFinal)}
                   </div>
                 </div>
                 <div>
@@ -571,11 +585,13 @@ export default async function OverviewPage() {
                     .slice(-6)
                     .reverse()
                     .map((cycle) => {
-                      const outcome = outcomeOf(cycle);
-                      const final =
-                        cycle.chain.evaluated?.finalLpShareBps ??
-                        cycle.chain.rebalance?.lpShareBps ??
-                        cycle.proposal.expectedLpShareBps;
+                      // The same rule as the cycle page: the chain record is the
+                      // authority, and a refused proposal has no enforced number. The
+                      // agent's expected value is never printed as if the contract had
+                      // produced it.
+                      const verdict = resolveVerdict(chainByCycle.get(cycle.cycleId), cycle.chain);
+                      const outcome = verdictOutcome(verdict, Boolean(cycle.chain.noTrade));
+                      const final = verdict.enforcedLpShareBps;
                       const clamped = outcome.kind === "clamp";
                       return (
                         <tr key={cycle.cycleId} data-clamped={clamped ? "true" : "false"}>
@@ -584,11 +600,15 @@ export default async function OverviewPage() {
                             <Badge kind={outcome.kind}>{outcome.label}</Badge>
                           </td>
                           <td className="num">{bpsPct(cycle.proposal.modelAllocationBps)}</td>
-                          <td className="num">{bpsPct(final)}</td>
+                          <td className="num">{final == null ? "—" : bpsPct(final)}</td>
                           <td className="small dim">
-                            {cycle.proposal.expectedClampMaskName.length > 0
-                              ? cycle.proposal.expectedClampMaskName.join(", ")
-                              : "—"}
+                            {verdict.refused
+                              ? `refused: ${verdict.refusedNames.join(", ")}`
+                              : verdict.judged
+                                ? verdict.clampNames.join(", ") || "—"
+                                : cycle.proposal.expectedClampMaskName.length > 0
+                                  ? `expected: ${cycle.proposal.expectedClampMaskName.join(", ")}`
+                                  : "—"}
                           </td>
                           <td>
                             <TxLink

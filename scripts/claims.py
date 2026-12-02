@@ -15,7 +15,7 @@ Each row below is read out of the artifact it describes:
 | deployed addresses | `deployments/base-sepolia.json` |
 | compiler settings | `contracts/foundry.toml` |
 | test counts | the suites, run right now |
-| repository revision | `git rev-parse HEAD` |
+| the registry's own provenance | the SHA-256 of the files the rows were read from |
 
 Usage:
     scripts/claims.py [--out docs/CLAIMS.md] [--skip-tests]
@@ -23,6 +23,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -229,6 +230,20 @@ def resolve_ledger(deployment: dict, root: Path = ROOT) -> Path:
     return root / relative
 
 
+def file_digest(path: Path) -> str:
+    """The SHA-256 of a file, as the provenance of the rows read out of it.
+
+    A generated file cannot name the commit that contains it — that hash changes when the
+    file is committed — so the registry names the bytes it was computed from instead. A
+    reader can hash the same file and get the same answer, and a row that disagrees with
+    its artifact is visible.
+    """
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return "missing"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "docs" / "CLAIMS.md")
@@ -247,6 +262,13 @@ def main(argv: list[str] | None = None) -> int:
             "deployments/base-sepolia.json does not name its ledger; refusing to report 0 cycles"
         )
     ledger_rows = read_jsonl(resolve_ledger(deployment))
+    # The chain record is a committed snapshot; the agent's ledger keeps growing after it.
+    # Counting every live row would make this registry describe a later moment than the
+    # chain evidence it is paired with, and its answered total would disagree with the
+    # snapshot's full cycles. Keep the rows the chain record covers; newer answers belong
+    # to the next snapshot.
+    chain_ids = {row.get("cycleId") for row in chain_rows if isinstance(row.get("cycleId"), int)}
+    ledger_rows = [row for row in ledger_rows if row.get("cycleId") in chain_ids]
     scenarios = load_scenarios()
 
     foundry_toml = ""
@@ -274,11 +296,6 @@ def main(argv: list[str] | None = None) -> int:
 
     versions = toolchain_versions()
     versions["solc"] = artifact_compiler
-    revision_code, revision = run(["git", "rev-parse", "--verify", "HEAD"], cwd=ROOT)
-    if revision_code != 0:
-        revision = "not committed yet"
-    else:
-        revision = revision.strip()
 
     strategies = metrics.get("strategies", {})
     model = strategies.get("model", {})
@@ -346,11 +363,17 @@ def main(argv: list[str] | None = None) -> int:
         "A figure that is not measured here is not a claim this repository makes."
     )
     add("")
-    add(f"*Generated {utc(datetime.now(tz=timezone.utc).timestamp())} from revision `{revision}`.*")
+    add(
+        f"*Generated {utc(datetime.now(tz=timezone.utc).timestamp())}. The digests below are "
+        "the SHA-256 of the files the rows were read from, so a reader can check this "
+        "registry against the artifacts it describes.*"
+    )
     add("")
     add("| | |")
     add("| --- | --- |")
-    add(f"| Repository revision | `{revision}` |")
+    add(f"| Chain record digest (`agent/ledger/chain-events.jsonl`) | `{file_digest(ROOT / 'agent' / 'ledger' / 'chain-events.jsonl')}` |")
+    add(f"| Backtest metrics digest (`agent/models/metrics.json`) | `{file_digest(AGENT / 'models' / 'metrics.json')}` |")
+    add(f"| Deployment record digest (`deployments/base-sepolia.json`) | `{file_digest(ROOT / 'deployments' / 'base-sepolia.json')}` |")
     add(f"| Foundry | {versions['forge']} |")
     add(f"| solc | {versions['solc']} |")
     add(f"| Python | {versions['python']} |")

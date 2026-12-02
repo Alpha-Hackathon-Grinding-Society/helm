@@ -124,6 +124,11 @@ export async function GET() {
       deployment,
       live: snapshot,
       cycles: {
+        // The agent's own view: what it answered, and what it saw when it answered. The
+        // chain's view is in `onChain`. Each block says which record it is read from, and
+        // the published build is filtered to the committed chain snapshot's window so the
+        // answered count cannot describe a later moment than the evidence beside it.
+        scope: `agent ledger: ${deployment.ledger}, filtered to the cycles in the committed chain snapshot. Newer answers appear at the next collection; the chain-scoped counts are in onChain.`,
         count: cycles.length,
         clampedCount: clamped.length,
         executedCount: cycles.filter((cycle) => cycle.chain.rebalance).length,

@@ -37,6 +37,7 @@ const {
   ledgerPathFor,
   ledgerFreshness,
   evidenceFreshness,
+  loadCycles,
   scenarioForHash,
   scenarioForChainCycle,
   scenarioLabel,
@@ -99,6 +100,26 @@ test("the ledger's timestamps are Unix seconds and are rendered as dates", () =>
   const rendered = timeLabel(postedAt);
   assert.match(rendered, /^20\d\d-\d\d-\d\d \d\d:\d\d:\d\dZ$/);
   assert.ok(!rendered.startsWith("1970"), "a Unix-second timestamp rendered as 1970");
+});
+
+test("the published cycle list stops at the chain snapshot", async () => {
+  const record = liveRecord();
+  const chainRows = readJsonl(path.join(REPO_ROOT, "agent", "ledger", "chain-events.jsonl"));
+  const covered = new Set(
+    chainRows.filter((row: any) => typeof row.cycleId === "number").map((row: any) => row.cycleId),
+  );
+
+  const cycles = await loadCycles(record);
+  assert.ok(cycles.length > 0, "the published cycle list is empty");
+
+  // The live agent keeps appending after the snapshot is collected. A row newer than the
+  // chain record has no chain-verified verdict, so the published page must not count it.
+  for (const cycle of cycles) {
+    assert.ok(
+      covered.has(cycle.cycleId),
+      `cycle ${cycle.cycleId} is newer than the chain snapshot but still in the published list`,
+    );
+  }
 });
 
 test("freshness is measured in seconds, not in milliseconds", () => {

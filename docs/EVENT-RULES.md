@@ -64,7 +64,7 @@ Checked against the DoraHacks event page and the announcement, not against memor
 | Contract address(es) | Lasna enforcer `0xcc7F393dB71703D3E1124863fC57C9445F0De211`; Base Sepolia vault `0x4211cCccaC705Cb185B19669D626Fd2f93122E98`, token `0x741C2e0b…1922A4`, LP pool `0x18191E5e…23A832`, lending pool `0x7567278B…8E2caf` | `docs/DEPLOYMENTS.md` | ☑ |
 | Example transaction hash | cycle 7: Lasna `0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f` (ProposalClamped, 9669 → 4000 bps) → Base Sepolia `0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff` | `docs/EVIDENCE.md` | ☑ |
 | Explorer link | `https://lasna.reactscan.net/` and `https://sepolia.basescan.org/` | every row in `docs/EVIDENCE.md` | ☑ |
-| Video URL | `https://helm-dashboard-six.vercel.app/helm-demo.mp4` (2 min 47 s) | served by the same deployment, sha256 checked | ☑ |
+| Video URL | `https://helm-dashboard-six.vercel.app/helm-demo.mp4` (2 min 08 s) | served by the same deployment, sha256 checked | ☑ |
 | Builder profile URL | DoraHacks profile supplied by the owner | — | ☐ |
 | Required tool or platform project URL | Reactive docs: https://dev.reactive.network/ | — | ☑ |
 | Disclosures (funding, prior work, team) | built during the event; no sponsor funding; the mock pools are Helm's own; the AI in the loop is a local NumPy model, and an optional Claude explanation layer is paid through Kite Passport (cycle 795 carries the first recorded LLM explanation and its payment) | `docs/SUBMISSION.md`, `agent/ledger/cycles.jsonl` | ☑ |
@@ -100,7 +100,7 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | On-chain runtime keccak-256 and byte length | `docs/CLAIMS.md`, "Artifact identity" (generated) |
 | Comparison result | byte-identical outside the immutable sites for both contracts — `scripts/verify-bytecode.py`, run inside `scripts/verify-deployment.sh` (31 checks, exit 0, 2026-12-02) |
 | Deployment transaction and block | the explorers linked from `docs/DEPLOYMENTS.md`; the vault's creation block is 64,567,757 on Base Sepolia |
-| Test suite re-run against this configuration | 2026-12-02: 56 Foundry tests, 118 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
+| Test suite re-run against this configuration | 2026-12-02: 56 Foundry tests, 117 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
 | Verification script and its exit status against the live deployment | `bash scripts/verify-deployment.sh` → exit 0, 31 checks, 2026-12-02 |
 
 ## Headline claim enforcement
@@ -198,9 +198,9 @@ Status is one of: `testnet only` (exercised on Base Sepolia / Lasna), `unit test
 | A1 on-chain runtime equals committed artifact | **pass** | `scripts/verify-bytecode.py` for both `HelmReactive` and `HelmVault`: identical at every byte outside the immutable sites, and every site holds the expected address (2026-12-01) |
 | A2 verification script exits zero against live deployment | **pass** | `bash scripts/verify-deployment.sh` → 31 checks, all passed, exit 0 (2026-12-02) |
 | A3 one toolchain and configuration for test, build, deploy | **pass** | one `contracts/foundry.toml` (solc pinned by `svm`/Foundry, optimizer 200, cancun, no viaIR) used by `forge test`, `forge build` and `scripts/deploy.sh` |
-| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 118 Python tests + 25 dashboard tests re-run 2026-12-02; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
+| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 117 Python tests + 33 dashboard tests re-run 2026-12-02; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
 | A5 no required form field empty | **blocked on the owner** | two fields remain: the DoraHacks builder profile URL and the submitted revision (filled at submission time) |
-| A6 video public and shows the required build and transaction | **pass** | `https://helm-dashboard-six.vercel.app/helm-demo.mp4`, 167.36 s, unauthenticated 200, sha256 `37cd6807…` matches the committed `docs/helm-demo.mp4`; it shows the live dashboard, Cycle 7 clamped and executed, Cycle 19 refused as `STALE`, the `ProposalClamped` topic0 and the confirmed Base Sepolia callback |
+| A6 video public and shows the required build and transaction | **pass** | `https://helm-dashboard-six.vercel.app/helm-demo.mp4`, 128.28 s, unauthenticated 200, sha256 `88ea643b…` matches the committed `docs/helm-demo.mp4`; it shows the live dashboard, Cycle 7 clamped and executed, Cycle 19 refused as `STALE`, the `ProposalClamped` topic0 and the confirmed Base Sepolia callback |
 | A7 every headline claim enforced | **pass** | see the headline-claim table above; the agent-offline week is stated, not hidden |
 | A8 every value-moving branch has a test and a status | **pass** | see the branch table above; two owner branches are `unit test only` and say so |
 | A9 every factual number comes from the claims registry | **pass** | `docs/CLAIMS.md` regenerated by `scripts/claims.py` after the final evidence pass; README and submission counts are copied from it |

@@ -19,8 +19,8 @@ score with no artefact behind it is a guess, and this file exists to avoid exact
 The end score is the citable one, and the design decisions it rests on are in
 [`BRIEF.md`](BRIEF.md).
 
-**The independent judge scored the same build 12/20** (Execution 3, Integration 4,
-Usefulness 2, Craft 3); its report is [`judge-report.md`](judge-report.md). The self-score
+**The independent judge scored the same build 15/20** (Execution 4, Integration 5,
+Usefulness 3, Craft 3); its report is [`judge-report.md`](judge-report.md). The self-score
 below is the builder's reading of the same evidence and is not a prediction of the event's
 result. Where the two differ, the judge's lower score is the one to trust: it was produced
 without access to this file's reasoning, and its findings are specific. The self-score was
@@ -121,15 +121,15 @@ the dashboard, in the submission and here.
 | What the criterion asks for | Evidence |
 | --- | --- |
 | Readable code | Contracts are split into `HelmTypes`, `HelmReactive`, `HelmVault`, the mock pools and the token; the Python agent is split by concern (`model`, `features`, `policy`, `listener`, `chain`, `backtest`, `train`); the dashboard is two pages of components. |
-| A working demo | [The live dashboard](https://helm-dashboard-six.vercel.app) reads the chain on every request (`dynamic = "force-dynamic"`, no fixtures, no cache), and the video is a screen recording of it: [`helm-demo.mp4`](helm-demo.mp4), 2 min 47 s, under the three-minute limit. |
+| A working demo | [The live dashboard](https://helm-dashboard-six.vercel.app) reads the chain on every request (`dynamic = "force-dynamic"`, no fixtures, no cache), and the video is a screen recording of it: [`helm-demo.mp4`](helm-demo.mp4), 2 min 08 s, under the three-minute limit. |
 | Documentation someone else could follow | `README.md` follows the PRD's order; `docs/ARCHITECTURE.md`, `docs/DEPLOYMENTS.md`, `docs/BENCHMARK.md`, `docs/CLAIMS.md`, `docs/EVIDENCE.md`, `docs/SUBMISSION.md`, `docs/DEMO-SCRIPT.md`, `docs/BRIEF.md` and this file. |
-| Tests | 56 Foundry tests (36 on the reactive rules, 20 on the vault's money paths, including a fuzz test over the clamp), 118 Python tests over the model, the policy mirror, the chain decoders, the features, the backtest and the documentation drift guards, and 25 dashboard tests (data, integration join, verdict labels, freshness). |
+| Tests | 56 Foundry tests (36 on the reactive rules, 20 on the vault's money paths, including a fuzz test over the clamp), 117 Python tests over the model, the policy mirror, the chain decoders, the features, the backtest and the documentation drift guards, and 33 dashboard tests (data, integration join, verdict labels, freshness). |
 | Reproducibility | `python -m helm_agent.train` regenerates the backtest; `scripts/collect-evidence.py` regenerates the on-chain record; `scripts/claims.py` regenerates every number; `bash scripts/verify-deployment.sh` checks the live deployment. |
 | Licence | MIT, `LICENSE`. |
 
 **Why not 5.** The video is silent and has no narration, so a judge has to read it; the
 dashboard's operational envelope is set by a script rather than in the interface; and five
-of the twelve outage windows have no recorded cause, so the record says "undiagnosed"
+of the thirteen outage windows have no recorded cause, so the record says "undiagnosed"
 rather than inventing one. The code, the tests and the generated evidence do carry the
 build. The independent judge scored Craft 3/5, lower than this self-score; its specific
 objections are in the report.
@@ -149,7 +149,7 @@ Weights: Impact on the user 30 · Technical execution 20 · Innovation 15 · Dem
 | Impact on the user | 30 | **20** | The problem is real and the mechanism is enforced (`docs/BRIEF.md`, "the weakest part first"). The measured economics are negative against doing nothing: −4.96% against +0.19% (`docs/CLAIMS.md`). No user research, no payer, no demand test; the independent judge scored this criterion 2/5. |
 | Technical execution | 20 | **17** | Two chains, 73 complete cycles out of 322 opened in the live v2 run plus 171 of 807 in the documented v1 run, bytecode identity proven for both contracts (`scripts/verify-bytecode.py`), 31 live checks (`scripts/verify-deployment.sh`), 199 tests across three suites, and CI that runs all three on every push (`.github/workflows/ci.yml`). Three points off for the 248 cycles written off unanswered, a manual restart history before systemd, and no reorg-awareness. |
 | Innovation | 15 | **12** | The split — a network proposes, a contract disposes, and the contract can act with no proposal at all — is a real structural idea, and the field has mostly built circuit breakers instead (`docs/COMPETITIVE-SCAN.md`). It is not a new primitive: clamps and kill-switches exist. |
-| Demo and evidence | 15 | **13** | 2 min 47 s video of the live system, per-cycle hashes, a generated evidence file, a dashboard that reads the chain. Two points off: the video is silent, and the market data in the demo is replayed rather than live. |
+| Demo and evidence | 15 | **13** | 2 min 08 s video of the live system, per-cycle hashes, a generated evidence file, a dashboard that reads the chain. Two points off: the video is silent, and the market data in the demo is replayed rather than live. |
 | Product and UX | 10 | **8** | The dashboard is an instrument panel with real loading, empty and error states, and it works on a phone. Two points off: the envelope is set with `scripts/set-limits.sh`, not in the interface, and there is no deposit or withdraw flow. |
 | Sponsor technology use | 10 | **9** | Reactive is load-bearing: the cron subscription is what opens cycles, the cross-chain callbacks are what carry the decision, and the rules run where the user cannot edit them (`docs/ARCHITECTURE.md`). One point off because a keeper bot could reproduce part of the loop, just not inside a second and not without an off-chain watcher. |
 | **Total** | **100** | **79** | |

@@ -10,7 +10,7 @@
  * The copies are build output and are not committed. The source of truth stays in the
  * repository, one copy per file.
  */
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -55,11 +55,27 @@ if (!deployment.ledger) {
   process.exit(1);
 }
 try {
-  await copyFile(
-    path.join(repoRoot, deployment.ledger),
-    path.join(outDir, "cycles.jsonl"),
+  // The chain record is a committed snapshot; the live agent ledger keeps growing after
+  // it. Copy only the cycles the snapshot covers, so the published dashboard cannot show
+  // an answered count that disagrees with the chain evidence beside it. Newer answers
+  // appear at the next collection.
+  const chainLines = (await readFile(path.join(repoRoot, "agent", "ledger", "chain-events.jsonl"), "utf8"))
+    .split("\n")
+    .filter((line) => line.trim());
+  const chainIds = new Set(
+    chainLines
+      .map((line) => JSON.parse(line))
+      .filter((record) => typeof record.cycleId === "number")
+      .map((record) => record.cycleId),
   );
-  console.log(`copied ${deployment.ledger} -> data/cycles.jsonl`);
+  const ledgerLines = (await readFile(path.join(repoRoot, deployment.ledger), "utf8"))
+    .split("\n")
+    .filter((line) => line.trim());
+  const covered = ledgerLines.filter((line) => chainIds.has(JSON.parse(line).cycleId));
+  await writeFile(path.join(outDir, "cycles.jsonl"), covered.join("\n") + "\n");
+  console.log(
+    `copied ${deployment.ledger} -> data/cycles.jsonl (${covered.length} of ${ledgerLines.length} rows, the rest are newer than the chain snapshot)`,
+  );
 } catch (error) {
   console.error(`cannot copy ${deployment.ledger}: ${error.message}`);
   process.exit(1);

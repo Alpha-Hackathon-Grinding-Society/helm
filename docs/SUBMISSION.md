@@ -195,8 +195,8 @@ The vault requested 4000 bps and the mock pool booked 3999 bps after integer rou
 
 https://helm-dashboard-six.vercel.app/helm-demo.mp4
 
-The video is 167.36 seconds (2 min 47 s), silent, 1280×720 H.264, sha256
-`37cd68070adc236a6d6d0d05478f4f4e79c654c2f37315f7ce206314fae9ea08`. It is a screen
+The video is 128.28 seconds (2 min 08 s), silent, 1280×720 H.264, sha256
+`88ea643b4750e043496d0a4847814c2f4843788da58e1229ad48d448fd7ccc64`. It is a screen
 recording of the live dashboard, the Lasna transaction that clamped Cycle 7 (including the
 `ProposalClamped` log's topic0 and the confirmed Base Sepolia callback), the Lasna
 transaction that refused Cycle 19 as `STALE`, and the same two cycles in the dashboard

@@ -7,33 +7,13 @@ import {
   scenarioForChainCycle,
   scenarioLabel,
 } from "@/lib/deployment";
-import { clampNames, rejectNames, verdictEventName, verdictTopic } from "@/lib/clamps";
+import { verdictEventName, verdictTopic } from "@/lib/clamps";
+import { resolveVerdict, verdictOutcome } from "@/lib/verdict";
 import { SplitBar } from "@/components/split-bar";
 import { Badge, EmptyState, Panel, TxLink, bpsPct, timeLabel } from "@/components/bits";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-type Outcome = { label: string; kind: "ok" | "clamp" | "veto" | "plain" };
-
-function outcomeOf(cycle: {
-  chain: {
-    evaluated?: { modelLpShareBps: number; finalLpShareBps: number; modelRangeWidthBps: number; finalRangeWidthBps: number };
-    rejected?: unknown;
-    noTrade?: unknown;
-    rebalance?: unknown;
-  };
-}): Outcome {
-  if (cycle.chain.rejected) return { label: "rejected", kind: "veto" };
-  if (cycle.chain.noTrade) return { label: "no trade", kind: "plain" };
-  if (cycle.chain.evaluated) {
-    const e = cycle.chain.evaluated;
-    const clamped =
-      e.modelLpShareBps !== e.finalLpShareBps || e.modelRangeWidthBps !== e.finalRangeWidthBps;
-    return clamped ? { label: "clamped", kind: "clamp" } : { label: "executed", kind: "ok" };
-  }
-  return { label: "posted", kind: "plain" };
-}
 
 export default async function CyclesPage() {
   const deployment = await loadDeployment();
@@ -96,13 +76,16 @@ export default async function CyclesPage() {
             .slice()
             .reverse()
             .map((cycle) => {
-              const outcome = outcomeOf(cycle);
-              const final =
-                cycle.chain.evaluated?.finalLpShareBps ??
-                cycle.chain.rebalance?.lpShareBps ??
-                cycle.proposal.expectedLpShareBps;
-              const model = cycle.proposal.modelAllocationBps;
               const chainRecord = chainByCycle.get(cycle.cycleId);
+              // The chain record is the authority on what the contract did; the agent's
+              // ledger is the fallback. `resolveVerdict` is the only place that decides
+              // what may be called "enforced", so a refused proposal cannot be rendered
+              // with the model's expected numbers standing in for a verdict.
+              const verdict = resolveVerdict(chainRecord, cycle.chain);
+              const outcome = verdictOutcome(verdict, Boolean(cycle.chain.noTrade));
+              const refused = verdict.refused;
+              const final = verdict.enforcedLpShareBps;
+              const model = cycle.proposal.modelAllocationBps;
               const eventName =
                 verdictEventName(chainRecord ?? {}) ?? verdictEventName(cycle.chain);
               const topic = verdictTopic(chainRecord ?? {}) ?? verdictTopic(cycle.chain);
@@ -122,11 +105,27 @@ export default async function CyclesPage() {
                     </>
                   }
                 >
-                  <SplitBar
-                    modelLpShareBps={model}
-                    finalLpShareBps={final}
-                    label={`Cycle ${cycle.cycleId}`}
-                  />
+                  {refused ? (
+                    <div className="note" style={{ marginTop: "var(--space-3)" }}>
+                      <strong>Refused before evaluation.</strong> The contract read the
+                      proposal and sent it back as{" "}
+                      <code>{verdict.refusedNames.join(", ") || "a refusal"}</code>. It
+                      never judged the number, so there is no enforced figure, no clamp mask
+                      and no funds moved.
+                    </div>
+                  ) : final == null ? (
+                    <div className="note" style={{ marginTop: "var(--space-3)" }}>
+                      <strong>No verdict in the record.</strong> The proposal was posted,
+                      but the committed chain record holds no evaluation event for it, so
+                      there is no enforced figure to show.
+                    </div>
+                  ) : (
+                    <SplitBar
+                      modelLpShareBps={model}
+                      finalLpShareBps={final}
+                      label={`Cycle ${cycle.cycleId}`}
+                    />
+                  )}
 
                   <div className="table-wrap" style={{ marginTop: "var(--space-4)" }}>
                     <table>
@@ -135,30 +134,35 @@ export default async function CyclesPage() {
                           <td className="eyebrow">model number</td>
                           <td className="num">{bpsPct(model)}</td>
                           <td className="eyebrow">enforced</td>
-                          <td className="num">{bpsPct(final)}</td>
+                          <td className="num">{final == null ? "—" : bpsPct(final)}</td>
                           <td className="eyebrow">range</td>
                           <td className="num">
-                            {bpsPct(cycle.chain.evaluated?.finalRangeWidthBps ?? cycle.proposal.expectedRangeWidthBps)}
+                            {verdict.enforcedRangeWidthBps == null
+                              ? "—"
+                              : bpsPct(verdict.enforcedRangeWidthBps)}
                           </td>
                         </tr>
                         <tr>
                           <td className="eyebrow">clamp mask</td>
                           <td className="num">
-                            {cycle.chain.rejected
-                              ? "—"
-                              : (cycle.chain.evaluated?.clampMask ??
-                                cycle.proposal.expectedClampMask)}
+                            {verdict.clampMask == null ? "—" : verdict.clampMask}
                           </td>
                           <td className="eyebrow">reasons</td>
                           <td colSpan={3} className="small dim">
-                            {cycle.chain.rejected
-                              ? `refused: ${rejectNames(cycle.chain.rejected.reason).join(", ")}`
-                              : cycle.chain.evaluated
-                                ? clampNames(cycle.chain.evaluated.clampMask).join(", ") ||
+                            {refused
+                              ? `refused: ${verdict.refusedNames.join(", ")}`
+                              : verdict.judged
+                                ? verdict.clampNames.join(", ") ||
                                   "none — the model was inside the envelope"
                                 : cycle.proposal.expectedClampMaskName.length > 0
                                   ? `expected: ${cycle.proposal.expectedClampMaskName.join(", ")}`
                                   : "none — the model was inside the envelope"}
+                            {verdict.extraRefusalNames.length > 0 ? (
+                              <>
+                                {" · a later proposal for this cycle was refused: "}
+                                {verdict.extraRefusalNames.join(", ")}
+                              </>
+                            ) : null}
                           </td>
                         </tr>
                         <tr>
@@ -233,13 +237,12 @@ export default async function CyclesPage() {
                   </div>
 
                   <div className="note" style={{ marginTop: "var(--space-4)" }}>
-                    <strong>Model rationale.</strong> {cycle.proposal.rationale}
-                    {cycle.explanation.text ? (
-                      <>
-                        <br />
-                        {cycle.explanation.text}
-                      </>
-                    ) : null}
+                    <strong>
+                      {cycle.explanation.source === "llm"
+                        ? "Model rationale, explained."
+                        : "Model rationale."}
+                    </strong>{" "}
+                    {cycle.explanation.text || cycle.proposal.rationale}
                   </div>
                 </Panel>
               );
