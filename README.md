@@ -144,10 +144,10 @@ The agent's own proposal for cycle 5 was judged normally.
 
 | | |
 | --- | --- |
-| Cycles opened on chain | **317** |
-| Complete cycles (opened → asked → proposed → judged → result) | **68**: 63 no-trade, 4 refused by rule, 1 rebalanced. A fifth rejection event is a second proposal for the already-spent cycle 5, so it is not a fifth complete cycle |
-| Proposals clamped by the contract | **64** |
-| Proposals stopped by the economic veto | **9** |
+| Cycles opened on chain | **322** |
+| Complete cycles (opened → asked → proposed → judged → result) | **73**: 68 no-trade, 4 refused by rule, 1 rebalanced. A fifth rejection event is a second proposal for the already-spent cycle 5, so it is not a fifth complete cycle |
+| Proposals clamped by the contract | **69** |
+| Proposals stopped by the economic veto | **14** |
 | Proposals refused before execution | **5** |
 | Rebalances that moved funds | **2** (1 of them opened a liquidity position) |
 | Autonomous exits, with no proposal involved | **1** |
@@ -167,8 +167,8 @@ rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Two windows are this build
 one is the agent still reconciling the previous cycle, one is a supervisor killed with
 its starting terminal (fixed by the systemd unit), and one is a run of Base Sepolia RPC TLS
 handshake timeouts on 1–2 December. The other five windows are listed as undiagnosed rather
-than guessed. Outside those windows the loop answered **68 of 69** cycles. Counted against
-every cycle the enforcer opened, expiries included, the completion rate is **68 of 317 (21%)**
+than guessed. Outside those windows the loop answered **73 of 74** cycles. Counted against
+every cycle the enforcer opened, expiries included, the completion rate is **73 of 322 (23%)**
 — that is the operational number, and it is the honest one. The expiry itself
 is designed behaviour: the enforcer keeps opening cycles and writes each one off when the
 freshness window closes, with no proposal and no callback that moves funds. The model is an
@@ -176,8 +176,8 @@ input, not a dependency.
 
 ### The measured veto, on chain
 
-The economic veto has two paths. Cycle 1 was stopped because the contract had measured
-nothing yet, and an unmeasured edge is not a positive edge. The measured path fired three
+The economic veto has two paths. Cycles 1–6 were stopped before the contract had measured
+anything, and an unmeasured edge is not a positive edge. The measured path then fired eight
 times, each on the enforcer's own fee samples:
 
 | Cycle | Verdict block | Fee APR measured | Lending rate | Volatility | Model → final | Mask | Transaction |
@@ -185,12 +185,17 @@ times, each on the enforcer's own fee samples:
 | 307 | 9,731,036 | 33 bps | 300 bps | 412 bps | 9304 → 0 bps | 33 (`LP_ABOVE_MAX \| ECONOMIC_VETO`) | [`0x2c5ce411…`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31) |
 | 308 | 9,732,040 | 12 bps | 300 bps | 412 bps | 9302 → 0 bps | 33 (`LP_ABOVE_MAX \| ECONOMIC_VETO`) | [`0x3f8bf936…`](https://lasna.reactscan.net/tx/0x3f8bf936951a07976ce56c4ca60d1a44fe8f085c51f3ee73f51d9cc7a4c4f031) |
 | 317 | 9,741,367 | 1 bps | 300 bps | 412 bps | 3451 → 0 bps | 32 (`ECONOMIC_VETO`) | [`0x5083ae1b…`](https://lasna.reactscan.net/tx/0x5083ae1beafa115593c946aca7c2eb635811d8e9f312f7337efc69b2b15046a6) |
+| 318 | 9,742,075 | 1 bps | 300 bps | 412 bps | 7145 → 0 bps | 33 (`LP_ABOVE_MAX \| ECONOMIC_VETO`) | [`0xf454904f…`](https://lasna.reactscan.net/tx/0xf454904fd0bd1cd3d587c4bf07dbe3ea529c5e927174cafef6bf1ca381c2cdd1) |
+| 319 | 9,743,024 | 1 bps | 300 bps | 412 bps | 4950 → 0 bps | 33 (`LP_ABOVE_MAX \| ECONOMIC_VETO`) | [`0x7bbf0582…`](https://lasna.reactscan.net/tx/0x7bbf0582d74147e69a3afc0b0ad73be90a7f3e6f10ee954b5ae127be0bda9dcc) |
+| 320 | 9,744,361 | 1 bps | 300 bps | 412 bps | 7961 → 0 bps | 33 (`LP_ABOVE_MAX \| ECONOMIC_VETO`) | [`0xceddc818…`](https://lasna.reactscan.net/tx/0xceddc818788d10b66d1828024b64cd2b9ee3bcfd66c294f173f6fad18b46f39f) |
+| 321 | 9,745,026 | 1 bps | 300 bps | 412 bps | 3347 → 0 bps | 32 (`ECONOMIC_VETO`) | [`0x07f154a0…`](https://lasna.reactscan.net/tx/0x07f154a0f410443915a624c38a7206d5294fea0f8e8508d35c57926988c23de1) |
+| 322 | 9,746,051 | 1 bps | 300 bps | 412 bps | 2685 → 0 bps | 32 (`ECONOMIC_VETO`) | [`0x0996d1dd…`](https://lasna.reactscan.net/tx/0x0996d1dd0e850a20b6d0811f2b3ec0b1ac89d3bae77fd3aae4bf74253cc1c45f) |
 
 At the block immediately before each verdict, `feeEdgeMeasured()` returned `true`, the
 enforcer held 22 fee samples, and volatility was 412 bps — below the 1,200 bps exit, so the
 veto was reached on the fee edge rather than on volatility. The fee APR decays as the fee
-window rolls forward: 33 bps at cycle 307, 12 bps at 308, 1 bps at 317. No funds moved in
-any of the three. The pool's flow was supplied by 22 labelled $10 market-maker swaps,
+window rolls forward: 33 bps at cycle 307, 12 bps at 308, and 1 bps at each of the six
+cycles 317–322. No funds moved in any of the eight. The pool's flow was supplied by 22 labelled $10 market-maker swaps,
 recorded in `deployments/scenarios.json`; they are scripted, not organic, and lower the
 measured volatility so that the economic veto can be exercised at all.
 
