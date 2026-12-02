@@ -98,10 +98,10 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | Artifact path in repository | `contracts/out/<Contract>.sol/<Contract>.json` |
 | Artifact keccak-256 and byte length | `docs/CLAIMS.md`, "Artifact identity" (generated) |
 | On-chain runtime keccak-256 and byte length | `docs/CLAIMS.md`, "Artifact identity" (generated) |
-| Comparison result | byte-identical outside the immutable sites for both contracts — `scripts/verify-bytecode.py`, run inside `scripts/verify-deployment.sh` (30 checks, exit 0, 2026-12-01) |
+| Comparison result | byte-identical outside the immutable sites for both contracts — `scripts/verify-bytecode.py`, run inside `scripts/verify-deployment.sh` (30 checks, exit 0, 2026-12-02) |
 | Deployment transaction and block | the explorers linked from `docs/DEPLOYMENTS.md`; the vault's creation block is 64,567,757 on Base Sepolia |
-| Test suite re-run against this configuration | 2026-12-01: 56 Foundry tests, 118 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
-| Verification script and its exit status against the live deployment | `bash scripts/verify-deployment.sh` → exit 0, 30 checks, 2026-12-01 |
+| Test suite re-run against this configuration | 2026-12-02: 56 Foundry tests, 118 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
+| Verification script and its exit status against the live deployment | `bash scripts/verify-deployment.sh` → exit 0, 30 checks, 2026-12-02 |
 
 ## Headline claim enforcement
 
@@ -109,7 +109,7 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | --- | --- | --- |
 | "Helm keeps your stablecoins earning" | `HelmVault.rebalance()` moves the vault's balance between the lending pool and the LP position to the target split; the vault holds no strategy of its own | ☑ |
 | "under limits you set once" | `HelmVault.setLimits()` stores the envelope; the owner approves it with one signature; `HelmReactive` mirrors the envelope from the vault's `LimitsUpdated` event and cannot widen it | ☑ |
-| "a neural network proposes the split every cycle" | `agent/helm_agent/model.py` produces the forecast; `agent/helm_agent/policy.py` turns it into the split; the agent posts `ProposalPosted` on Base Sepolia. Every cycle the agent can answer inside the 600 s freshness window is answered; the record also shows the 240 cycles it did not, in twelve windows, and the contract's behaviour then (below) | ☑ |
+| "a neural network proposes the split every cycle" | `agent/helm_agent/model.py` produces the forecast; `agent/helm_agent/policy.py` turns it into the split; the agent posts `ProposalPosted` on Base Sepolia. Every cycle the agent can answer inside the 600 s freshness window is answered; the record also shows the 248 cycles it did not, in thirteen windows, and the contract's behaviour then (below) | ☑ |
 | "every cycle" | `HelmReactive` opens a cycle on its cron subscription (1,000 Lasna blocks, ~17 min), on a rate move, or on a volatility move, and increments `cycleId`. A cycle with no proposal inside the 600 s freshness window is written off; no funds move | ☑ |
 | "a reactive contract clamps every proposal to your limits on-chain" | `HelmReactive._evaluate()` clamps `lpShareBps` and `rangeWidthBps` into the stored bounds, applies the economic veto, and emits the clamp mask with the evaluated proposal | ☑ |
 | "the contract enforces" | `HelmReactive` rejects a proposal whose `cycleId` does not match an open request, whose timestamp is outside the freshness window, or whose sender is not the registered agent; the vault rejects a repeated `cycleId` and refuses to act without a callback from the proxy | ☑ |
@@ -196,9 +196,9 @@ Status is one of: `testnet only` (exercised on Base Sepolia / Lasna), `unit test
 | Gate | Result | Note |
 | --- | --- | --- |
 | A1 on-chain runtime equals committed artifact | **pass** | `scripts/verify-bytecode.py` for both `HelmReactive` and `HelmVault`: identical at every byte outside the immutable sites, and every site holds the expected address (2026-12-01) |
-| A2 verification script exits zero against live deployment | **pass** | `bash scripts/verify-deployment.sh` → 30 checks, all passed, exit 0 (2026-12-01) |
+| A2 verification script exits zero against live deployment | **pass** | `bash scripts/verify-deployment.sh` → 30 checks, all passed, exit 0 (2026-12-02) |
 | A3 one toolchain and configuration for test, build, deploy | **pass** | one `contracts/foundry.toml` (solc pinned by `svm`/Foundry, optimizer 200, cancun, no viaIR) used by `forge test`, `forge build` and `scripts/deploy.sh` |
-| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 118 Python tests + 25 dashboard tests re-run 2026-12-01; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
+| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 118 Python tests + 25 dashboard tests re-run 2026-12-02; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
 | A5 no required form field empty | **blocked on the owner** | two fields remain: the DoraHacks builder profile URL and the submitted revision (filled at submission time) |
 | A6 video public and shows the required build and transaction | **pass** | `https://helm-dashboard-six.vercel.app/helm-demo.mp4`, 167.36 s, unauthenticated 200, sha256 `37cd6807…` matches the committed `docs/helm-demo.mp4`; it shows the live dashboard, Cycle 7 clamped and executed, Cycle 19 refused as `STALE`, the `ProposalClamped` topic0 and the confirmed Base Sepolia callback |
 | A7 every headline claim enforced | **pass** | see the headline-claim table above; the agent-offline week is stated, not hidden |
@@ -232,10 +232,10 @@ See `docs/COMPETITIVE-SCAN.md` for the full scan with links.
 | Public URL | dashboard `https://helm-dashboard-six.vercel.app` (Vercel project `helm-dashboard`, team `oxunify`); video at `https://helm-dashboard-six.vercel.app/helm-demo.mp4`. The dashboard reads the public RPCs `https://lasna-rpc.rnk.dev/` and `https://base-sepolia-rpc.publicnode.com` on every request. |
 | Verified limits that matter for this build | Reactive tx gas cap **900,000**; callback gas limit minimum **100,000**; Lasna fee = `max(gasPrice, baseFee) × (gasUsed + 100,000)` with coefficient 1000/1000 and baseFee 100 gwei; the callback proxy charges the **recipient** about 0.000925 ETH per callback; a contract with debt > 0 receives nothing. |
 | Restriction that could bite (commercial use, build caps, timeouts) | The 900,000 gas cap — `react()` must fit inside it, which the suite checks with `test_TheLiveEnvelopeRebalanceFitsInsideTheCallbackGasLimit`. lREACT is the real budget: measured at **0.0125–0.0147 lREACT per `react()`**, so a shortfall silently drops the subscription and can leave network debt. |
-| Recurring cost and who pays | $0 for the testnets. lREACT comes from the Reactive faucet (1 Base Sepolia ETH → 100 lREACT); the enforcer currently holds 7.58 lREACT ≈ 583 more calls (2026-12-01). The optional LLM explanation is paid from the owner's Kite Passport allowance (one recorded call cost $0.0073). |
+| Recurring cost and who pays | $0 for the testnets. lREACT comes from the Reactive faucet (1 Base Sepolia ETH → 100 lREACT); the enforcer's `reserveCallsRemaining()` reads 561 budgeted calls (2026-12-02). The optional LLM explanation is paid from the owner's Kite Passport allowance (one recorded call cost $0.0073). |
 | Sponsor allowance, if any, source, expiry, how to claim | Reactive faucet `0x2afaFD298b23b62760711756088F75B7409f5967` on Base Sepolia: `request(address)` with value, 1 ETH → 100 lREACT, max 5 ETH per tx. `scripts/topup-lreact.sh` wraps it, then `coverDebt()` and `setCronTopic()`. |
 | Environment variables and where their values come from | `.env.example` lists every one; the real agent key lives only in `~/.helm/keys/addresses.txt` (outside the working tree) and the environment of the running process. |
-| Verified how, and on what date | RPCs, chain ids, contract addresses, limits and balances read directly from the chains on **2026-12-01** by `scripts/verify-deployment.sh` (30 checks, exit 0): Lasna `https://lasna-rpc.rnk.dev/` (chainId 5318007, baseFee 100 gwei, `_extraGas` 100000, `_gasPriceCoeffPer1000` 1000), Base Sepolia `https://base-sepolia-rpc.publicnode.com` (chainId 84532). Callback proxy on Base Sepolia: `0x476F44b11F5C942c58f4c8E3d0300E5710743585`. |
+| Verified how, and on what date | RPCs, chain ids, contract addresses, limits and balances read directly from the chains on **2026-12-02** by `scripts/verify-deployment.sh` (30 checks, exit 0): Lasna `https://lasna-rpc.rnk.dev/` (chainId 5318007, baseFee 100 gwei, `_extraGas` 100000, `_gasPriceCoeffPer1000` 1000), Base Sepolia `https://base-sepolia-rpc.publicnode.com` (chainId 84532). Callback proxy on Base Sepolia: `0x476F44b11F5C942c58f4c8E3d0300E5710743585`. |
 
 ## Benchmark and gap routing
 

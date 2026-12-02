@@ -40,15 +40,22 @@
       "from": 161,
       "to": 177,
       "cause": "the host lost DNS and RPC connectivity",
-      "detail": "The agent log records 39 name-resolution failures and 94 'could not read the vault' retries in this period. The history cache went 3.1 hours stale and the freshness gate refused to post. Same gate, same designed failure mode as cycles 20–64; the cause is the host network, not the agent.",
+      "detail": "The agent log records 39 name-resolution failures and 94 'could not read the vault' retries in this period. The history cache went 3.1 hours stale and the freshness gate refused to post. Same gate, same designed failure mode as cycles 20\u201364; the cause is the host network, not the agent.",
       "fixedIn": null
     },
     {
       "from": 186,
       "to": 190,
       "cause": "the supervisor was killed with the terminal session that started it",
-      "detail": "The supervisor and the agent were started from an interactive shell, so they lived in that session's process group. When the session was torn down at about 10:38 UTC both processes died and nothing restarted them. These five cycles are not the freshness gate choosing not to publish: there was no process left to publish. The fix is deployments/helm-agent.service — systemd now owns the supervisor, restarts it if it dies, and starts it at boot (linger is enabled for this user), so no login session or terminal can take the run down with it. The agent was back at 12:17 UTC and answered the next cycle that opened.",
+      "detail": "The supervisor and the agent were started from an interactive shell, so they lived in that session's process group. When the session was torn down at about 10:38 UTC both processes died and nothing restarted them. These five cycles are not the freshness gate choosing not to publish: there was no process left to publish. The fix is deployments/helm-agent.service \u2014 systemd now owns the supervisor, restarts it if it dies, and starts it at boot (linger is enabled for this user), so no login session or terminal can take the run down with it. The agent was back at 12:17 UTC and answered the next cycle that opened.",
       "fixedIn": "deployments/helm-agent.service"
+    },
+    {
+      "from": 309,
+      "to": 316,
+      "cause": "the Base Sepolia RPC repeatedly timed out its TLS handshake",
+      "detail": "From 23:40 UTC on 1 December the agent logged repeated 'handshake operation timed out' errors reading the vault and syncing history, and its history cache went two hours stale. The freshness gate refused to post a stale forecast, so eight cycles expired with no proposal and no funds moved. The cache caught up at 02:28 UTC; no code change is involved.",
+      "fixedIn": null
     }
   ]
 }

@@ -67,7 +67,7 @@ cd dashboard && npm test            # 9 tests
 | Criterion | The evidence | Where |
 | --- | --- | --- |
 | **Execution** | Two chains, one `cycleId`. Every cycle Helm has opened is in the evidence table, with the full ones complete end to end and the expired ones explained. Every hash is re-readable on the explorers. The live counts are generated in `docs/CLAIMS.md`. | `docs/EVIDENCE.md`, `/proof.json`, `scripts/verify-deployment.sh` |
-| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on a fee edge it measured itself, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. Cycle 307 is the measured veto on chain: `ProposalClamped(307, 9304, 0, 33)` after 22 fee samples measured a 33 bps fee APR against 300 bps of lending, with volatility at 412 bps — under the exit. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration`, `docs/CLAIMS.md` |
+| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on a fee edge it measured itself, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. The measured veto fired on chain three times: cycles 307, 308 and 317 emitted `ProposalClamped` with the `ECONOMIC_VETO` bit after 22 fee samples measured fee APRs of 33, 12 and 1 bps against 300 bps of lending, with volatility at 412 bps — under the exit. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration`, `docs/CLAIMS.md` |
 | **Usefulness** | "Best rate now" is wrong an hour later. The backtest compares Helm with the best-rate baseline on 23.5 days of real Base mainnet swaps: Helm −4.96%, best rate now −25.66%. Helm loses to all-lending by 5.15 points and that is published too. | `README.md` §Backtest, `docs/BENCHMARK.md`, `agent/models/metrics.json` |
 | **Craft** | 56 Foundry, 118 Python, 25 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
 
@@ -81,7 +81,7 @@ readings on 2026-11-30 and the live values are `reserveCallsRemaining()` and
 | --- | --- | --- |
 | lREACT per `react()` call | 0.0125 lREACT | 0.013 is budgeted in the contract, so the runway is never optimistic |
 | Calls per cycle | 2 if the proposal is a no-trade, 4–5 if it executes | cron tick + proposal, then position sync, swap and rate updates |
-| Reserve | 7.58 lREACT ≈ 583 budgeted calls | read from `reserveCallsRemaining()` on 2026-12-01 |
+| Reserve | 561 budgeted calls | read from `reserveCallsRemaining()` on 2026-12-02 |
 | Runway at the 1,000-block cadence | 2–5 days | 3.5 cycles/h; the low end assumes every cycle executes |
 | Base Sepolia gas, rebalance | 429,526 gas ≈ 0.0000026 ETH | at the 0.006 gwei measured on cycle 7 |
 | Base Sepolia gas, autonomous exit | 258,096 gas ≈ 0.0000015 ETH | cycle 8 |
@@ -107,13 +107,13 @@ None of the twenty-six is a return, and none is counted as one.
 - **The mock pools are mocks.** The lending and LP venues on Base Sepolia are contracts
   written for this build. The price history the model trains on is real Base mainnet
   Uniswap v3 data; the execution venue is not.
-- **Many cycles expired unanswered.** 240 of 307, in twelve windows: this build's
+- **Many cycles expired unanswered.** 248 of 317, in thirteen windows: this build's
   history-sync cursor (fixed in `8565eb5`), host DNS outages, a host restart, a supervisor
-  killed with its starting terminal (fixed by the systemd unit), and five windows listed as
-  undiagnosed rather than guessed. The per-window record is in `deployments/outages.json`
-  and rendered in `docs/EVIDENCE.md`. Outside those windows the loop answered 66 of 67
-  cycles. The expiry is the designed failure mode: the contract writes the cycle off and
-  stays safe.
+  killed with its starting terminal (fixed by the systemd unit), a run of Base Sepolia RPC
+  TLS handshake timeouts, and five windows listed as undiagnosed rather than guessed. The
+  per-window record is in `deployments/outages.json` and rendered in `docs/EVIDENCE.md`.
+  Outside those windows the loop answered 68 of 69 cycles. The expiry is the designed
+  failure mode: the contract writes the cycle off and stays safe.
 - **The contract's veto cost 0.86 points** on the backtest window. It cut average LP
   exposure from 37.6% to 17.0% and doubled the trade count. The safety rule is not free and
   the number is published rather than buried.

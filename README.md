@@ -142,14 +142,14 @@ The agent's own proposal for cycle 5 was judged normally.
 
 | | |
 | --- | --- |
-| Cycles opened on chain | **307** |
-| Complete cycles (opened → asked → proposed → judged → result) | **66**, of which 61 were carried out and 5 were refused by rule |
-| Proposals clamped by the contract | **62** |
-| Proposals stopped by the economic veto | **7** |
+| Cycles opened on chain | **317** |
+| Complete cycles (opened → asked → proposed → judged → result) | **68**, of which 63 were carried out and 5 were refused by rule |
+| Proposals clamped by the contract | **64** |
+| Proposals stopped by the economic veto | **9** |
 | Proposals refused before execution | **5** |
 | Rebalances that moved funds | **2** (1 of them opened a liquidity position) |
 | Autonomous exits, with no proposal involved | **1** |
-| Cycles written off unanswered | **240**, in twelve windows (seven with a recorded cause, five not yet diagnosed) |
+| Cycles written off unanswered | **248**, in thirteen windows (eight with a recorded cause, five not yet diagnosed) |
 | Open → proposal, median | **56 s** |
 | Open → enforced, median / worst | **53 s** / **470 s** |
 
@@ -159,32 +159,37 @@ is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl). The 
 record names the agent's ledger, so the generator and the agent cannot disagree about which
 file is the run's record.
 
-The 240 written-off cycles are not hidden and they are not one number: twelve windows, each
+The 248 written-off cycles are not hidden and they are not one number: thirteen windows, each
 with its cause recorded in [`deployments/outages.json`](deployments/outages.json) and
 rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Two are this build's own bugs (the
 history-sync cursor, fixed in `8565eb5`), two are host DNS outages, one is a host restart,
-one is the agent still reconciling the previous cycle, and one is a supervisor killed with
-its starting terminal (fixed by the systemd unit). The other five windows are listed as
-undiagnosed rather than guessed. Outside those windows the loop answered **66 of 67**
-cycles. The expiry itself is designed behaviour: the enforcer keeps opening cycles and
-writes each one off when the freshness window closes, with no proposal and no callback that
-moves funds. The model is an input, not a dependency.
+one is the agent still reconciling the previous cycle, one is a supervisor killed with
+its starting terminal (fixed by the systemd unit), and one is a run of Base Sepolia RPC TLS
+handshake timeouts on 1–2 December. The other five windows are listed as undiagnosed rather
+than guessed. Outside those windows the loop answered **68 of 69** cycles. The expiry itself
+is designed behaviour: the enforcer keeps opening cycles and writes each one off when the
+freshness window closes, with no proposal and no callback that moves funds. The model is an
+input, not a dependency.
 
 ### The measured veto, on chain
 
 The economic veto has two paths. Cycle 1 was stopped because the contract had measured
-nothing yet, and an unmeasured edge is not a positive edge. Cycle 307 was stopped on a
-**measurement**: at Lasna block 9,731,035, immediately before the verdict, the enforcer
-reported `feeEdgeMeasured() == true`, 22 fee samples, a measured fee APR of 33 bps against
-a 300 bps lending rate, and 412 bps of measured volatility — below the 1,200 bps exit. The
-model asked for 9,304 bps of LP; the contract clamped it to its 4,000 bps cap and then
-vetoed it to zero, emitting
-[`ProposalClamped`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31)
-with mask `33` (`LP_ABOVE_MAX | ECONOMIC_VETO`) in block 9,731,036. No funds moved. The
-pool's flow was supplied by 22 labelled $10 market-maker swaps, recorded in
-`deployments/scenarios.json`; they are scripted, not organic, and lower the measured
-volatility below the exit so that the veto is reached on the fee edge rather than on
-volatility.
+nothing yet, and an unmeasured edge is not a positive edge. The measured path fired three
+times, each on the enforcer's own fee samples:
+
+| Cycle | Verdict block | Fee APR measured | Lending rate | Volatility | Model → final | Mask | Transaction |
+| --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 307 | 9,731,036 | 33 bps | 300 bps | 412 bps | 9304 → 0 bps | 33 (`LP_ABOVE_MAX \| ECONOMIC_VETO`) | [`0x2c5ce411…`](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31) |
+| 308 | 9,732,040 | 12 bps | 300 bps | 412 bps | 9302 → 0 bps | 33 (`LP_ABOVE_MAX \| ECONOMIC_VETO`) | [`0x3f8bf936…`](https://lasna.reactscan.net/tx/0x3f8bf936951a07976ce56c4ca60d1a44fe8f085c51f3ee73f51d9cc7a4c4f031) |
+| 317 | 9,741,367 | 1 bps | 300 bps | 412 bps | 3451 → 0 bps | 32 (`ECONOMIC_VETO`) | [`0x5083ae1b…`](https://lasna.reactscan.net/tx/0x5083ae1beafa115593c946aca7c2eb635811d8e9f312f7337efc69b2b15046a6) |
+
+At the block immediately before each verdict, `feeEdgeMeasured()` returned `true`, the
+enforcer held 22 fee samples, and volatility was 412 bps — below the 1,200 bps exit, so the
+veto was reached on the fee edge rather than on volatility. The fee APR decays as the fee
+window rolls forward: 33 bps at cycle 307, 12 bps at 308, 1 bps at 317. No funds moved in
+any of the three. The pool's flow was supplied by 22 labelled $10 market-maker swaps,
+recorded in `deployments/scenarios.json`; they are scripted, not organic, and lower the
+measured volatility so that the economic veto can be exercised at all.
 
 The worst proposal latency is cycle 160: **5.3 hours**. It was posted while the host was
 recovering from the DNS outage, and the contract refused it with `CYCLE_MISMATCH` rather
