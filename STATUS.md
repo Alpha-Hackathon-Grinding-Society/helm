@@ -1,7 +1,8 @@
 # Helm — build status
 
-Last updated: **2026-12-02 04:12 UTC** (judge defects fixed, 322-cycle snapshot deployed,
-live gate 31/31 with 73 receipts re-read; final judge re-run and submission remain).
+Last updated: **2026-12-02 07:50 UTC** (judge #4's defects fixed, published counts scoped to
+the committed chain snapshot, demo re-recorded against the corrected dashboard; judge #5,
+the 24 h continuous mark and submission remain).
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -11,14 +12,14 @@ Usefulness, Craft (1–5 each, equal weight).
 
 | | |
 | --- | --- |
-| Code revision | `d0288b8` plus this STATUS commit |
-| Tests | **56 Foundry**, **118 Python**, **25 dashboard**; `tsc --noEmit` clean |
-| Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-02 04:10 UTC) |
+| Code revision | `ac97f3c` plus this STATUS commit |
+| Tests | **56 Foundry**, **117 Python**, **33 dashboard**; `tsc --noEmit` clean |
+| Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-02, after the final dashboard deploy) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
-| Video | `docs/helm-demo.mp4`, **167.36 s**, 1280×720 H.264, sha256 `37cd6807…ea08`, live and hash-matched |
-| Independent judge | **15/20** on `03ba9bb` (Execution 4, Integration 5, Usefulness 3, Craft 3); re-run pending on `d0288b8`, where Craft should move |
-| Agent | systemd unit active; **process up since 2026-12-01 16:18 UTC** (11 h 54 m at 04:12 UTC; 24 h clears 16:18 UTC on 2 December) |
+| Video | `docs/helm-demo.mp4`, **128.28 s**, 1280×720 H.264, 1,793,879 bytes, sha256 `88ea643b…cc64`, live and hash-matched |
+| Independent judge | **15/20** on `2996572` (judge #4: Execution 4, Integration 5, Usefulness 3, Craft 3); its 11 defects are fixed here, judge #5 pending on this revision |
+| Agent | systemd user unit active, `NRestarts=0`; **process up since 2026-12-02 06:23:59 UTC**, 8 s after the host rebooted at 06:23:51 UTC; 24 h clears **2026-12-03 06:23:59 UTC** |
 
 ## Steps
 
@@ -41,15 +42,18 @@ Usefulness, Craft (1–5 each, equal weight).
 | 14 | Refresh to 317 cycles; label the 309–316 RPC window | done | `03ba9bb` | 13 windows, 8 diagnosed; measured vetoes verified on archive state |
 | 15 | Fix the judge's 14 defects: receipt re-read, dashboard labels, claims drift guard | done | `1f66931` | 73/73 receipts re-read by the gate (31 checks); 38 count phrases guarded |
 | 16 | Refresh evidence to 322 cycles and redeploy the dashboard | done | `d0288b8` | 322/73/69/14 on `/proof.json`; live video hash matches |
+| 17 | Fix judge #4's 11 defects; scope published counts to the chain snapshot; re-record the demo | done | `PENDING` | 33 dashboard tests; cycle 19 shows `—` for enforced; 128.28 s video hash-matched; 38 count phrases agree |
 
 ### Step 13–14, in detail
 
-- **The v2 video is recorded and live.** `docs/helm-demo.mp4` is 167.36 s, 1280×720,
-  H.264, sha256 `37cd68070adc236a6d6d0d05478f4f4e79c654c2f37315f7ce206314fae9ea08`. It
-  shows the live dashboard, Cycle 7 clamped 9669 → 4000 bps with `ProposalClamped` topic0
-  `0xf98f1b25…fb70` and the confirmed Base Sepolia callback, Cycle 19 refused as `STALE`
-  with `ProposalRejected` topic0 `0xa1f0ce68…`, and both cycles' plain-English
-  explanations. The public file is the committed file, checked by sha256 after deploy.
+- **The first v2 video was recorded and made live at Step 13.** It was 167.36 s,
+  1280×720, H.264, sha256 `37cd68070adc236a6d6d0d05478f4f4e79c654c2f37315f7ce206314fae9ea08`.
+  It showed the live dashboard, Cycle 7 clamped 9669 → 4000 bps with `ProposalClamped`
+  topic0 `0xf98f1b25…fb70` and the confirmed Base Sepolia callback, and Cycle 19 refused
+  as `STALE` with `ProposalRejected` topic0 `0xa1f0ce68…`. It was replaced in Step 17
+  because it also rendered Cycle 19's expected values as an enforced clamp; the current
+  file is the 128.28 s recording described above, and its served hash matches the
+  committed file.
 - **The committed chain record no longer calls itself stale for ageing.** `stale` now
   means the collector's window did not reach the head **at collection time**, measured
   against the file's own `_meta.generatedAt`; how far the chain has moved since is
@@ -93,9 +97,53 @@ Usefulness, Craft (1–5 each, equal weight).
   generated registry. 35 phrases pass; a stale count fails the job.
 - **The wording defects are fixed**: the video paragraph says v2, the MAE is 41.89%,
   "four moves" is 26 with the 22 swaps as their own row, the 68-cycle breakdown is
-  63/4/1, the test counts are 56/118/25, the receipt and "first disagreement" claims are
+  63/4/1, the test counts are 56/117/33, the receipt and "first disagreement" claims are
   accurate, the $3,793 cost is stated as more than the 1.72-point win, and the claims
   registry no longer claims to hold every number.
+
+### Step 16–17, in detail
+
+- **Judge #4 scored the public `2996572` 15/20 and found 11 defects.** Ten were factual or
+  labelling defects in the proof surface — a refused proposal rendered as a clamp, two
+  different clamp counts, "last cycle enforced" naming a cycle id, an undated video card,
+  a claims registry naming the wrong revision, three README misstatements, a 55 s median
+  printed as 56 s, and `/proof.json` mixing ledger and chain counts without a scope — plus
+  the submission document's blank required fields. The report is committed as
+  `docs/judge-report.md`; its judged revision is stated at the top so it remains the audit
+  of what it saw.
+- **One rule now decides what may be called "enforced".** `dashboard/src/lib/verdict.ts`
+  is shared by the home page, the cycle page and the tests. The chain record is the
+  authority; the agent's ledger is only a fallback. A refused proposal has no enforced
+  number, no range and no clamp mask, and a duplicate refusal on an already-spent cycle is
+  shown as an extra refusal rather than as that cycle's verdict. Cycle 19 now reads
+  `REJECTED`, `refused: STALE`, enforced `—`, clamp mask `—`.
+- **The clamp count comes from the chain.** The home page now says 69 proposals clamped
+  on chain, `Last proposal judged #322`, and the recent-cycles table uses the same verdict
+  rule. The `/cycles` page and home page therefore agree with each other and with
+  `/proof.json`.
+- **Published counts are scoped to the committed snapshot.** The live agent ledger keeps
+  growing after a collection, so the dashboard's build step and `scripts/claims.py` now
+  keep only cycles the committed chain record covers. The published dashboard shows 73
+  answered and 69 clamped, matching the chain record, rather than 79/74 against 73/69.
+  Newer answers appear at the next collection, and the home page labels the snapshot as
+  behind the live chain.
+- **The claims registry names bytes, not a commit.** A generated file cannot contain the
+  hash of the commit that will contain it, so `docs/CLAIMS.md` now records the SHA-256 of
+  the chain record, metrics file and deployment record the rows were read from.
+  `scripts/check-claims.py` still guards 38 count phrases in the prose; all 38 agree.
+- **The dashboard has regression tests for the verdict rule.** Seven new tests in
+  `dashboard/tests/verdict.test.ts` pin the real cycle 19 refusal, cycle 207 clamp, cycle
+  5 duplicate refusal, the no-verdict case, chain-over-ledger precedence and the ledger
+  fallback; one more test pins the snapshot-scoped cycle list. The suite is **33 passed**.
+- **The video was re-recorded, because the old one showed the defect.** The old video
+  rendered cycle 19 as a clamp with an enforced 0.00% and a mask the chain never emitted.
+  The new recording is **128.28 s**, 1,793,879 bytes, sha256
+  `88ea643b4750e043496d0a4847814c2f4843788da58e1229ad48d448fd7ccc64`. Frames were checked
+  for cycle 19 (single refusal explanation, enforced `—`), cycle 7 (96.69% → 40.00%,
+  `ProposalClamped` topic0) and the closing card (322/73/69/5/1, dated
+  `2026-12-02 03:56:27 UTC`). The served file's hash matches the committed file.
+- **The gate was re-run after the final deploy: 31/31 checks, 73/73 receipts** re-read
+  from the chains with status `0x1` at the recorded block.
 
 ## The live record
 
@@ -113,25 +161,36 @@ The committed evidence snapshot (`agent/ledger/chain-events.jsonl`, rendered in
 - **68 no-trades** where the permitted move was below the 1,000 bps minimum.
 - **248 cycles written off unanswered** in 13 windows: 8 with a recorded cause, 5
   undiagnosed and listed as such. Outside those windows the loop answered **73 of 74**.
-- Median open → proposal **56 s**; median open → enforced **53 s**; worst enforcement
+- Median open → proposal **55 s**; median open → enforced **53 s**; worst enforcement
   **470 s**. The worst proposal latency is cycle 160 at 5.3 hours, refused with
   `CYCLE_MISMATCH` rather than acted on.
 - **26 scripted scenarios** (2 × $25,000 market-maker swaps, 22 × $10 labelled swaps, one
   stale proposal, one 18,000 bps price shock). None is organic flow or a return.
 
+The published dashboard and `docs/CLAIMS.md` are filtered to this snapshot: **73 answered
+and 69 clamped**, the same cycles the chain record covers. The live ledger has since moved
+past it (83 rows at the time of writing); newer answers appear after the next collection,
+and the home page shows the snapshot as behind the live chain rather than silently counting
+newer rows.
+
 ## Agent
 
-- Supervised by `helm-agent.service` (systemd user unit, `Restart=always`), active since
-  **2026-11-30 12:17:42 UTC**; the Python process is a child of `scripts/run-agent.sh`.
-- **Coverage is the honest weakness.** In the last 24 h the chain opened 80 cycles and the
-  agent answered 22; the rest expired while the history cache was catching up or the Base
-  RPC was timing out. The process has been up through this window, but uptime is not
-  coverage, and the docs say so. The process restarted on 2026-12-01 16:18 UTC after the
-  host reboot; the earlier handoff read systemd's `ActiveEnterTimestamp` as the process
-  start, which was wrong, and this line is the correction.
-- Ledger: `agent/ledger/cycles-v2.jsonl` (named by `deployments/base-sepolia.json`),
-  **73 answered cycles**. History cache: 8,193 bars, newest 2026-12-02 03:45 UTC.
-- lREACT reserve: **543 budgeted calls**, no debt. Measured burn ~0.0125 lREACT per call.
+- Supervised by `helm-agent.service` (systemd user unit, `Restart=always`). The host
+  rebooted at **2026-12-02 06:23:51 UTC**; the supervisor and the Python process came back
+  **8 seconds later, at 06:23:59 UTC**, and `NRestarts=0` since. The process running before
+  that reboot started at 2026-12-01 16:18 UTC and ended with the host; the 24 h continuous
+  clock therefore restarts, and **clears 2026-12-03 06:23:59 UTC**.
+- **Coverage is the honest weakness.** In the snapshot's last 24 h the chain opened 80
+  cycles and the agent answered 22; the rest expired while the history cache was catching
+  up or the Base RPC was timing out. The process has been up through this window, but
+  uptime is not coverage, and the docs say so. Outside the expiry windows the loop
+  answered **73 of 74** cycles.
+- Ledger: `agent/ledger/cycles-v2.jsonl` (named by `deployments/base-sepolia.json`). The
+  committed file holds the **73 answered cycles** the chain snapshot covers; the live file
+  has since grown to **83 rows**, last cycle **334**, answered at **07:31:20 UTC** on
+  2026-12-02. History cache: 8,208 bars, last synced **07:36:35 UTC**.
+- lREACT reserve: **506 budgeted calls**, reserve healthy, no network debt. Measured burn
+  ~0.0125 lREACT per call.
 
 ## Live deployment (v2)
 
@@ -163,14 +222,28 @@ appears.
 - Every one of the 14 is fixed in Step 15. The material one: the gate now re-reads a
   decisive receipt for every full cycle (73/73, status `0x1`, block match), so
   `/proof.json`'s provenance sentence is true rather than aspirational.
-- The final run is launched against the public revision after this commit is pushed.
+- Run #4 (2026-12-02, public `2996572`): **15/20** — Execution 4, Integration 5,
+  Usefulness 3, Craft 3. It confirmed the 31-check gate and 73/73 receipts, reproduced the
+  backtest field for field, and found **11 defects**: a refused proposal rendered as a
+  clamp, two different clamp counts, "last cycle enforced" naming a cycle id, an undated
+  video card, a claims registry naming the wrong revision, three README misstatements, a
+  55 s median printed as 56 s, `/proof.json` mixing ledger and chain counts without a
+  scope, and the submission document's blank required fields. The report is committed as
+  `docs/judge-report.md`, with its judged revision at the top.
+- All ten factual/labelling defects are fixed in Step 17; the eleventh is the owner's two
+  blank fields and is listed under Blockers. Judge #5 runs against the public revision
+  after this commit is pushed, and only confirmed defects will be folded.
 
 ## Next action
 
-1. Push `d0288b8` and the STATUS commit; confirm the public raw README and `/proof.json`.
-2. Run the final judge subagent against the public revision; fold only factual findings.
-3. Fill the organizer form: revision, builder profile URL, video, and the additional
-   questions. The additional questions cannot be edited after submit.
+1. Push this commit; confirm the public raw README, `/proof.json` and `/helm-demo.mp4`
+   match the committed files.
+2. Run judge #5 against that public revision; fold only confirmed defects, re-run the
+   three suites and the gate, and commit the report.
+3. After **2026-12-03 06:23:59 UTC**, confirm the agent has run 24 h continuously, refresh
+   this file with the passed mark and the final revision, and re-check the live video hash.
+4. Fill the organizer form completely: revision, builder profile URL, video, and the
+   additional questions. The additional questions cannot be edited after submission.
 
 
 ## Blockers
@@ -179,6 +252,9 @@ appears.
   field this session cannot derive.
 - **The submission itself needs the DoraHacks account.** Everything the form needs is in
   `docs/SUBMISSION.md`; entering it and pressing submit is the owner's action.
+- **The 24 h continuous mark is a gate, not a blocker.** The host reboot at 06:23:51 UTC
+  on 2 December ended the earlier run; the current process clears 24 h at 06:23:59 UTC on
+  3 December, before the 5 December deadline.
 - **Coverage is a published limitation, not a blocker.** The contract's safety does not
   depend on the agent answering, and the unanswered windows are in the record with their
   causes.
