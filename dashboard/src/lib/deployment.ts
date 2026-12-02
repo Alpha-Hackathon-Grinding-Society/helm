@@ -510,12 +510,17 @@ export function scenarioLabel(scenario: Scenario): string {
 }
 
 /**
- * How old the agent's last answer is, and whether that is stale.
+ * How old the last answer in the committed ledger is, and whether that snapshot is stale.
+ *
+ * `cycles` is filtered to the committed chain snapshot, not the live agent ledger. The
+ * age therefore describes the published evidence, not the running agent: the agent may
+ * have answered since the collection, and the home page says so instead of presenting
+ * the snapshot's age as an agent outage.
  *
  * The contract opens a cycle every 1,000 Lasna blocks — about 17 minutes — and refuses
- * a proposal that arrives after 600 seconds. An agent that has not answered for more
- * than two cron periods is not quiet, it is behind, and the dashboard says so instead of
- * showing the last cycle as if it were the current one.
+ * a proposal that arrives after 600 seconds. More than two cron periods without a new
+ * answer in the committed ledger marks the snapshot stale rather than showing its last
+ * cycle as if it were current.
  *
  * The ledger records Unix seconds and the page's clock is milliseconds, so the
  * comparison is made in seconds.

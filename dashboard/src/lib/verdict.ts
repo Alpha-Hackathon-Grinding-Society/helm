@@ -31,8 +31,9 @@ export type VerdictRecord = {
     modelRangeWidthBps?: number;
     finalRangeWidthBps?: number;
     clampMask?: number;
+    txHash?: string;
   } | null;
-  rejected?: { reason: number; reasonNames?: string[] } | null;
+  rejected?: { reason: number; reasonNames?: string[]; txHash?: string } | null;
   noTrade?: { currentLpShareBps?: number; targetLpShareBps?: number } | null;
   rebalance?: { lpShareBps?: number } | null;
 };
@@ -57,6 +58,13 @@ export type Verdict = {
    * that had already been judged.
    */
   extraRefusalNames: string[];
+  /**
+   * The transaction that carried this cycle's verdict: the evaluation when the contract
+   * judged the proposal, or the refusal when it never did. Null when the record has
+   * neither. The `/cycles` card reads this, so a judged cycle links the transaction that
+   * emitted its clamp rather than the agent's copy of the record, which may not carry it.
+   */
+  verdictTxHash: string | null;
 };
 
 export function resolveVerdict(
@@ -87,6 +95,15 @@ export function resolveVerdict(
     clampNames: !refused && evaluated?.clampMask ? clampNames(evaluated.clampMask) : [],
     refusedNames: refused ? refusedNames : [],
     extraRefusalNames: refused ? [] : refusedNames,
+    // The transaction that carried the cycle's verdict: the evaluation when the contract
+    // judged the proposal, the refusal when it never did. The source is the same one that
+    // decided the verdict above, so the card cannot link a refusal transaction next to an
+    // enforced number, or an evaluation next to a refusal.
+    verdictTxHash: evaluated
+      ? (evaluated.txHash ?? null)
+      : rejected
+        ? (rejected.txHash ?? null)
+        : null,
   };
 }
 

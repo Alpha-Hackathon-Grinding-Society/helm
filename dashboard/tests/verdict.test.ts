@@ -57,6 +57,8 @@ test("a refused proposal has no enforced number", () => {
   assert.equal(verdict.clampMask, null);
   assert.deepEqual(verdict.refusedNames, ["STALE"]);
   assert.deepEqual(verdict.clampNames, []);
+  // The refusal link is the transaction the contract emitted, not an absent evaluation.
+  assert.equal(verdict.verdictTxHash, record.rejected.txHash);
   assert.deepEqual(verdictOutcome(verdict, false), { label: "rejected", kind: "veto" });
 });
 
@@ -72,6 +74,11 @@ test("a judged proposal reports the chain's number, not the model's", () => {
   assert.equal(verdict.enforcedRangeWidthBps, 4000);
   assert.equal(verdict.clampMask, 17);
   assert.deepEqual(verdict.clampNames, ["LP_ABOVE_MAX", "VOLATILITY_EXIT"]);
+  // Regression: the agent ledger has no evaluation for cycle 207, but the chain record
+  // does. The card must link this transaction instead of rendering `verdict —` beside
+  // ProposalClamped.
+  assert.ok(record.evaluated.txHash);
+  assert.equal(verdict.verdictTxHash, record.evaluated.txHash);
   assert.deepEqual(verdictOutcome(verdict, true), { label: "no trade", kind: "plain" });
 });
 
@@ -102,6 +109,7 @@ test("a proposal with no verdict shows nothing enforced", () => {
   assert.equal(verdict.judged, false);
   assert.equal(verdict.enforcedLpShareBps, null);
   assert.equal(verdict.clampMask, null);
+  assert.equal(verdict.verdictTxHash, null);
   assert.deepEqual(verdictOutcome(verdict, false), { label: "posted", kind: "plain" });
 });
 
@@ -120,6 +128,8 @@ test("a duplicate refusal is not the judged cycle's outcome", () => {
   assert.equal(verdict.clampMask, 33);
   assert.deepEqual(verdict.refusedNames, []);
   assert.deepEqual(verdict.extraRefusalNames, ["CYCLE_MISMATCH"]);
+  assert.equal(verdict.verdictTxHash, record.evaluated.txHash);
+  assert.notEqual(verdict.verdictTxHash, record.rejected.txHash);
   assert.deepEqual(verdictOutcome(verdict, true), { label: "no trade", kind: "plain" });
 });
 
@@ -134,6 +144,7 @@ test("the chain record wins over the agent's ledger for the same cycle", () => {
         modelRangeWidthBps: 4000,
         finalRangeWidthBps: 4000,
         clampMask: 1,
+        txHash: "0xchain",
       },
     },
     {
@@ -143,12 +154,14 @@ test("the chain record wins over the agent's ledger for the same cycle", () => {
         modelRangeWidthBps: 4000,
         finalRangeWidthBps: 4000,
         clampMask: 0,
+        txHash: "0xledger",
       },
     },
   );
 
   assert.equal(verdict.enforcedLpShareBps, 6000);
   assert.equal(verdict.clampMask, 1);
+  assert.equal(verdict.verdictTxHash, "0xchain");
   assert.deepEqual(verdict.clampNames, ["LP_ABOVE_MAX"]);
 });
 
@@ -160,10 +173,12 @@ test("the ledger is the fallback when the collector has not written the cycle ye
       modelRangeWidthBps: 5000,
       finalRangeWidthBps: 5000,
       clampMask: 0,
+      txHash: "0xledger",
     },
   });
 
   assert.equal(verdict.judged, true);
   assert.equal(verdict.enforcedLpShareBps, 3000);
+  assert.equal(verdict.verdictTxHash, "0xledger");
   assert.deepEqual(verdictOutcome(verdict, false), { label: "executed", kind: "ok" });
 });

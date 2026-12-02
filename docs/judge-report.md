@@ -1,174 +1,181 @@
-# Helm — independent judge report
+# Independent judge report — Helm
 
-**Judged revision:** `29965726553b5e5ffeec6bf58b7aca3a2df244c3`
-
-**Public remote:** `origin/main` and `git ls-remote` both resolve to the same commit.
-
-**README SHA-256:** `05e25316bf3752285e50e2707d020380238c9da9944a7b100633bc1ef3028153` (matches the raw GitHub file).
-
-**Judged:** 2 December 2026.
-
-**Scope:** the public repository at that revision, the live dashboard over unauthenticated HTTP, the public Base Sepolia and Reactive Lasna chains, and commands run locally. The checkout has uncommitted changes in `agent/data/base_eth_usdc_15m.jsonl`, its `.meta.json`, and `agent/ledger/cycles-v2.jsonl`; those files were not treated as evidence. All ledger readings below use `git show HEAD:`.
+**Event:** Reactive Omni Buildathon
+**Entry:** [Alpha-Hackathon-Grinding-Society/helm](https://github.com/Alpha-Hackathon-Grinding-Society/helm)
+**Judged revision:** `81802edbc2bdaaf486807e11bf0734e9f90914b4` — `HEAD` and `main` both resolve to this commit, and the repository is public.
+**README at revision:** SHA-256 `aa90a343c50ec07529fe641ebc497784a69a060fb7159312a8a2a6a9575dbb36` (raw URL returned 200, 39,275 bytes).
+**Live entry:** <https://helm-dashboard-six.vercel.app>
+**Audit window:** 2026-12-02, approximately 08:00–09:00 UTC. Read-only: no code, deployment, or repository state was changed. This report is the only write.
 
 ## Score
 
-Four equal-weight criteria, each scored 1–5.
+| Criterion | Weight | Score (1–5) | Basis |
+| --- | ---: | ---: | --- |
+| Execution | 25% | **5** | Every runtime and evidence path I ran passed: 56 Foundry tests, 117 Python tests, 33 dashboard tests, the 31-check deployment gate, 73/73 receipt re-reads, bytecode comparison and the full backtest reproduction. |
+| Integration | 25% | **5** | Reactive Lasna is the decision layer, not a pass-through. The system has run 322 cycles; 73 were judged, 69 clamped, 14 vetoed, 5 refused, 2 rebalances and 1 autonomous exit. I fetched four decisive receipts independently. |
+| Usefulness | 25% | **3** | A real and timely guardrail pattern, but the demonstration is testnet-only with a scripted market, the vault is 0% LP, the measured fee APR is 0, and the strategy loses 4.96% out of sample. It proves a mechanism, not an investable product. |
+| Craft | 25% | **3** | Strong dashboard, video, generated claims registry and evidence discipline — undermined by stale test counts in the primary judge documents, a claims guard that reports success while missing them, and a live freshness sentence that misstates the agent. |
+| **Total** | **100%** | **16/20** | **80%** |
 
-| Criterion | Score | Headline |
-| --- | ---: | --- |
-| **Execution** | **4 / 5** | A real two-chain loop, 31/31 deployment checks, and 73/73 decisive receipts re-read successfully; 23% completion and stale supporting surfaces keep it from 5. |
-| **Integration** | **5 / 5** | Nine subscriptions, a non-forwarding enforcer, an on-chain measured veto, an autonomous exit, and position confirmation after the vault acts. This is the strongest part of the entry. |
-| **Usefulness** | **3 / 5** | A real risk-control mechanism with unusually honest reporting; the verified economics still lose 5.15 points to all-lending, the safety rule costs 0.86 points, and the evidence is one falling 23.5-day window on mock venues. |
-| **Craft** | **3 / 5** | 199 tests, a reproducible backtest, and unusually good documentation, undermined by ten factual or labelling defects in the public proof surface and an incomplete submission document. |
-| **Total** | **15 / 20** | |
+The four criteria are weighted equally, as specified for this audit. The score is a judgment about this revision and this deployment, not a prediction of the event result.
 
 ## What I checked
 
-| Check | Result |
-| --- | --- |
-| Revision and README hash | Local `HEAD`, `origin/main`, and `git ls-remote` agree on `2996572`; README hash matches GitHub. |
-| Six live HTTP paths | `/` 200 (82,131 B), `/cycles` 200 (1,151,441 B), `/proof.json` 200 (663,237 B), `/backtest` 200 (421,832 B), `/policy` 200 (26,127 B), `/helm-demo.mp4` 200 (2,191,595 B). |
-| Contract suite | `forge test`: **56 passed, 0 failed** (20 vault + 36 reactive). |
-| Python suite | `pytest`: **118 passed** in 19.95 s. |
-| Dashboard | `npx tsc --noEmit`: **exit 0**; `npm test`: **25 passed, 0 failed, exit 0**. |
-| Deployment gate | `bash scripts/verify-deployment.sh`: **31 checks, all passed, exit 0**; 73/73 decisive receipts re-read, status `0x1`, block matches. |
-| Backtest reproduction | `bash scripts/reproduce-backtest.sh`: **exit 0**, 347 s wall; fresh metrics matched the committed metrics field for field, and all six strategy returns/trade counts matched the README and `docs/CLAIMS.md`. |
-| Video | Local and remote SHA-256 both `37cd68070adc236a6d6d0d05478f4f4e79c654c2f37315f7ce206314fae9ea08`; 167.36 s, H.264, 1280×720, no audio stream. |
-| Live liveness | At verification the enforcer had reacted 261 s earlier (cycle 323), the agent had posted 265 s earlier (Base block 66,314,399), and the evidence snapshot was complete at cycle 322. |
-| On-chain record | 322 cycles opened, 73 complete, 69 clamped, 14 economic vetoes, 5 rejected events, 2 rebalances, 1 autonomous exit, 248 unanswered expiries. |
+| # | Check | Method | Result |
+| ---: | --- | --- | --- |
+| 1 | Public revision | `git ls-remote`, GitHub API | `HEAD` and `main` = `81802ed…`; `private: false`, visibility public. |
+| 2 | README integrity | Raw GitHub fetch + SHA-256 | 200, 39,275 bytes, hash `aa90a343…5dbb36`, equal to the committed blob. |
+| 3 | Foundry suite | `cd contracts && forge test` | 56 passed, 0 failed, 2 suites, exit 0. |
+| 4 | Python suite | `.venv/bin/python -m pytest tests -q`, JUnit XML | `tests="117"`, `failures="0"`, `errors="0"`, `skipped="0"`, exit 0. |
+| 5 | Dashboard | `npx tsc --noEmit`; `npm test` | TypeScript exit 0; 33 passed, 0 failed, exit 0. |
+| 6 | Deployment gate | `bash scripts/verify-deployment.sh` | **31 checks, all passed**; 73/73 full-cycle receipts re-read; status `0x1`; block matches. |
+| 7 | Independent chain state | Base Sepolia and Lasna public RPC | Vault `0x4211cCccaC705Cb185B19669D626Fd2f93122E98`; enforcer `0xcc7F393dB71703D3E1124863fC57C9445F0De211`; total value ≈126,976.68; LP share 0; last executed cycle 8; enforcer cycle 338; limits `0 4000 500 4000 20 1200 1000 600`; `limitsSet=true`; agent registered; `feeEdgeMeasured=true`; `feeAprBps=0`. |
+| 8 | Bytecode | `verify-bytecode.py`, `eth_getCode` | HelmReactive 12,529 bytes, on-chain keccak `0x4573f6…3c84`; HelmVault 11,105 bytes, `0x01623f…3325`; artifact hashes `0x394817…c23b` and `0xe28d80…b2da`; all match `docs/CLAIMS.md`. |
+| 9 | Decisive receipts | `eth_getTransactionReceipt`, `eth_getLogs` | Four independent receipts below, all status `0x1`, block matches. |
+| 10 | Backtest reproduction | `bash scripts/reproduce-backtest.sh` | 695.3 s, exit 0, “fresh metrics match the committed metrics field for field”. Table below. |
+| 11 | Chain record vs pages | `git show 81802ed:agent/ledger/chain-events.jsonl`; live `/cycles` | 322 opened, 73 full, 69 clamped, 14 economic vetoes, 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered. Page shows 73 cards and badges “73 answered” / “69 proposals clamped on chain”. |
+| 12 | Live paths | Unauthenticated `curl` | `/` 200 (83 KB), `/cycles` 200 (1.10 MB), `/policy` 200 (26 KB), `/backtest` 200 (422 KB), `/proof.json` 200 (663 KB, valid JSON), `/helm-demo.mp4` 200 (1,793,879 bytes, `video/mp4`). |
+| 13 | Video | SHA-256, `ffprobe`, extracted frames | Hash `88ea643b…7ccc64`, byte-identical to committed `docs/helm-demo.mp4`; 128.280 s, 1280×720, H.264. Frames show Cycle 7 clamp, Cycle 19 refusal, the `ProposalClamped`/`ProposalRejected` topic0s and the confirmed Base callback. |
+| 14 | Claims digests | SHA-256 of `git show 81802ed:<path>` | Chain record `d363b0cc…a6c5`; metrics `2c17df92…0e45`; deployment record `4251cf81…8930`; video `88ea643b…7ccc64`; all match `docs/CLAIMS.md`. |
+| 15 | Claims guard | `python3 scripts/check-claims.py` | “42 count phrases agree”, exit 0 — but it is blind to four stale phrasings (defect H1). |
+| 16 | Live freshness | Live page vs Base Sepolia `ProposalPosted` log | Page at 08:59:06Z says “The agent's last answer was 304 minutes ago”; cycle 338 was proposed at 08:46:17Z, 13 minutes earlier (defect M1). |
 
-## Execution — 4 / 5
+### Decisive receipts
 
-The central claim is true and checkable: Helm really does run a two-chain loop, and the contract really does override the model on chain.
+| Cycle | Chain | Transaction | Block | Result |
+| ---: | --- | --- | ---: | --- |
+| 7 | Lasna | `0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f` | 9,432,020 | status 1; 9,669 → 4,000 bps, clamp mask 1 (`LP_ABOVE_MAX`). |
+| 7 | Base Sepolia | `0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff` | 64,605,222 | status 1; the matching rebalance. |
+| 19 | Lasna | `0x742e4e01c922d498e4a8cc9a774583f4a9a5cb5b5b86c4444e273f8db9033fe2` | 9,443,589 | status 1; reason 4 (`STALE`), `ProposalRejected`. |
+| 307 | Lasna | `0x2c5ce4114a8b8978b19ac441ee58b6dfdeda9f982d7e379eee6949ad6d8504d31` | 9,731,036 | status 1; 9,304 → 0 bps, mask 33 (`LP_ABOVE_MAX`, `ECONOMIC_VETO`). |
 
-The committed record contains 322 cycles on Reactive Lasna, of which 73 are complete end to end: 68 no-trade decisions, 4 proposals refused by rule, and 1 rebalance that opened a liquidity position. The same record contains 69 clamp events, 14 economic vetoes, 5 rejection events, 2 rebalances that moved funds, 1 autonomous exit with no proposal, and 248 cycles written off unanswered. The live deployment has since advanced to cycle 324, which is evidence that the loop is still running rather than a frozen recording.
+### Backtest, reproduced
 
-The decisive transactions are real and re-readable:
+| Strategy | Total return | Max drawdown | Trades |
+| --- | ---: | ---: | ---: |
+| Helm (model + contract rules) | −4.96% | −6.63% | 226 |
+| Helm (model alone) | −4.10% | −7.15% | 111 |
+| Best rate now | −25.66% | −25.70% | 438 |
+| Static 50/50 | −6.68% | −8.42% | 0 |
+| All lending | +0.19% | 0.00% | 0 |
+| All LP | −13.56% | −16.91% | 0 |
 
-- **Cycle 7, the clamp and the move.** Lasna `0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f` (block 9,432,020) records the model's 9,669 bps cut to 4,000 bps with clamp mask 1 (`LP_ABOVE_MAX`); Base `0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff` (block 64,605,222) books 3,999 bps and emits `PositionSynced`.
-- **Cycle 1, the economic veto.** Lasna `0x2e3d770c64dbbf17a904dae5518f25a6a16c4c22de9adda12683219c97fd606c` (block 9,426,027) records 9,777 bps cut to 0 with mask 33 (`LP_ABOVE_MAX`, `ECONOMIC_VETO`).
-- **Cycle 19, the stale refusal.** Lasna `0x742e4e01c922d498e4a8cc9a774583f4a9a5cb5b5b86c4444e273f8db9033fe2` (block 9,443,589) records `ProposalRejected` with reason 4 (`STALE`). No evaluation event exists for this cycle.
-- **Cycle 5, the duplicate refusal.** Lasna `0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711` (block 9,432,075) records reason 2 (`CYCLE_MISMATCH`) for the second proposal against an already-spent cycle.
-- **Cycle 8, the autonomous exit.** Lasna `0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385` (block 9,432,093) records 9,012 bps of measured volatility and mask 16 (`VOLATILITY_EXIT`); Base `0x8256bc064ca65f6adc98dcdae544e18b611772cba42ec72cac8de81f1f9d24e9` (block 64,605,613) sets the vault to 0 bps LP and emits `PositionSynced`.
-- **The measured fee veto.** Cycle 307 (`0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31`, block 9,731,036) cuts 9,304 bps to 0 with mask 33 after 22 fee samples measured 33 bps against 300 bps of lending. Cycle 322 (`0x0996d1dd0e850a20b6d0811f2b3ec0b1ac89d3bae77fd3aae4bf74253cc1c45f`, block 9,746,051) cuts 2,685 bps to 0 with mask 32 (`ECONOMIC_VETO`) after the measured edge fell to 1 bps.
+The run finished in 695.3 s with exit 0. The script’s final lines were “reproduced: the fresh metrics match the committed metrics field for field” and `EXIT:0`. The relative +21.56% “difference” on the site is a gap to a losing best-rate baseline; it is not a positive return.
 
-The deployment gate is not a documentation check dressed as a test. It re-read 73 decisive receipts from the chains and confirmed status and block for every one. The gas figures also match the receipts: cycle 7 used 429,526 gas and the exit used 258,096 gas, both at 0.006 gwei. The three test suites pass, and the backtest rebuilds the committed metrics from a pinned snapshot.
+## Criterion notes
 
-Why not 5: only 73 of 322 cycles completed (23%). The 248 expiries are disclosed and mostly diagnosed, but five of the thirteen outage windows are still undiagnosed. More importantly for a judge, the supporting surfaces drift: the ledger is missing cycle 207's on-chain evaluation, the dashboard disagrees with itself about the clamp count, and the demo's closing card is 74 cycles behind the submitted snapshot. The core loop works; the operational evidence around it is not clean enough for full marks.
+### Execution — 5/5
 
-## Integration — 5 / 5
+The system is real and runs. The two test suites and the dashboard compile and pass; the deployment gate does not trust the docs, it re-reads the chain: 31 checks, 73/73 full-cycle receipts, status and block matches. The deployed bytecode is the committed artifact in size and hash. The full backtest re-runs from the pinned snapshot and matches field for field. The four receipts above cover the clamp, the money movement, the refusal and the economic veto.
 
-The Reactive integration is genuine and is the best-executed part of the entry.
+I found no failing execution path. The factual errors in the prose and the live freshness label are charged under Craft, not double-counted here.
 
-The enforcer is not a forwarder. It subscribes to nine topics across the two Base Sepolia venues and the vault:
+### Integration — 5/5
 
-- the LP pool's `Swap` and `FeeRate` events;
-- the lending pool's `Rate` event;
-- the vault's `Proposal`, `Limits`, `Paused`, `Agent`, and `Position` events;
-- the Reactive cron topic.
+This is the strongest part of the entry. `HelmReactive` on Lasna is not a logging adapter: it opens cycles, reads the proposal event from Base Sepolia, checks the envelope, refuses stale/foreign/replayed proposals, clamps to the owner’s limits, applies an economic veto, and requests the action from the vault. The vault only moves for the pinned enforcer or the callback proxy; the agent holds no funds. The 322-cycle record exercises every branch, including 14 economic vetoes and one autonomous exit with no proposal. Four decisive transactions were fetched independently and agree with the dashboard.
 
-The committed source subscribes to the eight application topics in `configure()` (`contracts/src/HelmReactive.sol:316-323`) and to the cron topic separately (`:290-291`, `:335`). `/proof.json` lists nine subscriptions with emitters and topic hashes. The deployed runtime is byte-identical to the committed Foundry artifact outside the immutable addresses, so the source and the live contract are the same program.
+The integration survives the “is it real?” test: 73 judged cycles, 69 clamps, 5 refusals and a live callback path, not a diagram.
 
-The contract holds the owner's envelope and applies it itself. It mirrors the vault's limits, reads the lending rate from the pool, measures the fee edge from observed swaps, clamps LP share and range, refuses stale or mismatched proposals, and can force the LP share to zero on a volatility breach (`contracts/src/HelmReactive.sol:725-734`, `:787-790`). `react()` is restricted to the Reactive system contract (`:407`), and the vault only accepts a position after the enforcer's callback, then emits `PositionSynced` so the enforcer can reconcile (`contracts/src/HelmVault.sol:355-392`; enforcer comment at `:759`).
+### Usefulness — 3/5
 
-The on-chain sequence proves the integration rather than merely describing it: the model proposed 9,669 bps, the Lasna contract clamped to 4,000, the Base vault executed 4,000 and booked 3,999, and the enforcer saw the confirmation. The measured veto then fired fourteen times in total, eight of them on the measured path after the fee sampler was armed. The autonomous exit is a second, proposal-free path: volatility 9,012 bps produced a direct 0 bps instruction and a confirmed vault move.
+The problem is real: giving an autonomous agent a stablecoin balance is dangerous unless the allowed actions are enforced somewhere the agent cannot edit. Helm’s answer — the model proposes, the contract disposes, and the contract can act alone on a volatility breach — is a useful safety primitive, and the repository is unusually honest about the limits.
 
-The caveat is scope, not depth: the Base venues are mocks written for this build. That limits what the result says about a production Uniswap deployment, but it does not weaken the Reactive integration itself. On the integration criterion, this is a 5.
+But the demonstration is not yet a product. It runs on Base Sepolia and Lasna testnets with a scripted market: 24 market-maker swaps and an 18,000 bps price shock, both labelled. The vault is 0% LP / 100% lending, the measured fee APR is 0 bps, and the 126,977 “vault value” includes the scripted shock, not yield. The strategy loses 4.96% over the out-of-sample window; all-lending returns +0.19%. There are no organic users, no mainnet deployment and no evidence that the guardrail improves a real portfolio. It proves the pattern; it does not yet prove the product.
 
-## Usefulness — 3 / 5
+### Craft — 3/5
 
-The honest reporting is admirable, and the risk-control mechanism is real. The product economics are not there yet.
+The surface is strong: a clear dashboard, a 128-second video built from real logs, a generated claims registry with artifact digests, a 31-check live gate, and an explicit separation of ledger, chain record and live state. The documentation is far above the usual hackathon README.
 
-On the 23.52-day evaluation window (real Base mainnet ETH/USDC 5 bp history, $100,000 capital, 300 bps lending, 5 bps per rebalance), the committed metrics give:
-
-| Strategy | Return | Trades |
-| --- | ---: | ---: |
-| Helm, model + contract | **−4.96%** | 226 |
-| Model alone, no contract veto | −4.10% | 111 |
-| All lending | **+0.19%** | 0 |
-| All LP | −13.56% | 0 |
-| Static 50/50 | −6.68% | 0 |
-| Best rate now | −25.66% | 438 |
-
-Helm beats `best rate now` by 20.70 points, all-LP by 8.60 points, and static 50/50 by 1.72 points. It loses to all-lending by **5.15 points**. The contract's own economic veto made the result worse by 0.86 points: it cut average LP exposure from 37.6% to 17.0%, but doubled trades from 111 to 226 and added about $2,764 of rebalancing cost.
-
-That is not a footnote; it is the product's central economic result. A stablecoin holder who wants a return could have stayed in lending and done better with no model, no cross-chain callbacks, no liveness risk, and no smart-contract risk. The entry says this plainly, which is to its credit, but honesty does not convert a negative result into usefulness.
-
-The evidence is also narrower than the "4 of 4 windows" framing suggests: those four windows are sub-periods of the same falling 23.5-day regime, not four independent market environments. The README itself says every one of the four was a falling window. There is no out-of-sample bull or range-bound test, no external user, and no evidence that anyone would choose this over lending. The venues are mocks, so the live loop demonstrates mechanics, not executable economics.
-
-A 3, not a 2, because the underlying pattern — an owner-set envelope that an agent cannot exceed, enforced by a contract that can also act without the agent — is genuinely useful infrastructure. The entry proves that pattern on chain, and a stablecoin holder who wants to delegate allocation under hard limits has a working control, not a mock-up. A 3, not a 4, because the only verified economic result loses to the do-nothing substitute, the value of the control is not measured separately from return, and the evidence covers one falling regime on mock venues.
-
-## Craft — 3 / 5
-
-The engineering craft is high: 56 Foundry tests, 118 Python tests, 25 dashboard tests, a clean TypeScript build, a one-command deployment verifier that re-reads receipts, a one-command backtest reproduction that compares metrics field by field, a generated claims registry, a live dashboard, and a 167-second demo with a matching hash. The README and `JUDGES.md` are unusually candid about the losing backtest, the mock venues, the 248 expiries, and the absence of an audit.
-
-The public proof surface does not match that standard. Ten factual or labelling defects are listed below, and the submission document still contains blank required fields. The most serious is not cosmetic: the demo and the current cycle page present a refused proposal as a contract clamp, with an enforced value and a clamp mask the contract never produced. That is the exact safety story the entry is selling, so an error there costs more than a typo in a README table.
-
-A 3 is a competent, well-tested build whose public artifacts need a correction pass. It is not a 4 because the errors are concentrated in the evidence a judge is told to check, and it is not a 2 because the underlying code, tests, and reproduction machinery are strong.
+The defects below are exactly on the surface the entry asks to be judged on — verifiable claims. The judge-facing test counts are wrong in four places, and the guard that is supposed to catch drift prints “42 count phrases agree” and exits 0. The live landing page tells a reader the agent’s last answer was 304 minutes old while the agent had answered 13 minutes earlier. Those are not cosmetic in a project whose thesis is “verify, don’t trust.”
 
 ## Defects
 
-### Factual and label defects
+**Counts: 1 High, 1 Medium, 3 Low.** Two further items are owner-supplied blanks, not repository defects.
 
-1. **A refused proposal is rendered as a clamp. (High)**
-   On `/cycles`, cycle 19 shows `rejected` in the badge and `refused: STALE` in the reasons, but the split bar says “clamped by contract” and the table says “enforced 0.00%” with a 40.00% range. The contract never evaluated this cycle; there is no `evaluated` event. The 0.00% and 40.00% values are the agent's *expected* values, not on-chain results (`dashboard/src/app/cycles/page.tsx:98-107`; `dashboard/src/components/split-bar.tsx:35,84`; the overview has the same fallback at `dashboard/src/app/page.tsx:362,382`). In the committed video at 120.0 s, the same row shows **“CLAMP MASK 17”**, **“ENFORCED 0.00%”**, and “clamped by contract” next to `ProposalRejected`. Mask 17 is the agent's expected mask; the contract emitted no mask for cycle 19. The current page has corrected the mask cell to “—”, but the bar and the enforced/range values remain wrong.
+### High — stale test counts in the judge-facing documents; the claims guard misses them
 
-2. **The dashboard reports two different clamp counts. (Medium)**
-   The live home page says **“Clamped by contract 68”**; `/cycles` says **“69 proposals clamped on chain”**; the committed chain record contains 69. The home page counts the agent ledger (`dashboard/src/app/page.tsx:103-111,310-311`), and `agent/ledger/cycles-v2.jsonl` is missing cycle 207's `chain.evaluated` even though the chain record has it (mask 17, no-trade). A judge sees two different totals on two pages of the same dashboard.
+The canonical registry is correct: `docs/CLAIMS.md:19-21` says **56 Foundry / 117 Python / 33 dashboard**, and the suites I ran agree. But the prose a judge reads says:
 
-3. **“Last cycle enforced #8” is not the last enforcement. (Medium)**
-   The home page labels `vault.lastExecutedCycleId` as “Last cycle enforced” (`dashboard/src/app/page.tsx:190-191`). The vault variable records the last cycle that produced an execution callback; cycle 8 was the autonomous exit. The contract evaluated and clamped proposals through cycle 322 (69 clamp events). The label makes a 316-cycle gap look like the enforcer stopped, when what stopped was position-changing execution.
+| File:line | Text | Actual |
+| --- | --- | --- |
+| `README.md:523` | `# 118 tests — the model and the decoding` | 117 Python tests |
+| `JUDGES.md:39` | `# 118 tests` | 117 |
+| `JUDGES.md:40` | `# 25 tests` | 33 |
+| `docs/SUBMISSION.md:97` | “56 passing Foundry tests, 118 passing Python tests and 25 passing dashboard tests” | 56 / 117 / 33 |
+| `docs/EVENT-RULES.md:208` | “pytest passes 118 (2026-12-01)” | 117 at the judged revision |
 
-4. **The video's closing card is stale and undated. (Medium)**
-   At 165 s the card says **“248 cycles on chain: 52 complete, 49 clamped, 4 refused, 1 autonomous exit.”** The submitted snapshot is **322 / 73 / 69 / 5 / 1**, and the live dashboard has advanced further. The video hash matches the committed file, so this is the intended artifact, not a corrupted upload. A demo naturally records an earlier moment, but the card carries no “as of” timestamp, so a judge comparing it with the submission sees a 74-cycle discrepancy.
+`python3 scripts/check-claims.py` prints **“42 count phrases agree with docs/CLAIMS.md”** and exits 0. Its patterns only match the contiguous forms `N Python tests` and `N dashboard tests`:
 
-5. **`docs/CLAIMS.md` names the wrong revision. (Medium)**
-   The file says it was generated from revision `1f6693108eb1b8d9f38f8e541516eda303195c0f` (`docs/CLAIMS.md:5,9`). At that revision the registry says 317 cycles, 68 complete, 64 clamped, 9 vetoes, and a 56 s median. The current file says 322, 73, 69, 14, and 55 s. The current contents match the submitted artifacts, but the stated revision does not; the provenance row is false.
+```python
+(r"(\d+) Python tests", {"1": "python"}),
+(r"(\d+) dashboard tests", {"1": "dashboard"}),
+```
 
-6. **README says “Thirty checks”; the script reports 31. (Low)**
-   `README.md:505` says thirty. `scripts/verify-deployment.sh` prints `31 checks, all passed` and exits 0.
+So `118 tests`, `118 passing Python tests` and `pytest passes 118` are invisible to it. The `118` in `EVENT-RULES.md` is dated 2026-12-01 and may have been true then; it is still stale for the judged revision and sits in the event scorecard. This is the one defect I would not submit with: a judge can run the two commands in under a minute and see the mismatch, and the green guard makes it worse.
 
-7. **README misdescribes what the backtest script writes. (Low)**
-   `README.md:374-378` says the script “writes `agent/models/metrics.json` and `docs/BENCHMARK.md`.” By default it writes both to a temporary directory; only `--write-repo` writes them into the repository, and it never overwrites the committed model weights (`scripts/reproduce-backtest.sh:16-20,55-59,62-69`). A judge following the README may look for files that were deliberately not changed.
+### Medium — the live homepage attributes the committed snapshot’s age to the agent
 
-8. **README says all thirteen outage windows have a recorded cause. (Medium)**
-   `README.md:164-165` says “thirteen windows, each with its cause recorded in `deployments/outages.json`.” The file contains **8** windows with causes; five are undiagnosed and absent. The README's own table at line 154 says “eight with a recorded cause, five not yet diagnosed,” and the later prose says the other five are “listed as undiagnosed rather than guessed.” The sentence at 164-165 contradicts the rest of the document.
+At 08:59:06Z the landing page’s “live chain state / Right now” panel says:
 
-9. **README's median open-to-proposal time is 56 s; the committed record gives 55 s. (Low)**
-   `README.md:155` says 56 s. Over the 73 complete cycles in `git show HEAD:agent/ledger/chain-events.jsonl`, `posted.proposedAt − opened.openedAt` has middle values 55 and 55, so the median is **55 s**. `docs/CLAIMS.md:67` and `docs/SUBMISSION.md` say 55 s. This is a stale one-second discrepancy, not a substantive error, but it is a factual claim.
+> **stale** — The agent's last answer was 304 minutes ago.
 
-10. **`/proof.json` mixes ledger and chain counts without an explicit scope label. (Low)**
-    `cycles.executedCount` is **1** and `cycles.clampedCount` is **68**, while `onChain.rebalanceCount` is **2** and `onChain.clampedCount` is **69** (`dashboard/src/app/proof.json/route.ts:126-142`). The `cycles` block carries `ledger: agent/ledger/cycles-v2.jsonl`, and `onChain` is clearly chain-scoped, so the numbers can be reconciled. But the same field names invite a reader to conclude that a rebalance is missing. A `scope` string on `cycles`, as the `verified` block already has, would remove the ambiguity.
+The agent posted cycle 338 at 08:46:17Z — 13 minutes earlier — in transaction `0x5eaaad3576ea4879e12fd8e79b6252d14450750e1f1fbcbe92ece2f2271e23c8`, block 66,396,541. The 304 minutes is the age of the last `posted.at` in the committed ledger (cycle 322, around 03:55Z), computed by `ledgerFreshness` in `dashboard/src/lib/deployment.ts:525`, not by reading the live chain.
 
-### Submission-readiness gap
+The page partly discloses the lag: the row says “Last proposal judged (committed chain record) #322”, and the same note says “The chain has opened 16 more cycles since the committed record was written.” That is why this is Medium, not High. But the sentence itself is false: it names the agent’s last answer when it means the snapshot’s. In a panel headed “Right now”, a reader will conclude the agent is down while it is answering.
 
-11. **The submission document still contains blank required fields. (High for readiness)**
-    `docs/SUBMISSION.md:3-8` has two unchecked “Still to fill” items: the submitted repository revision and the DoraHacks builder profile URL. Line 160 leaves the revision as “Filled at submission time…”, and line 208 says `TO BE FILLED AT SUBMISSION`. The document itself says the two fields “must not be submitted in that state.” This may have been filled in the external DoraHacks form, which I cannot see; in the public repository at the judged revision, it is incomplete.
+### Low — Cycle 207’s card shows `verdict —` next to `ProposalClamped`
 
-**Defect count: 11 — ten factual or labelling defects and one submission-readiness gap.**
+The `/cycles` card for Cycle 207 shows:
+
+- clamp mask **17**;
+- reasons `LP_ABOVE_MAX, VOLATILITY_EXIT`;
+- enforced **0.00%**;
+- event `ProposalClamped`, topic0 `0xf98f1b25…`;
+- the `verdict` cell: **—**.
+
+The chain record has `evaluated.txHash`, and the summary table row below the card links it as `0x10a43f…a52b57`. The card reads `cycle.chain.evaluated?.txHash` (`dashboard/src/app/cycles/page.tsx:179`) rather than the merged chain record, and the agent ledger’s `chain` object has no evaluation for this cycle. The outcome and the clamp numbers are correct; the missing link is a data-path bug, not a false verdict.
+
+### Low — `STATUS.md` still says 38 count phrases
+
+`STATUS.md:43`, `:45` and `:133` say “38 count phrases” guarded/agreeing; `check-claims.py` now reports **42**. This is itself a stale count in the status handoff, and it is not covered by the guard.
+
+### Low — the video’s “636 s” names the wrong interval
+
+The rejected card says Cycle 19 was refused “636 s after the cycle opened”. The chain record gives `openedAt` 1,795,854,807 and `proposedAt` 1,795,855,445 — 638 s open→post; 636 s is request→post (`requestedAt` 1,795,854,809). The dashboard card separately shows `627893ms`. The error is small and does not affect the verdict, but the caption names an interval it did not measure.
+
+### Not counted as a defect
+
+- **`/proof.json` `cycles.clampedCount` 68 vs `onChain.clampedCount` 69.** The `cycles` block is explicitly scoped to “agent ledger … filtered to the cycles in the committed chain snapshot”; the `onChain` block is the 322-cycle chain record. The labels are present, so this is not a contradiction, though a one-line note beside the number would help.
+- **Cycle 19’s `open→verdict —`.** Correct for a refusal: nothing was evaluated, so there is no enforced figure, range or clamp mask. The verdict transaction is present and links to `ProposalRejected`.
+- **The 126,977 vault value.** The page labels it “includes a scripted price shock — not yield” and says no performance number is computed from it. I do not treat it as a return.
+- **The 118 in `EVENT-RULES.md` dated 2026-12-01.** It may have been true on that date; it is still part of H1 because it is judge-facing and no longer matches the judged revision.
+
+## Owner-supplied blanks — not repository defects
+
+| Field | Where | State | Consequence |
+| --- | --- | --- | --- |
+| Repository revision submitted | `docs/SUBMISSION.md`, “Still to fill” | blank by design; filled at submission time | The event’s A5 “no required form field empty” is blocked until the owner fills it. |
+| Builder profile URL | `docs/SUBMISSION.md`, “Still to fill” | `TO BE FILLED AT SUBMISSION` | Same A5 block; only the owner can supply it. |
+
+These are correctly separated from the code defects. The revision field should name the commit actually submitted; if the test-count fix lands first, that will be a later commit than `81802ed`.
 
 ## Unverifiable or not credited
 
-- **Base mainnet data provenance.** I reproduced the backtest from the pinned snapshot and checked its SHA-256, but I did not re-derive the 7,822 fifteen-minute bars from an independent Base mainnet indexer. The snapshot and the pool address are in the repository; the data's external provenance is taken on trust beyond the hash.
-- **Live agent inference and paid explanations.** I observed posted proposals and the explanation text in the ledger, but I did not trigger a fresh cycle or call the Anthropic/Kite endpoint. The claim that the language model writes explanations only is consistent with the code and ledger, not independently exercised.
-- **The nine Lasna subscriptions.** The committed source, the bytecode match, and the observed reactions establish the subscription design; I did not enumerate Lasna's subscription registry directly. The behavioural evidence is strong, but the count itself is from the source and `/proof.json`.
-- **Future runway.** The verifier read 7.022875 lREACT, about 540 calls at the contract's 0.013 lREACT budget. The 561-call reading in `JUDGES.md` is plausible as an earlier reading, but “2–5 days” is an estimate, not an observed multi-day run.
-- **Causal claims about the scripted market.** The 26 operator moves are in `deployments/scenarios.json`, and the contract reactions are on chain. I did not model the counterfactual that the 22 ten-dollar swaps “brought volatility under the exit.”
-- **External submission fields.** I cannot verify what was entered in the DoraHacks form; I can only report that the public repository's submission document is blank in two required places.
-- **Production safety.** The contracts are unaudited and hold mock assets on testnets. Nothing here supports a real-money safety claim.
+- **BaseScan HTML pages.** BaseScan’s Cloudflare protection refuses this machine’s headless requests. The transaction facts (status, block, logs) were read through the public Base Sepolia RPC instead. I did not credit the explorer UI itself.
+- **Fresh-clone install.** I did not repeat a clean `git clone` + dependency install. The suites were run in the working checkout, whose source is identical to `81802ed`; the only working-tree differences are the declared runtime files (`agent/data/base_eth_usdc_15m.jsonl`, its `.meta.json`, `agent/ledger/cycles-v2.jsonl`) and an untracked `capsule-vs-winners.md`. Runtime data was read with `git show 81802ed:<path>`.
+- **DoraHacks submission and eligibility.** The entry is not submitted here; I cannot verify acceptance, the builder profile or event eligibility.
+- **Organic/mainnet performance.** None exists. The testnet vault’s value includes the scripted 18,000 bps shock; I do not credit it as yield or as evidence of product-market fit.
+- **Anthropic explanation path.** The paid explanation service and its deterministic fallback were not exercised by this audit; I do not credit the “plain-English explanation” claim beyond the template text visible in the dashboard.
+- **v1 history (807 cycles, 171 full, 170 clamps).** It is labelled historical and outside the judged v2 record; I did not re-verify it.
+- **Security audit.** The wiring, access control and bytecode are verified by the gate and by reading the contracts, but this is not a formal security audit. I credit the enforced path, not an “audited” claim.
+- **The +21.56% “difference” headline.** I credit the relative comparison on the pinned backtest, not as a positive return. The model alone returns −4.10%; the gap is to a best-rate baseline that returns −25.66%.
 
 ## Verdict
 
-This is a real, working, sponsor-native build with an unusually honest evidence trail. The cross-chain enforcement loop is the part that stands out: the model proposes, the contract disposes, and the receipts show both the clamp and the resulting vault move. The deployment gate and the reproducible backtest are stronger than most hackathon submissions.
+This is a credible, working entry with an unusually rigorous evidence chain. The Reactive integration is real and has been exercised across 322 cycles, including the branches most demos never reach: clamps, stale refusals, replay refusals, economic vetoes and an autonomous exit. The deployment gate and the backtest reproduction are the kind of evidence a judge can actually check.
 
-The weakness is the product case. The deployed strategy loses to simply lending, the safety rule costs money on the one window tested, and the evidence covers a single falling market with mock execution venues. The public proof surface also has ten factual or labelling defects, including the one that matters most: a refused proposal is displayed as a clamp in the demo and in part of the live dashboard. The blank submission fields compound that.
+It is not yet a product: testnet only, scripted market, 0% LP, fee APR 0, and a strategy that loses money out of sample. The entry is honest about all of that, which is to its credit.
 
-**Score: 15 / 20.** Execution 4, Integration 5, Usefulness 3, Craft 3. The first fixes should be the refused-proposal rendering, the two dashboard clamp counts, the stale demo card, the `CLAIMS.md` revision line, and the blank submission fields—not more features.
+The gap between the system and its presentation is the remaining problem. The test counts are wrong in the judge’s path, the guard reports success anyway, and the live freshness label misstates the agent by hours. None of these is hard to fix; the first one is the one to fix before submitting.
 
-## Cross-check after scoring
-
-I read `docs/SCORING.md`, `docs/BENCHMARK.md`, and the prior `docs/judge-report.md` only after assigning the scores above.
-
-- `docs/BENCHMARK.md` confirms the strategy table and the 0.86-point cost of the veto; it does not change the usefulness score.
-- `docs/SCORING.md` self-scores the event rubric at 16/20 (Execution 4, Integration 5, Usefulness 3, Craft 4). The one-point difference is Craft: the self-score acknowledges the silent video and the undiagnosed windows, while this report also finds the refused-as-clamped display, the two clamp counts, and the other public-surface defects.
-- `docs/SCORING.md` also cites a 12/20 independent score. The prior report committed at `HEAD` (for revision `03ba9bb`) scored 15/20 (4/5/3/3), so that comparison line is older than the report it points at. I have not counted this in the eleven defects because it is a self-score artifact rather than a claim in `README.md`, `JUDGES.md`, or `docs/SUBMISSION.md`; it is still stale public documentation.
+**Single most important fix:** update `README.md:523`, `JUDGES.md:39-40`, `docs/SUBMISSION.md:97` and `docs/EVENT-RULES.md:208` to **56 Foundry / 117 Python / 33 dashboard**, and widen `scripts/check-claims.py` so `118 tests`, `118 passing Python tests` and `pytest passes 118` fail. Re-run the guard (expect 0 drift), the three suites and the deployment gate. That removes the only High defect and makes the first thing a judge checks agree with the first thing a judge runs.

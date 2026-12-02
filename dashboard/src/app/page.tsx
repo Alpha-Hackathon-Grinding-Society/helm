@@ -254,15 +254,16 @@ export default async function OverviewPage() {
           {freshness.stale ? (
             <div className="note error" style={{ marginTop: "var(--space-3)" }}>
               <strong>
-                <StatusDot state="bad">stale</StatusDot>
+                <StatusDot state="bad">snapshot stale</StatusDot>
               </strong>{" "}
               {cycles.length === 0
-                ? "No cycle has been answered yet in this run."
-                : `The agent's last answer was ${
+                ? "No cycle has been answered yet in the committed ledger."
+                : `The last answer in the committed ledger was ${
                     freshness.ageSec != null ? Math.round(freshness.ageSec / 60) : "?"
-                  } minutes ago.`}{" "}
-              The contract opens a cycle every 1,000 Lasna blocks — about 17 minutes — and
-              refuses a proposal that arrives after 600 seconds.{" "}
+                  } minutes ago — that is the snapshot's age, not the running agent's.`}{" "}
+              This page reads the evidence committed to the repository, not the agent
+              process. The contract opens a cycle every 1,000 Lasna blocks — about 17
+              minutes — and refuses a proposal that arrives after 600 seconds.{" "}
               {evidence.behindCycles > 0
                 ? `The chain has opened ${evidence.behindCycles} more ${
                     evidence.behindCycles === 1 ? "cycle" : "cycles"
@@ -271,7 +272,8 @@ export default async function OverviewPage() {
             </div>
           ) : (
             <p className="tiny faint" style={{ marginTop: "var(--space-3)" }}>
-              <StatusDot state="live">fresh</StatusDot> The agent answered{" "}
+              <StatusDot state="live">snapshot fresh</StatusDot> The last answer in the
+              committed ledger was{" "}
               {freshness.ageSec != null ? `${Math.round(freshness.ageSec / 60)} minutes` : "a moment"}{" "}
               ago.
               {evidence.behindCycles > 0

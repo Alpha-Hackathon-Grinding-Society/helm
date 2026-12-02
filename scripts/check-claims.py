@@ -82,6 +82,16 @@ def main() -> int:
         (r"(\d+) Foundry tests", {"1": "foundry"}),
         (r"(\d+) Python tests", {"1": "python"}),
         (r"(\d+) dashboard tests", {"1": "dashboard"}),
+        # The same counts appear in prose and in shell-comment form. These were the
+        # phrasings the guard missed while it reported success: "118 passing Python
+        # tests", "pytest passes 118", and the bare "# 118 tests" beside the command.
+        (r"(\d+) passing Foundry tests", {"1": "foundry"}),
+        (r"(\d+) passing Python tests", {"1": "python"}),
+        (r"(\d+) passing dashboard tests", {"1": "dashboard"}),
+        (r"pytest passes (\d+)", {"1": "python"}),
+        (r"pytest[^\n]*#\s*(\d+) tests", {"1": "python"}),
+        (r"npm test[^\n]*#\s*(\d+) tests", {"1": "dashboard"}),
+        (r"forge test[^\n]*#\s*(\d+) tests", {"1": "foundry"}),
     ]
     canonical["answered_open"] = canonical["cycles"] - canonical["unanswered"]
 

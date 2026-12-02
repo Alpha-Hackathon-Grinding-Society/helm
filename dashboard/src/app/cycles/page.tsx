@@ -176,16 +176,10 @@ export default async function CyclesPage() {
                           </td>
                           <td className="eyebrow">verdict</td>
                           <td className="num">
-                            {cycle.chain.evaluated?.txHash ? (
+                            {verdict.verdictTxHash ? (
                               <TxLink
                                 href=""
-                                hash={cycle.chain.evaluated.txHash}
-                                explorer={deployment.reactive.explorer}
-                              />
-                            ) : cycle.chain.rejected?.txHash ? (
-                              <TxLink
-                                href=""
-                                hash={cycle.chain.rejected.txHash}
+                                hash={verdict.verdictTxHash}
                                 explorer={deployment.reactive.explorer}
                               />
                             ) : (

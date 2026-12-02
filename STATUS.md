@@ -13,7 +13,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | | |
 | --- | --- |
 | Code revision | `ac97f3c` plus this STATUS commit |
-| Tests | **56 Foundry**, **117 Python**, **33 dashboard**; `tsc --noEmit` clean |
+| Tests | **56 Foundry**, **120 Python**, **33 dashboard**; `tsc --noEmit` clean |
 | Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-02, after the final dashboard deploy) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
@@ -40,9 +40,9 @@ Usefulness, Craft (1–5 each, equal weight).
 | 12 | Steward-derived: judge path, integration proof, clamp fuzz, CI, outage causes, security note | done | `cf525a1`, `48b6eaf`, `022ad36`, `c6d5eb4`, `5921521`, `28f04b0` | 56 Foundry / 107 Python / 15 dashboard at the time |
 | 13 | v2 demo, snapshot freshness, measured veto | done | `d51a0e0`, `86c041d` | 167.36 s video; `stale:false`; measured vetoes 307/308/317–322 |
 | 14 | Refresh to 317 cycles; label the 309–316 RPC window | done | `03ba9bb` | 13 windows, 8 diagnosed; measured vetoes verified on archive state |
-| 15 | Fix the judge's 14 defects: receipt re-read, dashboard labels, claims drift guard | done | `1f66931` | 73/73 receipts re-read by the gate (31 checks); 38 count phrases guarded |
+| 15 | Fix the judge's 14 defects: receipt re-read, dashboard labels, claims drift guard | done | `1f66931` | 73/73 receipts re-read by the gate (31 checks); the claims guard passes |
 | 16 | Refresh evidence to 322 cycles and redeploy the dashboard | done | `d0288b8` | 322/73/69/14 on `/proof.json`; live video hash matches |
-| 17 | Fix judge #4's 11 defects; scope published counts to the chain snapshot; re-record the demo | done | `PENDING` | 33 dashboard tests; cycle 19 shows `—` for enforced; 128.28 s video hash-matched; 38 count phrases agree |
+| 17 | Fix judge #4's 11 defects; scope published counts to the chain snapshot; re-record the demo | done | `PENDING` | 33 dashboard tests; cycle 19 shows `—` for enforced; 128.28 s video hash-matched; the claims guard passes |
 
 ### Step 13–14, in detail
 
@@ -130,7 +130,7 @@ Usefulness, Craft (1–5 each, equal weight).
 - **The claims registry names bytes, not a commit.** A generated file cannot contain the
   hash of the commit that will contain it, so `docs/CLAIMS.md` now records the SHA-256 of
   the chain record, metrics file and deployment record the rows were read from.
-  `scripts/check-claims.py` still guards 38 count phrases in the prose; all 38 agree.
+  `scripts/check-claims.py` guards the count phrases in the prose; the claims guard passes.
 - **The dashboard has regression tests for the verdict rule.** Seven new tests in
   `dashboard/tests/verdict.test.ts` pin the real cycle 19 refusal, cycle 207 clamp, cycle
   5 duplicate refusal, the no-verdict case, chain-over-ledger precedence and the ledger

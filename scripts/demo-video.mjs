@@ -202,7 +202,7 @@ const CARDS = [
     eyebrow: "3 · Proof · refused",
     title: "The model was late. The contract refused it.",
     lines: [
-      `Cycle ${refusedCycle.cycleId}. The proposal reached the contract ${waitedSec} s after the cycle opened; the freshness window is ${freshnessSec} s.`,
+      `Cycle ${refusedCycle.cycleId}. The proposal reached the contract ${waitedSec} s after the decision request; the freshness window is ${freshnessSec} s.`,
       `${refusedCycle.rejected.reasonNames.join(", ")} — no funds moved.`,
     ],
     proof: {
