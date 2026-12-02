@@ -53,6 +53,42 @@ def test_a_log_walk_that_runs_past_its_deadline_stops(monkeypatch):
         list(data.fetch_swap_logs("0xpool", 0, 999, deadline_sec=-1))
 
 
+def test_a_stalled_node_cannot_hold_the_sync_past_its_deadline(tmp_path, monkeypatch):
+    """Every RPC call of a sync is bounded by the sync's deadline.
+
+    On 1 December the Base RPC stalled its TLS handshakes. Each request waited 60 s, on
+    every node, on every retry, and the pool lookup and block number had no deadline at
+    all, so the sync thread stayed alive, no new sync could start, and the cache went two
+    hours stale while the freshness gate refused cycles 309-316.
+    """
+    import time
+
+    timeouts: list[float] = []
+
+    def stalled(request, timeout):
+        timeouts.append(timeout)
+        time.sleep(timeout)
+        raise TimeoutError("_ssl.c:990: The handshake operation timed out")
+
+    # The pure-python keccak fallback is slow enough to spend a short test deadline on its
+    # own; the selector's value does not matter to a node that never answers.
+    monkeypatch.setattr(data, "_keccak_selector", lambda signature: "0x00000000")
+    monkeypatch.setattr(data, "DEADLINE_REQUEST_TIMEOUT_SEC", 0.05)
+    monkeypatch.setattr(data.urllib.request, "urlopen", stalled)
+
+    started = time.monotonic()
+    with pytest.raises(data.RpcError):
+        data.sync_history(tmp_path / "bars.jsonl", deadline_sec=0.5)
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 2.0, f"the sync outlived its 0.5 s deadline by {elapsed - 0.5:.1f} s"
+    assert timeouts and max(timeouts) <= 0.05, "a request was not capped under the deadline"
+
+
+def test_without_a_deadline_requests_keep_the_long_timeout():
+    assert data._request_timeout(None) == 60.0
+
+
 def test_a_sync_that_times_out_keeps_the_blocks_it_already_read(tmp_path, monkeypatch):
     """A rate-limited backlog must advance the cursor, not restart from zero.
 

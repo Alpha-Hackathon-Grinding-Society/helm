@@ -79,11 +79,35 @@ def history_age_sec(bars: Sequence["Bar"], now: float | None = None) -> float:
     return max(0.0, (now if now is not None else time.time()) - bars[-1].timestamp)
 
 
-def rpc_call(method: str, params: list, url: str = BASE_MAINNET_RPC, retries: int = 4) -> dict:
+# Under a deadline, one request may take at most this long. A node that accepts the
+# connection and then stalls the TLS handshake used to hold a 60 s timeout per node per
+# retry, so a single call could outlive the whole sync and keep the cache stale.
+DEADLINE_REQUEST_TIMEOUT_SEC = 10.0
+
+
+def _request_timeout(deadline: float | None, default: float = 60.0) -> float:
+    """The timeout for the next request: the default, or what the deadline still allows."""
+    if deadline is None:
+        return default
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise RpcError("history sync deadline passed")
+    return min(DEADLINE_REQUEST_TIMEOUT_SEC, remaining)
+
+
+def rpc_call(
+    method: str,
+    params: list,
+    url: str = BASE_MAINNET_RPC,
+    retries: int = 4,
+    deadline: float | None = None,
+) -> dict:
     """One JSON-RPC call, with a backoff for the rate limits public nodes impose.
 
     The call is tried against the primary node first and then against the fallbacks, so a
-    node that is rate limiting does not fail the download on its own.
+    node that is rate limiting does not fail the download on its own. With a `deadline`
+    (a `time.monotonic()` value) every request is capped and the call gives up once the
+    deadline passes, instead of trying every node again.
     """
     candidates = [url] + [candidate for candidate in BASE_MAINNET_RPC_FALLBACKS if candidate != url]
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
@@ -95,8 +119,9 @@ def rpc_call(method: str, params: list, url: str = BASE_MAINNET_RPC, retries: in
                 data=body,
                 headers={"Content-Type": "application/json", "User-Agent": "helm-agent/0.1"},
             )
+            timeout = _request_timeout(deadline)
             try:
-                with urllib.request.urlopen(request, timeout=60) as response:
+                with urllib.request.urlopen(request, timeout=timeout) as response:
                     payload = json.loads(response.read())
                 if "error" in payload:
                     raise RpcError(str(payload["error"]))
@@ -104,12 +129,15 @@ def rpc_call(method: str, params: list, url: str = BASE_MAINNET_RPC, retries: in
             except (urllib.error.URLError, urllib.error.HTTPError, RpcError, TimeoutError, OSError) as exc:
                 last = exc
                 continue
-        time.sleep(1.5 * (attempt + 1))
+        backoff = 1.5 * (attempt + 1)
+        if deadline is not None and time.monotonic() + backoff >= deadline:
+            raise RpcError(f"{method} ran out of its deadline: {last}")
+        time.sleep(backoff)
     raise RpcError(f"{method} failed after {retries} attempts: {last}")
 
 
-def _eth_call(to: str, data: str, url: str = BASE_MAINNET_RPC) -> str:
-    return rpc_call("eth_call", [{"to": to, "data": data}, "latest"], url=url)
+def _eth_call(to: str, data: str, url: str = BASE_MAINNET_RPC, deadline: float | None = None) -> str:
+    return rpc_call("eth_call", [{"to": to, "data": data}, "latest"], url=url, deadline=deadline)
 
 
 def _keccak_selector(signature: str) -> str:
@@ -144,24 +172,30 @@ class PoolInfo:
         return self.token0.lower() == USDC.lower()
 
 
-def resolve_pool(candidates: Sequence[str] = POOL_CANDIDATES, url: str = BASE_MAINNET_RPC) -> PoolInfo:
+def resolve_pool(
+    candidates: Sequence[str] = POOL_CANDIDATES,
+    url: str = BASE_MAINNET_RPC,
+    deadline: float | None = None,
+) -> PoolInfo:
     """Identify the ETH/USDC pool and read its parameters from the chain.
 
     Raises if none of the candidates is a Uniswap v3 pool quoted in USDC.
     """
     for address in candidates:
         try:
-            token0 = _eth_call(address, _keccak_selector("token0()"), url)
-            token1 = _eth_call(address, _keccak_selector("token1()"), url)
-            fee = _eth_call(address, _keccak_selector("fee()"), url)
+            token0 = _eth_call(address, _keccak_selector("token0()"), url, deadline)
+            token1 = _eth_call(address, _keccak_selector("token1()"), url, deadline)
+            fee = _eth_call(address, _keccak_selector("fee()"), url, deadline)
         except RpcError:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise
             continue
         token0 = "0x" + token0[-40:]
         token1 = "0x" + token1[-40:]
         if {token0.lower(), token1.lower()} != {USDC.lower(), WETH.lower()}:
             continue
-        decimals0 = int(_eth_call(token0, _keccak_selector("decimals()"), url), 16)
-        decimals1 = int(_eth_call(token1, _keccak_selector("decimals()"), url), 16)
+        decimals0 = int(_eth_call(token0, _keccak_selector("decimals()"), url, deadline), 16)
+        decimals1 = int(_eth_call(token1, _keccak_selector("decimals()"), url, deadline), 16)
         fee_bps = int(fee, 16) // 100  # Uniswap charges in hundredths of a bip
         return PoolInfo(
             address=address,
@@ -174,12 +208,12 @@ def resolve_pool(candidates: Sequence[str] = POOL_CANDIDATES, url: str = BASE_MA
     raise RpcError("no Uniswap v3 ETH/USDC pool on Base could be identified")
 
 
-def get_block_number(url: str = BASE_MAINNET_RPC) -> int:
-    return int(rpc_call("eth_blockNumber", [], url=url), 16)
+def get_block_number(url: str = BASE_MAINNET_RPC, deadline: float | None = None) -> int:
+    return int(rpc_call("eth_blockNumber", [], url=url, deadline=deadline), 16)
 
 
-def get_block_timestamp(block: int, url: str = BASE_MAINNET_RPC) -> int:
-    block_obj = rpc_call("eth_getBlockByNumber", [hex(block), False], url=url)
+def get_block_timestamp(block: int, url: str = BASE_MAINNET_RPC, deadline: float | None = None) -> int:
+    block_obj = rpc_call("eth_getBlockByNumber", [hex(block), False], url=url, deadline=deadline)
     return int(block_obj["timestamp"], 16)
 
 
@@ -220,17 +254,24 @@ class BlockClock:
         self.anchors = sorted(anchors)
 
     @classmethod
-    def build(cls, from_block: int, to_block: int, url: str = BASE_MAINNET_RPC, segments: int = 12) -> "BlockClock":
+    def build(
+        cls,
+        from_block: int,
+        to_block: int,
+        url: str = BASE_MAINNET_RPC,
+        segments: int = 12,
+        deadline: float | None = None,
+    ) -> "BlockClock":
         """Ask the chain for anchor points spread evenly across the window."""
         if to_block <= from_block:
-            return cls([(from_block, get_block_timestamp(from_block, url))])
+            return cls([(from_block, get_block_timestamp(from_block, url, deadline))])
         step = max(1, (to_block - from_block) // max(1, segments))
         anchors: list[tuple[int, int]] = []
         block = from_block
         while block <= to_block:
-            anchors.append((block, get_block_timestamp(block, url)))
+            anchors.append((block, get_block_timestamp(block, url, deadline)))
             block += step
-        anchors.append((to_block, get_block_timestamp(to_block, url)))
+        anchors.append((to_block, get_block_timestamp(to_block, url, deadline)))
         # dedupe, keeping the last anchor for each block
         unique: dict[int, int] = {}
         for block_number, timestamp in anchors:
@@ -260,7 +301,13 @@ class BlockClock:
         return self.anchors[-1][1] - self.anchors[0][1]
 
 
-def max_range_for(pool: str, url: str, start: int, ceiling: int = MAX_LOG_CHUNK) -> int:
+def max_range_for(
+    pool: str,
+    url: str,
+    start: int,
+    ceiling: int = MAX_LOG_CHUNK,
+    deadline: float | None = None,
+) -> int:
     """The widest log range this node will serve, found by halving until it agrees.
 
     The free tiers all cap the range differently, and the cap is not documented
@@ -281,6 +328,7 @@ def max_range_for(pool: str, url: str, start: int, ceiling: int = MAX_LOG_CHUNK)
                     }
                 ],
                 url=url,
+                timeout=_request_timeout(deadline),
             )
             return span
         except RpcError as exc:
@@ -318,7 +366,12 @@ def fetch_swap_logs(
     nodes throttle hard, and the download has to survive that.
     """
     candidates = [url] + [n for n in (nodes or BASE_MAINNET_RPC_FALLBACKS) if n != url]
-    chunk_size = max(MIN_LOG_CHUNK, min(chunk_size, max_range_for(pool, url, from_block)))
+    # The deadline starts before the range probe: a stalled node must not spend the
+    # budget before the walk's own clock has started.
+    deadline = time.monotonic() + deadline_sec
+    chunk_size = max(
+        MIN_LOG_CHUNK, min(chunk_size, max_range_for(pool, url, from_block, deadline=deadline))
+    )
 
     ranges: list[tuple[int, int]] = []
     block = from_block
@@ -343,6 +396,7 @@ def fetch_swap_logs(
                         }
                     ],
                     url=candidate,
+                    timeout=_request_timeout(deadline),
                 )
             except RpcError as exc:
                 last_error = str(exc)
@@ -351,7 +405,6 @@ def fetch_swap_logs(
         raise RpcError(f"no node served blocks {start}..{end}: {last_error}")
 
     pending = list(ranges)
-    deadline = time.monotonic() + deadline_sec
     executor = ThreadPoolExecutor(max_workers=max(1, workers))
     in_flight: dict = {}
     try:
@@ -861,12 +914,21 @@ def sync_history(
     calls after that fetch only the blocks that arrived since the last one, which keeps
     the trailing feature windows current without re-reading months of swaps.
     """
-    pool = resolve_pool(url=url) if pool_address is None else resolve_pool((pool_address,), url=url)
+    # The deadline covers the whole sync, not only the log walk. When a node stalled its
+    # TLS handshake, the pool lookup, block number and block clock had no deadline at all,
+    # so one hung call kept the sync thread alive and no new sync could start.
+    deadline = time.monotonic() + deadline_sec
+    pool = (
+        resolve_pool(url=url, deadline=deadline)
+        if pool_address is None
+        else resolve_pool((pool_address,), url=url, deadline=deadline)
+    )
     meta = read_meta(cache_path)
     cached = read_bars(cache_path) if cache_path.exists() else []
 
-    latest = get_block_number(url)
+    latest = get_block_number(url, deadline=deadline)
     if not cached:
+        # The first download is a one-off bulk fetch, so it keeps the unbounded probe.
         block_time = measure_block_time(url)
         from_block = max(0, latest - int(180 * 86400 / block_time))
     else:
@@ -877,13 +939,12 @@ def sync_history(
 
     # The sync window is short, but it still has to use the same clock as the original
     # download or the same swap would land in two different bars.
-    clock = BlockClock.build(from_block, latest, url=url)
+    clock = BlockClock.build(from_block, latest, url=url, deadline=deadline)
 
     def timestamp_of(block: int) -> int:
         return clock.timestamp(block)
 
     swaps: list[tuple[int, float, float, float, float, float]] = []
-    deadline = time.monotonic() + deadline_sec
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         raise RpcError(f"history sync exceeded {deadline_sec:.0f}s before the log walk")
