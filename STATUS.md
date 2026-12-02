@@ -42,7 +42,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 14 | Refresh to 317 cycles; label the 309–316 RPC window | done | `03ba9bb` | 13 windows, 8 diagnosed; measured vetoes verified on archive state |
 | 15 | Fix the judge's 14 defects: receipt re-read, dashboard labels, claims drift guard | done | `1f66931` | 73/73 receipts re-read by the gate (31 checks); the claims guard passes |
 | 16 | Refresh evidence to 322 cycles and redeploy the dashboard | done | `d0288b8` | 322/73/69/14 on `/proof.json`; live video hash matches |
-| 17 | Fix judge #4's 11 defects; scope published counts to the chain snapshot; re-record the demo | done | `ac97f3c` | 33 dashboard tests; cycle 19 shows `—` for enforced; 128.28 s video hash-matched; the claims guard passes |
+| 17 | Fix judge #4's 11 defects; scope published counts to the chain snapshot; re-record the demo | done | `ac97f3c` | 33 dashboard tests at the time; cycle 19 shows `—` for enforced; 128.28 s video hash-matched; the claims guard passes |
 | 18 | Fix judge #5's repository defects: snapshot age, verdict transaction, count guard, recording caption | done | `bb053c6`, `230d445` | 56 Foundry / 120 Python / 33 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
 | 19 | Home page "answered" ratio from one source: 73 of 322 in the committed record, not 73 over the live cycle id; redeploy the dashboard | done | this commit | 56 Foundry / 120 Python / 36 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
 
