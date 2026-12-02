@@ -1,7 +1,7 @@
 # Helm — build status
 
-Last updated: **2026-12-02 04:50 UTC** (the judge's 14 defects fixed; receipt re-read added
-to the live gate; final judge re-run and submission are the remaining steps).
+Last updated: **2026-12-02 04:12 UTC** (judge defects fixed, 322-cycle snapshot deployed,
+live gate 31/31 with 73 receipts re-read; final judge re-run and submission remain).
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -11,14 +11,14 @@ Usefulness, Craft (1–5 each, equal weight).
 
 | | |
 | --- | --- |
-| Code revision | `47995aa` plus the judge-defect fixes in the working tree |
+| Code revision | `d0288b8` plus this STATUS commit |
 | Tests | **56 Foundry**, **118 Python**, **25 dashboard**; `tsc --noEmit` clean |
-| Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0 (2026-12-02) |
+| Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-02 04:10 UTC) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
 | Video | `docs/helm-demo.mp4`, **167.36 s**, 1280×720 H.264, sha256 `37cd6807…ea08`, live and hash-matched |
-| Independent judge | **15/20** on `03ba9bb` (Execution 4, Integration 5, Usefulness 3, Craft 3); the 14 defects it found are fixed, re-run pending |
-| Agent | systemd unit active; **process up since 2026-12-01 16:18 UTC** (11 h 42 m at 04:00 UTC; 24 h clears 16:18 UTC on 2 December) |
+| Independent judge | **15/20** on `03ba9bb` (Execution 4, Integration 5, Usefulness 3, Craft 3); re-run pending on `d0288b8`, where Craft should move |
+| Agent | systemd unit active; **process up since 2026-12-01 16:18 UTC** (11 h 54 m at 04:12 UTC; 24 h clears 16:18 UTC on 2 December) |
 
 ## Steps
 
@@ -40,6 +40,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 13 | v2 demo, snapshot freshness, measured veto | done | `d51a0e0`, `86c041d` | 167.36 s video; `stale:false`; measured vetoes 307/308/317–322 |
 | 14 | Refresh to 317 cycles; label the 309–316 RPC window | done | `03ba9bb` | 13 windows, 8 diagnosed; measured vetoes verified on archive state |
 | 15 | Fix the judge's 14 defects: receipt re-read, dashboard labels, claims drift guard | done | `1f66931` | 73/73 receipts re-read by the gate (31 checks); 38 count phrases guarded |
+| 16 | Refresh evidence to 322 cycles and redeploy the dashboard | done | `d0288b8` | 322/73/69/14 on `/proof.json`; live video hash matches |
 
 ### Step 13–14, in detail
 
@@ -166,13 +167,11 @@ appears.
 
 ## Next action
 
-1. Run the three suites, redeploy the dashboard from the repo root with the 322-cycle
-   evidence, and verify `/proof.json`, `/cycles` and `/helm-demo.mp4` unauthenticated.
-2. Commit and push the refresh; confirm the public raw files match the local ones.
-3. Run the final judge subagent; fold only factual findings.
-4. Fill the organizer form: revision, builder profile URL, video, and the additional
-   questions. The additional questions cannot be edited after submit, so they are filled
-   completely the first time.
+1. Push `d0288b8` and the STATUS commit; confirm the public raw README and `/proof.json`.
+2. Run the final judge subagent against the public revision; fold only factual findings.
+3. Fill the organizer form: revision, builder profile URL, video, and the additional
+   questions. The additional questions cannot be edited after submit.
+
 
 ## Blockers
 
