@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: **2026-12-03 10:55 UTC** (replay moved funds in and out on chain, cycles 412
+Last updated: **2026-12-03 14:20 UTC** (replay moved funds in and out on chain, cycles 412
 and 419; `/policy` links one real transaction per rule; agent restart for the LLM back-off
 fix waits for 10:04:29 UTC).
 
@@ -62,6 +62,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 34 | Evidence refresh: collected **422 cycles** (10:07 UTC); six new expiry windows diagnosed from the log into `outages.json` (stale history ×2, restart walk-back, host suspend ×2, DNS); `docs/VETOES.md` generated from the chain (**51 of 58 vetoes on a measured edge**) and guarded by `check-claims.py`; collector's veto example no longer calls cycle 1 "measured"; JUDGES path fixed the same way and gains the replay loop and `/try`; README/SUBMISSION/SCORING counts regenerated; ledger snapshot to cycle 422 committed through the index (live file untouched) | done | this commit | guard 53/53 |
 | 35 | Redeploy + live check: `92951a4` deployed to production from a clean clone (`helm-dashboard-h9hrqo9l3`); unauthenticated `curl` 200 on `/`, `/cycles`, `/policy`, `/backtest`, `/try`, `/try?lpMax=2000&ask=9000` (label and `ProposalClamped` present) and `/proof.json`; gate **31/31** (121/121 receipts, 6/6 rule links). `/api/try` on Vercel, 40 varied requests, 40 ok: **function time p50 13 ms, p95 825 ms, max 1.2 s** (`elapsedMs`, includes Lasna reads); **end-to-end from this host p50 0.64 s, p95 4.94 s, max 6.1 s** (cold starts plus WSL network). Under 5 s at p95, with little margin end to end | done | `92951a4` | `measure-try.mjs` |
 | 36 | Guard gap: the widened `check-claims.py` found drift the old patterns missed (window counts written as words, "answered N of M", "N complete cycles out of M", the measured-veto count in words, and short-form test counts in table rows); fixed in JUDGES, SCORING, SUBMISSION, EVENT-RULES, plus stale latencies (53/50/516 s) and the test total. `agent/tests/test_check_claims.py` fails on the old guard and passes on the new | done | this commit | guard 83/83 |
+| 37 | /try latency follow-up (30 min cap, took ~17): **the slow tail is cold starts.** The first measurement's slowest request (6.1 s) spent ≥4.9 s outside the handler (handler max 1.2 s); `/api/try` now reports `instance.fresh`, and on `7783821` the two slowest of 40 requests were exactly the two fresh instances. Fixes: bytecode cached per address for the instance's life; 8 s hard deadline → plain message + real cycle (19 if late, else 7), API 504; running state "Running Helm's deployed enforcer… usually 2–4 s" on submit and streamed via `loading.tsx` for direct links. Re-measured on production (`helm-dashboard-cbncez2yh`), 40/40 ok: **cold start 3.8 s end to end (1.1 s in the handler); p50 0.36 s, p95 1.77 s, max 3.8 s** (was p95 4.94 s, max 6.1 s). Live pages 200 unauthenticated | done | `7783821` | `try-deadline.test.ts` (6) |
 
 ### Step 13–14, in detail
 
