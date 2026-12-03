@@ -77,6 +77,11 @@ class Explanation:
 _budget_blocked_until: float = 0.0
 _budget_blocked_reason: str = ""
 
+# The owner can raise the allowance at any time, outside this process. A refusal therefore
+# pauses calls for at most this long, not until the reported reset; a refused call costs
+# nothing, so one retry every half hour is cheap and picks up a top-up the same hour.
+BUDGET_RECHECK_SEC = 1800.0
+
 
 def _reset_budget_block() -> None:
     """For tests: forget a remembered refusal."""
@@ -250,7 +255,7 @@ def explain(
             completed.stdout or "", completed.stderr or "", completed.returncode
         )
         if blocked_until > time.time():
-            _budget_blocked_until = blocked_until
+            _budget_blocked_until = min(blocked_until, time.time() + BUDGET_RECHECK_SEC)
             _budget_blocked_reason = reason
         return Explanation(
             text=fallback_text,

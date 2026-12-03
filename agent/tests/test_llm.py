@@ -71,7 +71,7 @@ def test_spent_allowance_is_recorded_by_name_not_exit_code(tmp_path, monkeypatch
     assert "exit 6" not in result.error
 
 
-def test_after_a_budget_refusal_no_call_is_made_until_reset(tmp_path, monkeypatch):
+def test_after_a_budget_refusal_no_call_is_made_for_a_while(tmp_path, monkeypatch):
     calls = fake_kpass(tmp_path, monkeypatch, REFUSAL, 6)
     explain()
     second = explain()
@@ -104,3 +104,13 @@ def test_the_cli_never_opens_a_browser(tmp_path, monkeypatch):
     assert result.source == "llm"
     assert result.payment_tx == "0xabc"
     assert "--no-interactive" in calls.read_text()
+
+
+def test_a_raised_allowance_is_picked_up_before_the_reset(tmp_path, monkeypatch):
+    """The owner raised the allowance on 3 Dec; a block until 7 Dec would have ignored it."""
+    fake_kpass(tmp_path, monkeypatch, REFUSAL, 6)
+    explain()
+    assert llm._budget_blocked_until <= time.time() + llm.BUDGET_RECHECK_SEC + 1
+    fake_kpass(tmp_path, monkeypatch, SUCCESS, 0)
+    monkeypatch.setattr(llm, "_budget_blocked_until", time.time() - 1)
+    assert explain().source == "llm"
