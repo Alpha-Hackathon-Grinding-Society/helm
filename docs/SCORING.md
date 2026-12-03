@@ -47,9 +47,9 @@ trigger on-chain. Entries without them aren't scored further."*
 
 **Why not 5.** The gate is exercised, not merely satisfied: the record contains clamps, a
 refusal, an economic veto, a measured economic veto and an autonomous exit, each on chain
-with a hash. The missing point is coverage: 248 of 322 cycles were written off unanswered,
-mostly while the history cache was catching up and the agent correctly refused to post a
-stale forecast. The contract stayed safe in every one of them, but a user would have seen
+with a hash. The missing point is coverage: 300 of 422 cycles were written off unanswered,
+mostly while the host was suspended or offline, or while the history cache was catching up
+and the agent correctly refused to post a stale forecast. The contract stayed safe in every one of them, but a user would have seen
 long stretches with no new decision.
 
 ### Integration — 5/5

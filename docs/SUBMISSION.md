@@ -52,6 +52,14 @@ A refusal: cycle 19's proposal arrived after the 600 s freshness window, refused
 
 A measured economic veto: cycle 307, fee APR measured on chain at 33 bps against 300 bps lending, 9,304 bps clamped to zero: 0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31.
 
+The same full loop on replayed real history (labelled scenario history_replay-1: 16 real Base mainnet ETH/USDC bars from 8 Nov 2026, time-compressed into the mock pool by the operator). Cycle 412, into liquidity when the real fees arrived (model asked 9,118 bps, the contract allowed 4,000):
+1. Lasna cron → enforcer opens the cycle: 0xc81ecdff1b1217cd042ccd622fb9aed136719d5625bd47c77e7fb1899441c123
+2. Callback to Base Sepolia, vault asks the agent: 0x2920ce50f97bfd4a308c3a94f7fb425da058b01d8367c45c272d15018762693e
+3. Origin event, the model's proposal: 0x44c2f6f1df53a1a0f5e6ce7a6ddc5c6a341e3cbb38de289e25b458dd8b3e292e
+4. Lasna, the enforcer measures the fee edge and clamps to the cap: 0x21dd996138b8c19b88a1a0e31413f9fbecdbe76e8a25f84b47b1df87c88341fe
+5. Base Sepolia, the vault moves into liquidity: 0xd6b3d562c00889ec0500c030cf55ea8e906e659f45cad17faca220e725682781
+Cycle 419, back out once the measured edge decayed (model asked 6,946 bps, the contract vetoed to 0): Lasna 0x598c28d60443c9a84f1215b891b598d8d51348c106f88794bdd0ccb050c257cd → Base 0x3e7b665708d5342a057cff21c2796555cc4b639a2743a403fd59a9786576fc3d.
+
 Every hash for every cycle is in docs/EVIDENCE.md, and the gate re-reads one decisive receipt per full cycle.
 
 ### Q3. For Every Second Counts: what full-loop latency did you measure, and how?
@@ -76,7 +84,7 @@ Helm
 
 ## One-line claim (vision)
 
-Helm keeps your stablecoins earning under limits you set once: a neural network proposes the split every cycle, and a reactive contract checks every proposal against your limits on-chain, clamping, refusing or vetoing it before any funds move.
+Helm lets an AI manage a stablecoin split without letting it break your limits: a neural network proposes how much goes into liquidity every cycle, and a Reactive contract checks each proposal on-chain, clamping, refusing or vetoing it before any funds move.
 
 ## Description
 
@@ -85,9 +93,11 @@ Helm keeps your stablecoins earning under limits you set once: a neural network 
 Stablecoin funds have to be split between lending and liquidity provision, and today's best rate can be wrong by the next hour.
 Helm uses an off-chain neural network to propose the split, then puts the proposal through a reactive contract that applies the user's limits before any funds move.
 The enforcer runs on Reactive Lasna and reaches a vault on Base Sepolia through Reactive callbacks.
-The evidence is live: the generated chain record for the current deployment contains 322 cycles opened on chain, 73 of them complete cycles, 69 proposals clamped by the contract, 5 proposals refused, 2 rebalances that moved test funds and 1 autonomous exit with no model proposal.
-248 cycles were written off unanswered in thirteen windows; eight have a recorded cause and five are listed as undiagnosed rather than guessed. Outside those windows the loop answered 73 of 74 cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability).
-The contract's economic veto is exercised on both paths: cycles 1–6 were stopped because no fee edge had been measured, and cycles 307, 308 and 317–322 were stopped after 22 measured fee samples each put the fee APR at 33, 12 and 1 bps against 300 bps of lending, with volatility at 412 bps, below the 1,200 bps exit.
+The evidence is live: the generated chain record for the current deployment contains 422 cycles opened on chain, 121 of them complete cycles, 116 proposals clamped by the contract, 6 proposals refused, 4 rebalances that moved test funds and 1 autonomous exit with no model proposal.
+300 cycles were written off unanswered in nineteen windows; fourteen have a recorded cause and five are listed as undiagnosed rather than guessed. Outside those windows the loop answered 121 of 122 cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability).
+The contract's economic veto is exercised on both paths: 51 of 58 vetoes on a measured edge, the rest (cycles 1–6 and 411) before the contract had measured any fee edge; docs/VETOES.md reads `feeEdgeMeasured()`, the fee APR and the edge at the block before every verdict.
+On a labelled replay of 16 real Base mainnet bars, the contract let the model into liquidity when the measured edge cleared lending (cycle 412, clamped to the 40% cap, funds moved) and pulled the vault back out when it decayed (cycle 419, vetoed, funds moved).
+Anyone can put their own limits to the deployed enforcer at /try: it runs the contract's bytecode, fetched from Lasna, in an in-process EVM and shows the contract's own events. Read-only: no transaction is sent.
 The backtest is also reported against simple alternatives, including the cases where Helm loses.
 
 ### Long description
@@ -125,7 +135,7 @@ The vault records the resulting position and the cycle is complete.
 Anthropic's language model is used only to write the plain-English explanation of a cycle.
 It receives the facts already decided by the model and contract and never chooses an allocation amount.
 If that paid explanation service is unavailable, Helm still answers the cycle with a deterministic explanation.
-In the live record so far, 12 explanations came from the language model and the rest from the deterministic template: the paid endpoint's $0.10 weekly allowance ran out after cycle 195, and the agent kept answering every cycle with the template, as designed. Each cycle card on the dashboard says which source wrote it. The allowance was raised on 3 December.
+In the agent's ledger at 10:40 UTC on 3 December, 14 of 122 answered cycles had an explanation from the language model and the rest from the deterministic template: the paid endpoint's $0.10 weekly allowance ran out after cycle 195, and the agent kept answering every cycle with the template, as designed. The allowance was raised on 3 December and the language model resumed at cycle 420. Each cycle card on the dashboard says which source wrote it.
 
 #### The Reactive integration
 
@@ -144,10 +154,10 @@ It can also act without the model: if observed volatility breaches the approved 
 #### The on-chain proof
 
 `scripts/collect-evidence.py` reads the two chains and writes `docs/EVIDENCE.md` and `agent/ledger/chain-events.jsonl` from the same pass.
-The generated record for the current deployment contains 322 cycles opened on Reactive Lasna, of which 73 are complete cycles.
-It contains 69 proposals clamped by the contract, 14 proposals stopped by the economic veto and 5 proposals refused before execution.
-There are 2 rebalances that moved test funds, of which 1 opened a liquidity position, and 1 autonomous exit with no model proposal.
-248 cycles were written off unanswered, in thirteen windows: two host DNS outages, a history-sync bug in this build (fixed in `8565eb5`), a host restart, one reconciliation delay, a supervisor killed with its starting terminal (fixed by the systemd unit), a run of Base Sepolia RPC TLS handshake timeouts on 1–2 December, and five windows that are listed as undiagnosed rather than guessed. Each window is recorded in `deployments/outages.json` and rendered in `docs/EVIDENCE.md`. Outside those windows the loop answered 73 of 74 cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability).
+The generated record for the current deployment contains 422 cycles opened on Reactive Lasna, of which 121 are complete cycles.
+It contains 116 proposals clamped by the contract, 58 proposals stopped by the economic veto (51 of 58 vetoes on a measured edge; docs/VETOES.md) and 6 proposals refused before execution.
+There are 4 rebalances that moved test funds, of which 2 opened a liquidity position (cycle 7, and cycle 412 on the labelled history replay, which cycle 419 then closed), and 1 autonomous exit with no model proposal.
+300 cycles were written off unanswered, in nineteen windows: three host DNS outages, two host suspends (the largest, cycles 353–396, overnight on 2–3 December), this build's own history-sync bug (fixed in `8565eb5`) and a restart that re-walked old verdicts (fixed in `1fe58fd`), a host restart, one reconciliation delay, a supervisor killed with its starting terminal (fixed by the systemd unit), a run of Base Sepolia RPC TLS handshake timeouts, two cycles the agent declined to answer on stale market history, and five windows that are listed as undiagnosed rather than guessed. Each window is recorded in `deployments/outages.json` and rendered in `docs/EVIDENCE.md`. Outside those windows the loop answered 121 of 122 cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability).
 The median open-to-proposal latency is 55 s and the median open-to-enforced latency is 53 s; the worst observed enforcement took 470 s.
 
 The measured economic veto fired eight times, on fee samples from operator-made swaps. At the Lasna block immediately before each verdict, the enforcer reported `feeEdgeMeasured() == true`, 22 fee samples and 412 bps of volatility, below the 1,200 bps exit. Cycle 307 measured a fee APR of 33 bps against 300 bps of lending and clamped 9,304 bps to zero with mask 33 (`LP_ABOVE_MAX | ECONOMIC_VETO`) in block 9,731,036, transaction `0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31`. Cycle 308 measured 12 bps and clamped 9,302 bps to zero in block 9,732,040, transaction `0x3f8bf936951a07976ce56c4ca60d1a44fe8f085c51f3ee73f51d9cc7a4c4f031`. Cycle 317 measured 1 bps and vetoed 3,451 bps to zero with mask 32 in block 9,741,367, transaction `0x5083ae1beafa115593c946aca7c2eb635811d8e9f312f7337efc69b2b15046a6`. Cycles 318–322 repeated the 1 bps veto at blocks 9,742,075 / 9,743,024 / 9,744,361 / 9,745,026 / 9,746,051, with model LP shares of 7,145 / 4,950 / 7,961 / 3,347 / 2,685 bps all clamped to zero; the five transaction hashes are in the measured-veto table in `README.md` and in `docs/EVIDENCE.md`. No funds moved in any of the eight. The 22 fee samples came from 22 labelled 10 USD market-maker swaps, scripted to give the mock pool flow and to lower the measured volatility so the veto is reached on the fee edge rather than on volatility.
@@ -314,7 +324,7 @@ The separate autonomous-exit evidence is the enforcer transaction on Reactive La
 
 - Helm is testnet only; there is no mainnet deployment.
 - The lending pool and the LP position are mocks, not integrations with a real lending market or a real liquidity position.
-- The mock pool has no organic traders. Its flow is operator-made: labelled market-maker swaps, a labelled price shock, and one labelled replay of 16 real Base mainnet bars (`history_replay-1`, 9 Nov 2026), time-compressed. The contract's reactions to them are real transactions; the flow is not organic and not strategy performance.
+- The mock pool has no organic traders. Its flow is operator-made: labelled market-maker swaps, a labelled price shock, and one labelled replay of 16 real Base mainnet bars (`history_replay-1`, 8 Nov 2026), time-compressed. The contract's reactions to them are real transactions; the flow is not organic and not strategy performance.
 - On the evaluated window, the model loses to always lending by 5.15 points; it beats static 50/50 by 1.72 points, which is less than its own rebalance cost.
 - The contract's economic veto cost 0.86 points on that window rather than saving them.
 - The code is unaudited.

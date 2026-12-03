@@ -60,6 +60,17 @@ from 9669 to 4000 bps with the `ProposalClamped` topic, Cycle 19 refused as `STA
 both plain-English explanations. It is 128.28 s, silent, 1280×720 H.264, sha256
 `88ea643b…cc64`.
 
+### Try it with your own limits
+
+[`/try`](https://helm-dashboard-six.vercel.app/try) runs your limits through Helm's deployed
+enforcer bytecode, fetched from Lasna. Read-only: no transaction is sent, no funds move. It
+loads the contract's code and state from the latest Lasna block into an in-process EVM,
+writes your limits into its storage, and calls `react()` with a proposal the way the
+Reactive Network would; the answer is the contract's own events, shown next to the real
+cycle where the same rule fired. The same answer is JSON at `/api/try`. The dashboard holds
+no copy of the rule: `npm run test:live` checks that the bytecode reproduces every recorded
+verdict from historical state.
+
 ---
 
 ## AI proposes, contract enforces
@@ -146,16 +157,16 @@ The agent's own proposal for cycle 5 was judged normally.
 
 | | |
 | --- | --- |
-| Cycles opened on chain | **322** |
-| Complete cycles (opened → asked → proposed → judged → result) | **73**: 68 no-trade, 4 refused by rule, 1 rebalanced. A fifth rejection event is a second proposal for the already-spent cycle 5, so it is not a fifth complete cycle |
-| Proposals clamped by the contract | **69** |
-| Proposals stopped by the economic veto | **14** |
-| Proposals refused before execution | **5** |
-| Rebalances that moved funds | **2** (1 of them opened a liquidity position) |
+| Cycles opened on chain | **422** |
+| Complete cycles (opened → asked → proposed → judged → result) | **121**: 113 no-trade, 5 refused by rule, 3 rebalanced. A sixth rejection event is a second proposal for the already-spent cycle 5, so it is not a sixth complete cycle |
+| Proposals clamped by the contract | **116** |
+| Proposals stopped by the economic veto | **58** (51 on an edge the contract had measured, 7 before it had measured one; [`docs/VETOES.md`](docs/VETOES.md)) |
+| Proposals refused before execution | **6** |
+| Rebalances that moved funds | **4** (2 of them opened a liquidity position: cycles 7 and 412) |
 | Autonomous exits, with no proposal involved | **1** |
-| Cycles written off unanswered | **248**, in thirteen windows (eight with a recorded cause, five not yet diagnosed) |
-| Open → proposal, median | **55 s** |
-| Open → enforced, median / worst | **53 s** / **470 s** |
+| Cycles written off unanswered | **300**, in nineteen windows (fourteen with a recorded cause, five not yet diagnosed) |
+| Open → proposal, median | **53 s** |
+| Open → enforced, median / worst | **50 s** / **516 s** |
 
 The complete table, every cycle with every hash, is in
 [`docs/EVIDENCE.md`](docs/EVIDENCE.md), and the machine-readable version of the same data
@@ -163,27 +174,32 @@ is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl). The 
 record names the agent's ledger, so the generator and the agent cannot disagree about which
 file is the run's record.
 
-The 248 written-off cycles are not hidden and they are not one number: thirteen windows. Eight
-have their cause recorded in [`deployments/outages.json`](deployments/outages.json) and all
-thirteen are rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Two of the diagnosed
-windows are this build's own history-sync and catch-up problem (fixed in `8565eb5`), two are
-host DNS outages, one is a host restart,
-one is the agent still reconciling the previous cycle, one is a supervisor killed with
-its starting terminal (fixed by the systemd unit), and one is a run of Base Sepolia RPC TLS
-handshake timeouts on 1–2 December. The other five windows are listed as undiagnosed rather
-than guessed. Outside those windows the loop answered **73 of 74** cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability). Counted against
-every cycle the enforcer opened, expiries included, the completion rate is **73 of 322 (23%)**
-— that is the operational number, and it is the honest one. The expiry itself
-is designed behaviour: the enforcer keeps opening cycles and writes each one off when the
-freshness window closes, with no proposal and no callback that moves funds. The model is an
-input, not a dependency.
+The 300 written-off cycles are not hidden and they are not one number: nineteen windows.
+Fourteen have their cause recorded in [`deployments/outages.json`](deployments/outages.json)
+and all nineteen are rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Three of the
+diagnosed windows are this build's own bugs (a history-sync backlog and its catch-up, fixed
+in `8565eb5`; a restart that re-walked old verdicts, fixed in `1fe58fd`); three are host DNS
+outages; two are the host being suspended (the largest is cycles 353–396, overnight on
+2–3 December); one is a host restart, one the agent still reconciling the previous cycle,
+one a supervisor killed with its starting terminal (fixed by the systemd unit), one a run of
+Base Sepolia RPC TLS handshake timeouts, and two the agent declining to answer on market
+history that a rate-limited sync had left stale. The other five windows are listed as
+undiagnosed rather than guessed. Outside those windows the loop answered **121 of 122** cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability). Counted against
+every cycle the enforcer opened, expiries included, the completion rate is **121 of 422 (29%)**
+— that is the operational number, and it is the honest one. A testnet agent on one laptop is
+the weakest part of this entry, and the record says so. The expiry itself is designed
+behaviour: the enforcer keeps opening cycles and writes each one off when the freshness
+window closes, with no proposal and no callback that moves funds. The model is an input,
+not a dependency.
 
 ### The measured veto, on chain
 
-The economic veto has two paths. Cycles 1–6 were stopped before the contract had measured
-anything, and an unmeasured edge is not a positive edge. The measured path then fired eight
-times, each on the enforcer's own fee samples — samples taken from operator-made swaps
-(the labelled market-maker swaps below), because the mock pool has no organic traders:
+The economic veto has two paths. 7 vetoes came before the contract had measured any fee edge (cycles 1–6 at the start of the run, and cycle 411, just as the replay reset the observation window), and an unmeasured edge is not a positive edge.
+The measured path fired 51 times, each on the enforcer's own fee samples — samples taken from operator-made swaps
+(the labelled market-maker swaps and the history replay below), because the mock pool has
+no organic traders. [`docs/VETOES.md`](docs/VETOES.md), generated by
+`scripts/measured-vetoes.py`, lists all 58 with `feeEdgeMeasured()`, the fee APR and the edge
+the enforcer reported at the block before each verdict. The first eight measured vetoes:
 
 | Cycle | Verdict block | Fee APR measured | Lending rate | Volatility | Model → final | Mask | Transaction |
 | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
@@ -200,7 +216,7 @@ At the block immediately before each verdict, `feeEdgeMeasured()` returned `true
 enforcer held 22 fee samples, and volatility was 412 bps — below the 1,200 bps exit, so the
 veto was reached on the fee edge rather than on volatility. The fee APR decays as the fee
 window rolls forward: 33 bps at cycle 307, 12 bps at 308, and 1 bps at each of the six
-cycles 317–322. No funds moved in any of the eight. The pool's flow was supplied by 22 labelled $10 market-maker swaps,
+cycles 317–322. No funds moved in any of these eight. The pool's flow was supplied by 22 labelled $10 market-maker swaps,
 recorded in `deployments/scenarios.json`; they are scripted, not organic, and lower the
 measured volatility so that the economic veto can be exercised at all.
 
@@ -240,7 +256,7 @@ not yield; the same artefact appears in v2 and is labelled in the next section.
 
 ## Scripted scenarios
 
-A testnet has no organic market. Twenty-six moves in this run were made by the operator on
+A testnet has no organic market. Twenty-seven moves in this run were made by the operator on
 purpose. They are listed here, in [`deployments/scenarios.json`](deployments/scenarios.json),
 in [`docs/EVIDENCE.md`](docs/EVIDENCE.md) and in [`docs/CLAIMS.md`](docs/CLAIMS.md); the
 registry is the single source and every generator reads it.
@@ -252,6 +268,7 @@ registry is the single source and every generator reads it.
 | rejected_proposal-1 | proposal for a spent cycle | cycle 5 | [`0x765465…`](https://sepolia.basescan.org/tx/0x76546574a154352d1a6b902a3131bb5af966c802bc2057436f233ea484e029a1) | [`0xfd2343…`](https://lasna.reactscan.net/tx/0xfd23438fdd75877a31cfb49007413aea0a6852367b5a21b5827f53640d50b711) (CYCLE_MISMATCH) |
 | price_shock-1 | price shock | 18,000 bps | [`0x7500df…`](https://sepolia.basescan.org/tx/0x7500dfa2eec8d304f9f0cfbc0b49c6513c330f74ff7ab9c48454d76592a24598) | [`0x4111d6…`](https://lasna.reactscan.net/tx/0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385) (AutonomousExit) |
 | market_maker_swap-3…24 | 22 labelled market-maker swaps | $10 each | first [`0x4a2927…`](https://sepolia.basescan.org/tx/0x4a2927d14fd0fe67bb597577b864b25a7b1ef7683f080095271f80452c9cadd3); all 22 in `deployments/scenarios.json` | — |
+| history_replay-1 | scripted replay of 16 real Base mainnet bars (8 Nov 2026, 19:45–23:30 UTC), one per 120 s | 16 bars | first `setPrice` [`0x091dab…`](https://sepolia.basescan.org/tx/0x091dab187e18da838db7db49a86368781b493f19737d190467f882d95abefbac) | cycle 412 into LP [`0x21dd99…`](https://lasna.reactscan.net/tx/0x21dd996138b8c19b88a1a0e31413f9fbecdbe76e8a25f84b47b1df87c88341fe) / [`0xd6b3d5…`](https://sepolia.basescan.org/tx/0xd6b3d562c00889ec0500c030cf55ea8e906e659f45cad17faca220e725682781); cycle 419 back out [`0x598c28…`](https://lasna.reactscan.net/tx/0x598c28d60443c9a84f1215b891b598d8d51348c106f88794bdd0ccb050c257cd) / [`0x3e7b66…`](https://sepolia.basescan.org/tx/0x3e7b665708d5342a057cff21c2796555cc4b639a2743a403fd59a9786576fc3d) |
 
 Why each exists:
 
@@ -265,6 +282,12 @@ Why each exists:
   cycle that was already over, and the contract refused it with `CYCLE_MISMATCH`.
 - **The price shock** is what the autonomous exit reacts to. The contract's decision is
   real; the market move is not.
+- **The history replay** answers "does it ever let the model in?". It replays a real
+  calm-then-busy slice of Base mainnet ETH/USDC into the mock pool, with swaps sized so the
+  pool pays the fee yield those bars actually paid. Cycle 412 measured that yield on chain
+  and let the model in at the 40% ceiling; cycles 417–418 held; cycle 419 found the edge
+  decayed and moved the vault back to 0%. The prices and fee yields are real history; the
+  trades that carried them into the pool are the operator's, and the result is not a return.
 
 **The shock is not a return.** The exit redeemed the LP position at the shocked price, so
 the vault's reported value rose from $100,000.71 to $126,933.71. That $26,933 is a

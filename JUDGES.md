@@ -60,19 +60,32 @@ cd dashboard && npm test                        # 43 tests
    ceiling was 4,000. The row shows the clamp and links
    [`ProposalClamped` on Lasna](https://lasna.reactscan.net/tx/0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f)
    and the [rebalance on Base](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff).
-3. **Find cycle 1.** The model asked for 9,777 bps; the contract measured the fee edge,
-   found it below the threshold and vetoed to zero. That is an on-chain decision the model
-   did not make.
+3. **Find cycle 307.** The model asked for 9,304 bps. The fee APR the contract had measured
+   itself was 33 bps against a 300 bps lending rate, so it vetoed to zero
+   ([`ProposalClamped`, mask 33](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31)).
+   That is an on-chain decision the model did not make. (Cycles 1–6 were also vetoed, but
+   before the contract had measured any fee edge; an unmeasured edge counts as none.)
 4. **Find cycle 8.** The price shock is live; the contract opened no proposal window and
    pulled the vault out on its own (`AutonomousExit`).
-5. **Open `/proof.json`.** The `integration` block lists every subscription with its topic
+5. **Follow the replay, cycles 412 → 419.** Sixteen real Base mainnet ETH/USDC bars were
+   replayed into the mock pool (`history_replay-1`, labelled as scripted everywhere). When
+   the real fees arrived, cycle 412 let the model in at the 40% ceiling and the vault moved
+   ([Lasna](https://lasna.reactscan.net/tx/0x21dd996138b8c19b88a1a0e31413f9fbecdbe76e8a25f84b47b1df87c88341fe),
+   [Base](https://sepolia.basescan.org/tx/0xd6b3d562c00889ec0500c030cf55ea8e906e659f45cad17faca220e725682781)); when the
+   measured edge decayed, cycle 419 vetoed and moved it back to 0%
+   ([Lasna](https://lasna.reactscan.net/tx/0x598c28d60443c9a84f1215b891b598d8d51348c106f88794bdd0ccb050c257cd),
+   [Base](https://sepolia.basescan.org/tx/0x3e7b665708d5342a057cff21c2796555cc4b639a2743a403fd59a9786576fc3d)).
+6. **Open `/try` and set your own limits.** It runs them through the deployed enforcer's
+   bytecode, fetched from Lasna, in an in-process EVM, and shows the contract's own events
+   next to the real cycle where the same rule fired. Read-only: nothing is sent.
+7. **Open `/proof.json`.** The `integration` block lists every subscription with its topic
    hash and emitter, the callback authorization rules, and a per-cycle join: origin,
    proposal, evaluation, callback, confirmation. `allJoinsComplete` is computed from the
    committed chain record, not asserted.
-6. **Open `docs/EVIDENCE.md`.** Every cycle, every hash, and the operator-made moves
+8. **Open `docs/EVIDENCE.md`.** Every cycle, every hash, and the operator-made moves
    labelled as scripted. The cycles that expired are listed with their causes, including
    the ones caused by this build's own bugs.
-7. **Run the one command.** It should print a pass count and exit zero.
+9. **Run the one command.** It should print a pass count and exit zero.
 
 ## What each criterion should be judged on
 
@@ -107,14 +120,15 @@ reserve is low or the contract owes the network anything.
 
 ## What is real, and what the operator made
 
-A testnet has no organic market. Twenty-six moves were made by the operator on purpose:
+A testnet has no organic market. Twenty-seven moves were made by the operator on purpose:
 two 25,000 USD market-maker swaps and 22 labelled 10 USD swaps that give the mock pool
 flow (and, on 1 December, brought the measured volatility under the exit so the economic
 veto could be reached on the fee edge), one stale proposal that demonstrates the refusal
-guard, and one price shock that triggers the autonomous exit. They are listed in
+guard, one price shock that triggers the autonomous exit, and one replay of 16 real Base
+mainnet bars, time-compressed, that the contract moved funds in and out on. They are listed in
 `deployments/scenarios.json`, labelled in the dashboard, and named in
 `docs/EVIDENCE.md`. The contract's reactions to them are real transactions on real chains.
-None of the twenty-six is a return, and none is counted as one.
+None of the twenty-seven is a return, and none is counted as one.
 
 ## Limits this entry does not hide
 

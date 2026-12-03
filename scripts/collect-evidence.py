@@ -824,7 +824,9 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
     add("## The five things the judges are asked to look for")
     add("")
     if clamped:
-        record = clamped[0]
+        # Prefer a clamp that still let funds move, so the example is the envelope at work
+        # rather than a cycle that the economic veto also zeroed.
+        record = next((r for r in clamped if r["evaluated"]["finalLpShareBps"] > 0), clamped[0])
         add(
             f"1. **A clamped proposal.** Cycle {record['cycleId']}: the model asked for "
             f"{record['evaluated']['modelLpShareBps']} bps, the contract allowed "
@@ -837,8 +839,10 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
     if vetoed:
         record = vetoed[0]
         add(
-            f"2. **The economic veto.** Cycle {record['cycleId']}: the contract measured a fee "
-            f"edge under its own threshold and sent the allocation to zero on its own. "
+            f"2. **The economic veto.** Cycle {record['cycleId']}: the fee edge did not clear the "
+            f"contract's margin (an edge it has not yet measured counts as none), so it sent the "
+            f"allocation to zero on its own. The vetoes made on a measured edge are tabulated in "
+            f"the README, section \"The measured veto, on chain\". "
             f"Clamp bits: {', '.join(record['evaluated']['clampNames'])}. "
             f"Transaction: {link(record['evaluated']['txHash'], lasna_url)}"
         )

@@ -56,6 +56,48 @@
       "cause": "the Base Sepolia RPC repeatedly timed out its TLS handshake",
       "detail": "From 23:40 UTC on 1 December the agent logged repeated 'handshake operation timed out' errors reading the vault and syncing history, and its history cache went two hours stale. The freshness gate refused to post a stale forecast, so eight cycles expired with no proposal and no funds moved. The cache caught up at 02:28 UTC; no code change is involved.",
       "fixedIn": null
+    },
+    {
+      "from": 329,
+      "to": 329,
+      "cause": "the agent refused to answer on stale market history",
+      "detail": "At 06:00 UTC on 2 December the Base mainnet history cache was 0.6 h old because the history sync was being rate-limited (HTTP 429 'request limit reached' in agent/logs/agent.log). The freshness gate refused to post a forecast from stale data, so the cycle expired with no proposal and no funds moved.",
+      "fixedIn": null
+    },
+    {
+      "from": 331,
+      "to": 331,
+      "cause": "the agent refused to answer on stale market history",
+      "detail": "Same cause as cycle 329, at 06:36 UTC on 2 December: the history sync was rate-limited (HTTP 429), the cache was 0.6 h old, and the freshness gate held the proposal back.",
+      "fixedIn": null
+    },
+    {
+      "from": 343,
+      "to": 343,
+      "cause": "the agent was re-walking old verdicts after a restart",
+      "detail": "The agent restarted at 10:04:30 UTC on 2 December. Its startup recovery rewound to a verdict older than the Lasna lookback and re-walked about 200 old cycles; cycle 343 opened at 10:13:18 and expired during that walk (it is the last line of the walk in agent/logs/agent.log). The recovery now skips verdicts older than the lookback.",
+      "fixedIn": "1fe58fd"
+    },
+    {
+      "from": 353,
+      "to": 396,
+      "cause": "the host was suspended",
+      "detail": "The WSL host was suspended: on 3 December the kernel's monotonic uptime was 6.1 h against 20 h of wall time, and the agent's ledger has no answers between cycle 352 (proposed 12:56:46 UTC on 2 December) and cycle 397 (opened 02:30:46 UTC on 3 December). On resume the agent skipped every cycle whose freshness window had closed; no proposal was posted and no funds moved.",
+      "fixedIn": null
+    },
+    {
+      "from": 406,
+      "to": 406,
+      "cause": "the host lost DNS",
+      "detail": "At 05:13 UTC on 3 December the agent's eth_getTransactionCount failed four times with 'Temporary failure in name resolution' and the window closed before the retry. The agent now reuses the last good address when a lookup fails (netcache).",
+      "fixedIn": "05560d3"
+    },
+    {
+      "from": 413,
+      "to": 416,
+      "cause": "the host was suspended",
+      "detail": "Between about 07:16 and 08:40 UTC on 3 December the host suspended: wall-clock time advanced 11,565 s while kernel uptime advanced 6,529 s. On resume the agent skipped the four cycles whose freshness windows had closed (log: 'cycle 413: skipped, the freshness window closed 4792s ago').",
+      "fixedIn": null
     }
   ]
 }

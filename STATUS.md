@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: **2026-12-03 10:10 UTC** (replay moved funds in and out on chain, cycles 412
+Last updated: **2026-12-03 10:30 UTC** (replay moved funds in and out on chain, cycles 412
 and 419; `/policy` links one real transaction per rule; agent restart for the LLM back-off
 fix waits for 10:04:29 UTC).
 
@@ -15,7 +15,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | Code revision | `05560d3` plus this STATUS commit. The running agent (PID 461) still runs the code it loaded on 2 Dec; `18dd35d`, `1fe58fd` and `05560d3` load at the next restart |
 | Tests | **56 Foundry**, **147 Python**, **43 dashboard** (offline) + 2 live suites (`npm run test:live`) at the /try commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
 | Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 06:11 UTC) |
-| On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
+| On-chain record | **422 cycles**, 121 full, 116 clamped, **58 economic vetoes** (51 measured), 6 refused, 4 rebalances, 1 autonomous exit, 300 unanswered in 19 windows (collected 2026-12-03 10:07 UTC) |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
 | Video | `docs/helm-demo.mp4`, **128.28 s**, 1280×720 H.264, 1,793,879 bytes, sha256 `88ea643b…cc64`, live and hash-matched; the recorder's caption is corrected at `bb053c6`, but this take is not yet re-recorded |
 | Independent judge | **16/20** on `81802ed` (judge #5: Execution 5, Integration 5, Usefulness 3, Craft 3); its High/Medium/Low repository defects are addressed at `bb053c6`, with only the video take itself still to refresh |
@@ -59,6 +59,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 31 | `/policy` "where each rule fired": one real transaction per rule — clamp (cycle 7), measured veto (307), STALE refusal (19), forced exit (8, labelled shock) — from `dashboard/src/lib/rules-fired.json`; the live gate's receipts check now re-reads all 6 (status, block, event topic from the right contract) | done | this commit | verified live 2026-12-03 09:3x UTC: 6/6 |
 | 32 | **Agent restart (item 3)**: the host rebooted at **09:20:13 UTC** (boot log; likely battery) and systemd restarted the agent at 09:21:07 on HEAD, which already held `18dd35d`, `1fe58fd`, `05560d3`, `11228da`. No second restart. Walk-back fix seen at start (`cycles [207] … left unreconciled`); cycles 419, 420, 421 all answered; **cycle 420 got an LLM explanation** (7.2 s); 421 fell back on a 10 s network timeout | done | — | the 24 h interval was already broken by the 3 Dec suspend; the replay that moves funds ran before this (cycles 412–419, item 29) |
 | 33 | **/try (option 1)**: `/try` and `/api/try` run the **deployed enforcer bytecode, fetched from Lasna**, in an in-process EVM (`@ethereumjs/evm` 10.1.3): limits written into slots 9–16, a cycle opened, `react()` called as the service provider `0x8888…8888`; the answer is the contract's own events. No copy of the rule in the dashboard | code done | this commit | **bytecode reproduces all 69 recorded verdicts** from historical state (`npm run test:live`, 89 s); **cross-check vs the stashed copy: 207/207 agree** over 3 envelopes × 69 cycles, 0 indeterminate (scratch run, stash not committed); live route tests: clamp, forced exit, STALE refusal, bad input → 400. Local latency: cold 4.6–5.2 s from this host, warm 0.13–0.45 s. **p95 on Vercel still to measure** after deploy |
+| 34 | Evidence refresh: collected **422 cycles** (10:07 UTC); six new expiry windows diagnosed from the log into `outages.json` (stale history ×2, restart walk-back, host suspend ×2, DNS); `docs/VETOES.md` generated from the chain (**51 of 58 vetoes on a measured edge**) and guarded by `check-claims.py`; collector's veto example no longer calls cycle 1 "measured"; JUDGES path fixed the same way and gains the replay loop and `/try`; README/SUBMISSION/SCORING counts regenerated; ledger snapshot to cycle 422 committed through the index (live file untouched) | done | this commit | guard 53/53 |
 
 ### Step 13–14, in detail
 
@@ -103,8 +104,8 @@ Usefulness, Craft (1–5 each, equal weight).
   2026-12-02.
 - **The dashboard counters now describe the chain.** "Cycles acted on" was a cycle id
   rendered under a count label; it is now "Last cycle enforced" with a `#`. The `/cycles`
-  badge reads `69 proposals clamped on chain` from the chain record instead of counting
-  only the agent ledger's executed clamps (`1`).
+  badge reads the clamp count from the chain record instead of counting only the agent
+  ledger's executed clamps.
 - **A refused proposal shows no clamp mask.** Cycle 19 is refused with `STALE`; the card
   fell back to the proposal's expected mask `17`. It now shows `—`.
 - **`scripts/check-claims.py` guards the counts.** CI's new `claims` job compares the
@@ -133,8 +134,8 @@ Usefulness, Craft (1–5 each, equal weight).
   number, no range and no clamp mask, and a duplicate refusal on an already-spent cycle is
   shown as an extra refusal rather than as that cycle's verdict. Cycle 19 now reads
   `REJECTED`, `refused: STALE`, enforced `—`, clamp mask `—`.
-- **The clamp count comes from the chain.** The home page now says 69 proposals clamped
-  on chain, `Last proposal judged #322`, and the recent-cycles table uses the same verdict
+- **The clamp count comes from the chain.** The home page reads the clamp count and the
+  last judged proposal from the chain record, and the recent-cycles table uses the same verdict
   rule. The `/cycles` page and home page therefore agree with each other and with
   `/proof.json`.
 - **Published counts are scoped to the committed snapshot.** The live agent ledger keeps
@@ -181,42 +182,39 @@ Usefulness, Craft (1–5 each, equal weight).
 The committed evidence snapshot (`agent/ledger/chain-events.jsonl`, rendered in
 `docs/EVIDENCE.md`) contains:
 
-- **322 cycles opened** on Reactive Lasna, **73 complete** (opened → asked → proposed →
-  judged → result): 68 no-trade, 4 refused by rule, 1 rebalanced. Five rejection events
-  are recorded; the fifth is a second proposal on the already-spent cycle 5, so it is not
-  a fifth complete cycle.
-- **69 proposals clamped** by the contract; **14 stopped by the economic veto** (cycles
-  1–6 unmeasured; 307, 308 and 317–322 measured); **5 refused before execution**.
-- **2 rebalances moved funds**, 1 of them opened a liquidity position; **1 autonomous
-  exit** acted with no proposal.
-- **68 no-trades** where the permitted move was below the 1,000 bps minimum.
-- **248 cycles written off unanswered** in 13 windows: 8 with a recorded cause, 5
-  undiagnosed and listed as such. Outside those windows the loop answered **73 of 74**.
-- Median open → proposal **55 s**; median open → enforced **53 s**; worst enforcement
-  **470 s**. The worst proposal latency is cycle 160 at 5.3 hours, refused with
+- **422 cycles opened** on Reactive Lasna (collected 2026-12-03 10:07 UTC), **121 complete**
+  (opened → asked → proposed → judged → result): 113 no-trade, 5 refused by rule, 3
+  rebalanced. Six rejection events are recorded; one is a second proposal on the
+  already-spent cycle 5, so it is not a complete cycle.
+- **116 proposals clamped** by the contract; **58 stopped by the economic veto** (51 on a
+  measured edge, 7 before the contract had measured one: cycles 1–6 and 411;
+  `docs/VETOES.md`); **6 refused before execution**.
+- **4 rebalances moved funds** (cycles 7 and 412 into liquidity, 8 and 419 back out); **1
+  autonomous exit** acted with no proposal.
+- **300 cycles written off unanswered** in 19 windows: 14 with a recorded cause, 5
+  undiagnosed and listed as such. Outside those windows the loop answered **121 of 122**.
+- Median open → proposal **53 s**; median open → enforced **50 s**; worst enforcement
+  **516 s**. The worst proposal latency is cycle 160 at 5.3 hours, refused with
   `CYCLE_MISMATCH` rather than acted on.
-- **26 scripted scenarios** (2 × $25,000 market-maker swaps, 22 × $10 labelled swaps, one
-  stale proposal, one 18,000 bps price shock). None is organic flow or a return.
+- **27 scripted scenarios** (2 × $25,000 market-maker swaps, 22 × $10 labelled swaps, one
+  stale proposal, one 18,000 bps price shock, one 16-bar history replay). None is organic
+  flow or a return.
 
-The published dashboard and `docs/CLAIMS.md` are filtered to this snapshot: **73 answered
-and 69 clamped**, the same cycles the chain record covers. The live ledger has since moved
-past it (93 rows at 11:03 UTC); newer answers appear after the next collection,
-and the home page shows the snapshot as behind the live chain rather than silently counting
-newer rows.
+The published dashboard and `docs/CLAIMS.md` read this snapshot; the live ledger moves past
+it between collections, and the home page shows the snapshot as behind the live chain rather
+than silently counting newer rows.
 
 ## Agent
 
 - Supervised by `helm-agent.service` (systemd user unit, `Restart=always`). The host
-  rebooted at **2026-12-02 06:23:51 UTC** and the agent first returned at 06:23:59 UTC,
-  but a later service start superseded that process. The **current** supervisor is PID
-  **420**, started **2026-12-02 10:04:28 UTC**; the Python process is PID **461**, started
-  **10:04:29 UTC**. `NRestarts=0` for the current unit. Its uptime was **1 h 02 m 28 s** at
-  **11:06:58 UTC**, so the 24 h continuous mark clears **2026-12-03 10:04:29 UTC**. The
-  earlier 06:23 run is not counted towards the current continuous interval.
+  rebooted at **2026-12-03 09:20:13 UTC** and systemd restarted the agent at **09:21:07
+  UTC** on the code that includes `18dd35d`, `1fe58fd`, `05560d3` and `11228da`. The 24 h
+  continuous mark was not reached (host suspends on 2–3 December); report cycles answered,
+  not uptime.
 - **Coverage is the honest weakness.** In the snapshot's last 24 h the chain opened 80
   cycles and the agent answered 22; the rest expired while the history cache was catching
   up or the Base RPC was timing out. Uptime is not coverage, and the docs say so. Outside
-  the expiry windows the loop answered **73 of 74** cycles.
+  the expiry windows the loop answered **121 of 122** cycles.
 - Ledger: `agent/ledger/cycles-v2.jsonl` (named by `deployments/base-sepolia.json`). The
   committed file holds the **73 answered cycles** the chain snapshot covers; at 11:03 UTC
   the live file had **93 rows**, last cycle **345**, answered at **10:50:22 UTC**. History

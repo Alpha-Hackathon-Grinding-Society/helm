@@ -94,6 +94,16 @@ def main() -> int:
         (r"forge test[^\n]*#\s*(\d+) tests", {"1": "foundry"}),
     ]
     canonical["answered_open"] = canonical["cycles"] - canonical["unanswered"]
+    # The measured/unmeasured split of the vetoes is generated from the chain by
+    # scripts/measured-vetoes.py into docs/VETOES.md; prose must agree with it.
+    vetoes = (ROOT / "docs" / "VETOES.md").read_text()
+    canonical["veto_measured"] = int(re.search(r"On an edge the contract had measured:\*\* (\d+)", vetoes).group(1))
+    canonical["veto_unmeasured"] = int(re.search(r"Before it had measured one\*\*[^:]*: (\d+)", vetoes).group(1))
+    patterns += [
+        (r"(\d+) (?:of (?:the )?\d+ )?(?:economic )?vetoes? (?:were )?(?:made |decided )?on a measured edge", {"1": "veto_measured"}),
+        (r"measured (?:path|veto) (?:then )?fired \*{0,2}(\d+)\*{0,2} times", {"1": "veto_measured"}),
+        (r"(\d+) (?:vetoes? )?(?:came )?before (?:the contract|it) had measured", {"1": "veto_unmeasured"}),
+    ]
 
     failures: list[str] = []
     checked = 0
