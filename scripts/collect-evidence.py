@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "agent"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from scenarios import KIND_NOTES, load as load_scenarios  # noqa: E402
+from scenarios import KIND_NOTES, load as load_scenarios, scenario_hashes  # noqa: E402
 
 from helm_agent.chain import (  # noqa: E402
     AUTONOMOUS_EXIT_TOPIC,
@@ -146,19 +146,17 @@ def scenario_for_record(record: dict, scenarios: list[dict]) -> dict | None:
     if not hashes:
         return None
     for scenario in scenarios:
-        for side in ("base", "lasna"):
-            tx = (scenario.get(side) or {}).get("txHash")
-            if tx and tx.lower() in hashes:
-                return {
-                    "id": scenario.get("id"),
-                    "kind": scenario.get("kind"),
-                    "shockBps": scenario.get("shockBps", 0),
-                    "amountUsd": scenario.get("amountUsd", 0),
-                    "cycleId": scenario.get("cycleId"),
-                    "note": scenario.get("note"),
-                    "base": scenario.get("base"),
-                    "lasna": scenario.get("lasna"),
-                }
+        if scenario_hashes(scenario) & hashes:
+            return {
+                "id": scenario.get("id"),
+                "kind": scenario.get("kind"),
+                "shockBps": scenario.get("shockBps", 0),
+                "amountUsd": scenario.get("amountUsd", 0),
+                "cycleId": scenario.get("cycleId"),
+                "note": scenario.get("note"),
+                "base": scenario.get("base"),
+                "lasna": scenario.get("lasna"),
+            }
     return None
 
 

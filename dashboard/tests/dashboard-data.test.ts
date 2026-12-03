@@ -268,3 +268,20 @@ test("the backtest page's market move is read from the metrics file", async () =
     "priceChange is not the ratio of the window's own prices",
   );
 });
+
+test("a cycle decided on replayed history is labelled by its own linked transaction", () => {
+  const verdict = "0x" + "dd".repeat(32);
+  const replay: any = {
+    id: "history_replay-1",
+    kind: "history_replay",
+    bars: 24,
+    base: { txHash: "0x" + "cc".repeat(32) },
+    reactions: [{ cycleId: 412, txHash: verdict, chain: "lasna" }],
+  };
+  assert.equal(scenarioForHash(verdict.toUpperCase().replace("0X", "0x"), [replay])?.id, replay.id);
+  assert.equal(scenarioLabel(replay), "replayed history, 24 real bars");
+  const cycle: any = { cycleId: 412, evaluated: { txHash: verdict } };
+  assert.equal(scenarioForChainCycle(cycle, [replay])?.kind, "history_replay");
+  const other: any = { cycleId: 413, evaluated: { txHash: "0x" + "ee".repeat(32) } };
+  assert.equal(scenarioForChainCycle(other, [replay]), null, "proximity in time is not a link");
+});

@@ -424,13 +424,18 @@ export async function loadChainCycles(): Promise<ChainCycle[]> {
  */
 export type Scenario = {
   id: string;
-  kind: "price_shock" | "market_maker_swap" | "rejected_proposal";
+  kind: "price_shock" | "market_maker_swap" | "rejected_proposal" | "history_replay";
   shockBps?: number;
   amountUsd?: number;
   cycleId?: number;
   note?: string;
   base?: { txHash?: string; blockNumber?: number };
   lasna?: { txHash?: string; blockNumber?: number };
+  /** A history replay: how many real bars, and the window they came from. */
+  bars?: number;
+  slice?: { fromTs?: number; toTs?: number };
+  /** The cycles the contract decided on replayed flow, each named by its own transaction. */
+  reactions?: { cycleId?: number; txHash?: string; chain?: "lasna" | "base"; blockNumber?: number }[];
 };
 
 export async function loadScenarios(): Promise<Scenario[]> {
@@ -465,6 +470,9 @@ export function scenarioForHash(
     for (const side of ["base", "lasna"] as const) {
       const hash = scenario[side]?.txHash;
       if (hash && hash.toLowerCase() === wanted) return scenario;
+    }
+    for (const reaction of scenario.reactions ?? []) {
+      if (reaction.txHash && reaction.txHash.toLowerCase() === wanted) return scenario;
     }
   }
   return null;
@@ -505,6 +513,9 @@ export function scenarioLabel(scenario: Scenario): string {
   }
   if (scenario.kind === "rejected_proposal") {
     return `scripted refusal (cycle ${scenario.cycleId ?? "?"})`;
+  }
+  if (scenario.kind === "history_replay") {
+    return `replayed history, ${scenario.bars ?? "?"} real bars`;
   }
   return "scripted";
 }

@@ -683,7 +683,9 @@ export default async function OverviewPage() {
                             ? `${(scenario.shockBps ?? 0).toLocaleString("en-US")} bps`
                             : scenario.kind === "market_maker_swap"
                               ? `$${(scenario.amountUsd ?? 0).toLocaleString("en-US")}`
-                              : `cycle ${scenario.cycleId ?? "?"}`}
+                              : scenario.kind === "history_replay"
+                                ? `${scenario.bars ?? "?"} real bars, ${scenario.reactions?.length ?? 0} reactions`
+                                : `cycle ${scenario.cycleId ?? "?"}`}
                         </td>
                         <td>
                           <TxLink
@@ -693,11 +695,28 @@ export default async function OverviewPage() {
                           />
                         </td>
                         <td>
-                          <TxLink
-                            href=""
-                            hash={scenario.lasna?.txHash ?? ""}
-                            explorer={deployment.reactive.explorer}
-                          />
+                          {scenario.reactions && scenario.reactions.length > 0 ? (
+                            scenario.reactions.map((reaction) => (
+                              <div key={`${reaction.chain}-${reaction.txHash}`} className="small">
+                                cycle {reaction.cycleId}{" "}
+                                <TxLink
+                                  href=""
+                                  hash={reaction.txHash ?? ""}
+                                  explorer={
+                                    reaction.chain === "base"
+                                      ? deployment.explorer
+                                      : deployment.reactive.explorer
+                                  }
+                                />
+                              </div>
+                            ))
+                          ) : (
+                            <TxLink
+                              href=""
+                              hash={scenario.lasna?.txHash ?? ""}
+                              explorer={deployment.reactive.explorer}
+                            />
+                          )}
                         </td>
                         <td className="small dim">{scenario.note}</td>
                       </tr>

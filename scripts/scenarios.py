@@ -45,6 +45,12 @@ KIND_NOTES = {
         "flow for the contract to measure a fee edge from. The mock market is not a real "
         "market and its fees are not real fees."
     ),
+    "history_replay": (
+        "Real Base mainnet ETH/USDC bars replayed into the mock pool, time-compressed: the "
+        "price path and each bar's fee yield are real history, the market they move is the "
+        "mock pool, and the operator chose when to run it. The contract's reactions are "
+        "linked by transaction. It is not organic flow and not strategy performance."
+    ),
     "rejected_proposal": (
         "A well-formed proposal for a cycle that was already over, posted by the operator "
         "on purpose so the contract's rejection guard is visible on chain. It is a "
@@ -119,15 +125,53 @@ def link(
     return None
 
 
+def add_reaction(
+    base_tx: str,
+    cycle_id: int,
+    tx_hash: str,
+    chain: str,
+    block_number: int | None = None,
+    path: Path = DEFAULT_PATH,
+) -> dict | None:
+    """Link one cycle the contract decided on replayed flow to the replay that caused it.
+
+    A replay moves the market for several cycles, so it can have several reactions; each
+    one is named by its own transaction, never by a time window.
+    """
+    records = load(path)
+    for record in reversed(records):
+        if (record.get("base") or {}).get("txHash") == base_tx:
+            reactions = [r for r in record.get("reactions", []) if r.get("txHash") != tx_hash]
+            reactions.append(
+                {"cycleId": cycle_id, "txHash": tx_hash, "chain": chain, "blockNumber": block_number}
+            )
+            record["reactions"] = sorted(reactions, key=lambda r: (r["cycleId"], r["chain"]))
+            save(records, path)
+            return record
+    return None
+
+
+def scenario_hashes(record: dict) -> set[str]:
+    """Every transaction that identifies a scenario: its own, and the reactions linked to it."""
+    hashes = set()
+    for side in ("base", "lasna"):
+        tx = (record.get(side) or {}).get("txHash")
+        if tx:
+            hashes.add(tx.lower())
+    for reaction in record.get("reactions") or []:
+        if reaction.get("txHash"):
+            hashes.add(reaction["txHash"].lower())
+    return hashes
+
+
 def for_transaction(tx_hash: str | None, path: Path = DEFAULT_PATH) -> dict | None:
     """The scenario a transaction belongs to, if any."""
     if not tx_hash:
         return None
     lowered = tx_hash.lower()
     for record in load(path):
-        for side in ("base", "lasna"):
-            if (record.get(side) or {}).get("txHash", "").lower() == lowered:
-                return record
+        if lowered in scenario_hashes(record):
+            return record
     return None
 
 
@@ -151,6 +195,13 @@ def main(argv: list[str] | None = None) -> int:
     link_parser.add_argument("--base-tx", required=True)
     link_parser.add_argument("--lasna-tx", default=None)
     link_parser.add_argument("--lasna-block", type=int, default=None)
+
+    react_parser = sub.add_parser("react", help="link a cycle decided on replayed flow")
+    react_parser.add_argument("--base-tx", required=True, help="the replay's first transaction")
+    react_parser.add_argument("--cycle-id", type=int, required=True)
+    react_parser.add_argument("--tx", required=True, help="the cycle's verdict or rebalance")
+    react_parser.add_argument("--chain", choices=("lasna", "base"), required=True)
+    react_parser.add_argument("--block", type=int, default=None)
 
     args = parser.parse_args(argv)
 
@@ -181,6 +232,14 @@ def main(argv: list[str] | None = None) -> int:
             },
             args.file,
         )
+        print(json.dumps(record, indent=2))
+        return 0
+
+    if args.command == "react":
+        record = add_reaction(args.base_tx, args.cycle_id, args.tx, args.chain, args.block, args.file)
+        if record is None:
+            print(f"no scenario with base transaction {args.base_tx}", file=sys.stderr)
+            return 1
         print(json.dumps(record, indent=2))
         return 0
 

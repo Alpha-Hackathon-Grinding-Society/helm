@@ -520,14 +520,25 @@ def main(argv: list[str] | None = None) -> int:
                 size = f"${int(scenario.get('amountUsd', 0)):,}"
             elif kind == "rejected_proposal":
                 size = f"cycle {scenario.get('cycleId', '—')}"
+            elif kind == "history_replay":
+                size = f"{int(scenario.get('bars', 0))} real bars"
             base = scenario.get("base") or {}
             lasna = scenario.get("lasna") or {}
+            reactions = scenario.get("reactions") or []
+            reaction = (
+                "; ".join(
+                    f"cycle {r.get('cycleId')} ({r.get('chain')}) `{r.get('txHash')}`"
+                    for r in reactions
+                )
+                if reactions
+                else f"`{lasna.get('txHash', '—')}`"
+            )
             add(
                 f"| {scenario.get('id', '—')} "
                 f"| {kind.replace('_', ' ')} "
                 f"| {size} "
                 f"| `{base.get('txHash', '—')}` "
-                f"| `{lasna.get('txHash', '—')}` |"
+                f"| {reaction} |"
             )
         add("")
         add(
@@ -550,6 +561,16 @@ def main(argv: list[str] | None = None) -> int:
                 "fees are real on chain and the contract's decision is real, but the flow was "
                 "scripted. The backtest is the source of truth for what the strategy would earn "
                 "on real flow."
+            )
+            add("")
+
+        if any(s.get("kind") == "history_replay" for s in scenarios):
+            add(
+                "**A history replay is real data in a mock market, not a return.** The price "
+                "path and each bar's fee yield come from Base mainnet ETH/USDC history, "
+                "compressed in time; the operator chose when to run it and which window the "
+                "data selected. The contract's reactions are real and linked by transaction. "
+                "Any value the vault gains or loses during a replay is a mock-pool artefact."
             )
             add("")
 

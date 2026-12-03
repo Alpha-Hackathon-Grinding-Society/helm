@@ -324,3 +324,44 @@ def test_the_committed_registry_is_well_formed() -> None:
         assert record["kind"] in scenarios.KIND_NOTES
         assert record["base"]["txHash"].startswith("0x")
         assert record.get("note")
+
+
+def replay_scenario() -> dict:
+    return {
+        "id": "history_replay-1",
+        "kind": "history_replay",
+        "bars": 24,
+        "base": {"txHash": "0x" + "cc" * 32, "blockNumber": None},
+        "reactions": [],
+        "note": "replayed",
+    }
+
+
+def test_a_replay_reaction_is_linked_by_its_own_transaction(tmp_path: Path) -> None:
+    path = tmp_path / "scenarios.json"
+    scenarios.save([replay_scenario()], path)
+    verdict = "0x" + "dd" * 32
+    record = scenarios.add_reaction("0x" + "cc" * 32, 412, verdict, "lasna", 9_900_000, path)
+    assert record["reactions"] == [
+        {"cycleId": 412, "txHash": verdict, "chain": "lasna", "blockNumber": 9_900_000}
+    ]
+    # linking the same transaction twice does not duplicate it
+    scenarios.add_reaction("0x" + "cc" * 32, 412, verdict, "lasna", 9_900_000, path)
+    assert len(scenarios.load(path)[0]["reactions"]) == 1
+    assert scenarios.for_transaction(verdict.upper().replace("0X", "0x"), path)["id"] == "history_replay-1"
+
+
+def test_the_collector_labels_a_cycle_decided_on_replayed_flow() -> None:
+    verdict = "0x" + "dd" * 32
+    replay = replay_scenario()
+    replay["reactions"] = [{"cycleId": 412, "txHash": verdict, "chain": "lasna"}]
+    record = {"cycleId": 412, "evaluated": {"txHash": verdict}}
+    label = collector.scenario_for_record(record, [replay])
+    assert label and label["kind"] == "history_replay"
+    # a cycle that is not linked is not labelled by time or proximity
+    assert collector.scenario_for_record({"evaluated": {"txHash": "0x" + "ee" * 32}}, [replay]) is None
+
+
+def test_history_replay_has_a_disclosure() -> None:
+    note = scenarios.KIND_NOTES["history_replay"]
+    assert "real" in note and "mock pool" in note and "not strategy performance" in note

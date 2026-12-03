@@ -22,7 +22,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from helm_agent.chain import ChainClient, call_data
+from helm_agent.chain import ChainClient, ChainError, call_data, rpc_call
 from helm_agent.data import Bar, read_bars
 from helm_agent.deployment import Deployment
 from helm_agent.keccak import selector
@@ -74,6 +74,68 @@ def pick_slice(bars: list[Bar], window_bars: int, mode: str = "move") -> list[Ba
     return bars[best_start : best_start + window_bars]
 
 
+def bar_fee_apr_bps(bar: Bar, bar_sec: int = 900) -> float:
+    """The annualised fee yield the real pool paid in one bar: fees over TVL, per year."""
+    if bar.tvl_usd <= 0:
+        return 0.0
+    return bar.fees_usd / bar.tvl_usd * (SECONDS_PER_YEAR / bar_sec) * 10_000
+
+
+def _abs_move_bps(bars: list[Bar]) -> float:
+    moves = [
+        abs(b.price / a.price - 1) * 10_000 for a, b in zip(bars, bars[1:]) if a.price
+    ]
+    return sum(moves) / len(moves) if moves else 0.0
+
+
+def pick_calm_to_volatile(
+    bars: list[Bar], window_bars: int, lending_rate_bps: float, bar_sec: int = 900
+) -> list[Bar]:
+    """A real window whose first half paid less than lending and whose second half paid most.
+
+    The first half is calm: its fee yield is below the lending rate, so a contract that only
+    moves money when fees beat lending should hold. The second half is the busiest real
+    stretch that follows such a calm, with larger moves than the first half. The window is
+    chosen by the data, and the replay log names its timestamps.
+    """
+    if len(bars) <= window_bars or window_bars < 4:
+        return list(bars)
+    half = window_bars // 2
+    aprs = [bar_fee_apr_bps(bar, bar_sec) for bar in bars]
+    best_start, best_score = -1, -1.0
+    for start in range(0, len(bars) - window_bars + 1):
+        first = aprs[start : start + half]
+        second = aprs[start + half : start + window_bars]
+        calm = sum(first) / len(first)
+        busy = sum(second) / len(second)
+        if calm >= lending_rate_bps:
+            continue
+        window = bars[start : start + window_bars]
+        if _abs_move_bps(window[half:]) <= _abs_move_bps(window[:half]):
+            continue
+        if busy > best_score:
+            best_score, best_start = busy, start
+    if best_start < 0:
+        # No real window fits; replaying a different one under this name would mislabel it.
+        return []
+    return bars[best_start : best_start + window_bars]
+
+
+def swap_size_for_real_fees(
+    bar: Bar, depth_usd: float, fee_rate_bps: int, pace_sec: float, bar_sec: int = 900
+) -> float:
+    """The swap that makes the contract measure this bar's real fee yield.
+
+    Time is compressed (one bar every `pace_sec` instead of every `bar_sec`), so the fee is
+    scaled to `pace_sec`: the contract annualises fees over the time it observed, and the
+    annualised yield it measures over the replay is the mean real yield of the bars.
+    """
+    if depth_usd <= 0 or fee_rate_bps <= 0:
+        return 0.0
+    fees = bar_fee_apr_bps(bar, bar_sec) / 10_000 * depth_usd * pace_sec / SECONDS_PER_YEAR
+    return fees / (fee_rate_bps / 10_000)
+
+
 def swap_size_for_target_apr(
     depth_usd: float,
     fee_rate_bps: int,
@@ -108,6 +170,7 @@ def build_steps(
     anchor_price_e18: int | None = None,
     shock_at: int = -1,
     shock_bps: int = 0,
+    real_fees_pace_sec: float = 0.0,
 ) -> list[ReplayStep]:
     """Turn a slice of history into the calls that reproduce it.
 
@@ -120,6 +183,9 @@ def build_steps(
     `shock_at` and `shock_bps` put one deliberate violent move into the path. That is
     the move the contract's own volatility exit is supposed to react to, and it is
     recorded in the replay log like every other step.
+
+    With `real_fees_pace_sec` set, each swap is sized from that bar's real fee yield
+    (`swap_size_for_real_fees`) instead of one target yield for the whole slice.
     """
     steps: list[ReplayStep] = []
     swap_usd = swap_size_for_target_apr(
@@ -135,11 +201,16 @@ def build_steps(
         price_e18 = int(bar.price * scale * 1e18)
         if index == shock_at and shock_bps:
             price_e18 = int(price_e18 * (1 + shock_bps / 10_000))
+        bar_swap_usd = (
+            swap_size_for_real_fees(bar, depth_usd, fee_rate_bps, real_fees_pace_sec)
+            if real_fees_pace_sec > 0
+            else swap_usd
+        )
         steps.append(
             ReplayStep(
                 timestamp=bar.timestamp,
                 price_e18=price_e18,
-                swap_usdc=int(swap_usd * 1e18),
+                swap_usdc=int(bar_swap_usd * 1e18),
                 rate_bps=int(lending_rate_bps),
                 volume_usd=bar.volume_usd,
                 fees_usd=bar.fees_usd,
@@ -147,6 +218,26 @@ def build_steps(
             )
         )
     return steps
+
+
+def wait_for_receipt(client: ChainClient, tx_hash: str, timeout_sec: float = 90.0) -> dict:
+    """Block until the transaction is mined, and fail loudly if it reverted.
+
+    The swap has to land after its `setPrice`, or the contract would read the bar's whole
+    price move as the swap's impact and derive a nonsense pool depth from it.
+    """
+    deadline = time.time() + timeout_sec
+    while time.time() < deadline:
+        try:
+            receipt = rpc_call("eth_getTransactionReceipt", [tx_hash], client.rpc_url)
+        except ChainError:
+            receipt = None
+        if receipt:
+            if int(receipt.get("status", "0x0"), 16) != 1:
+                raise ChainError(f"replay transaction {tx_hash} reverted")
+            return receipt
+        time.sleep(1.0)
+    raise ChainError(f"replay transaction {tx_hash} not mined after {timeout_sec:.0f}s")
 
 
 def run_replay(
@@ -167,7 +258,17 @@ def run_replay(
     approve = selector("approve(address,uint256)") + "0" * 24 + deployment.lp_pool[2:] + "f" * 64
     if not dry_run:
         tx = client.send_transaction(deployment.token, approve)
+        wait_for_receipt(client, tx)
         print(f"approve pool: {tx}", flush=True)
+
+    # Every RateUpdated and Swap event is a paid react() call on Lasna, so the rate is only
+    # published when it changes rather than once per bar.
+    current_rate = None
+    if not dry_run:
+        try:
+            current_rate = client.call_uint(deployment.lending_pool, "rateBps()")
+        except Exception:  # noqa: BLE001 - unknown means publish it
+            current_rate = None
 
     results: list[dict] = []
     for index, step in enumerate(steps):
@@ -175,12 +276,20 @@ def run_replay(
         if not dry_run:
             set_price = selector("setPrice(uint256)") + f"{step.price_e18:064x}"
             price_tx = client.send_transaction(deployment.lp_pool, set_price)
+            wait_for_receipt(client, price_tx)
 
-            swap = selector("swap(uint256)") + f"{step.swap_usdc:064x}"
-            swap_tx = client.send_transaction(deployment.lp_pool, swap)
+            swap_tx = ""
+            if step.swap_usdc > 0:
+                swap = selector("swap(uint256)") + f"{step.swap_usdc:064x}"
+                swap_tx = client.send_transaction(deployment.lp_pool, swap)
+                wait_for_receipt(client, swap_tx)
 
-            set_rate = selector("setRate(uint256)") + f"{step.rate_bps:064x}"
-            rate_tx = client.send_transaction(deployment.lending_pool, set_rate)
+            rate_tx = ""
+            if step.rate_bps != current_rate:
+                set_rate = selector("setRate(uint256)") + f"{step.rate_bps:064x}"
+                rate_tx = client.send_transaction(deployment.lending_pool, set_rate)
+                wait_for_receipt(client, rate_tx)
+                current_rate = step.rate_bps
         else:
             price_tx = swap_tx = rate_tx = "dry-run"
 
@@ -217,9 +326,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bars", type=int, default=16, help="how many bars of history to replay")
     parser.add_argument(
         "--slice",
-        choices=("move", "calm"),
+        choices=("move", "calm", "calm-to-volatile"),
         default="calm",
-        help="pick the most volatile window, or the quietest one",
+        help="pick the most volatile window, the quietest one, or a calm half then a busy half",
+    )
+    parser.add_argument(
+        "--fees",
+        choices=("real", "target"),
+        default="real",
+        help="size each swap from its bar's real fee yield, or from --target-apr-bps",
+    )
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="record the run in deployments/scenarios.json so every surface labels it",
     )
     parser.add_argument(
         "--pace",
@@ -239,7 +359,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"no history at {args.history}; download it first", flush=True)
         return 1
     bars = read_bars(args.history)
-    slice_bars = pick_slice(bars, args.bars, mode=args.slice)
+    if args.slice == "calm-to-volatile":
+        slice_bars = pick_calm_to_volatile(bars, args.bars, args.lending_rate_bps)
+    else:
+        slice_bars = pick_slice(bars, args.bars, mode=args.slice)
     if not slice_bars:
         print("no bars to replay", flush=True)
         return 1
@@ -272,11 +395,23 @@ def main(argv: list[str] | None = None) -> int:
         anchor_price_e18=anchor_price_e18,
         shock_at=args.shock_at,
         shock_bps=args.shock_bps,
+        real_fees_pace_sec=args.pace if args.fees == "real" else 0.0,
     )
+    for bar, step in zip(slice_bars, steps):
+        print(
+            f"  bar {bar.timestamp}: real price {bar.price:,.2f}, real fee yield "
+            f"{bar_fee_apr_bps(bar):,.0f} bps, swap {step.swap_usdc / 1e18:,.0f} USD",
+            flush=True,
+        )
     print(
         f"replaying {len(steps)} bars from {slice_bars[0].timestamp} to {slice_bars[-1].timestamp}; "
         f"pool depth ${depth:,.0f}, fee {fee_rate} bps, "
-        f"{steps[0].swap_usdc / 1e18:,.0f} USD per swap for a {args.target_apr_bps:.0f} bps fee yield",
+        + (
+            f"swaps sized to each bar's real fee yield (mean "
+            f"{sum(bar_fee_apr_bps(b) for b in slice_bars) / len(slice_bars):,.0f} bps)"
+            if args.fees == "real"
+            else f"{steps[0].swap_usdc / 1e18:,.0f} USD per swap for a {args.target_apr_bps:.0f} bps fee yield"
+        ),
         flush=True,
     )
     if args.shock_at >= 0:
@@ -285,12 +420,64 @@ def main(argv: list[str] | None = None) -> int:
             flush=True,
         )
 
+    started_at = int(time.time())
     records = run_replay(deployment, steps, pace_sec=args.pace, dry_run=args.dry_run)
-    out = args.out or (Path(__file__).resolve().parents[1] / "ledger" / "replay.json")
+    out = args.out or (
+        Path(__file__).resolve().parents[1] / "ledger" / f"replay-{started_at}.json"
+    )
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(records, indent=2))
+    log = {
+        "kind": "history_replay",
+        "startedAt": started_at,
+        "endedAt": int(time.time()),
+        "history": str(args.history.name),
+        "slice": {"fromTs": slice_bars[0].timestamp, "toTs": slice_bars[-1].timestamp},
+        "bars": len(steps),
+        "paceSec": args.pace,
+        "fees": args.fees,
+        "realFeeAprBps": [round(bar_fee_apr_bps(bar), 1) for bar in slice_bars],
+        "steps": records,
+    }
+    out.write_text(json.dumps(log, indent=2) + "\n")
     print(f"replay written to {out}", flush=True)
+
+    if args.record and not args.dry_run and records:
+        record = record_scenario(log, out, records)
+        print(f"recorded scenario {record['id']}", flush=True)
     return 0
+
+
+def record_scenario(log: dict, out: Path, records: list[dict]) -> dict:
+    """Add the run to the scenario registry, so the evidence, claims and dashboard label it."""
+    import importlib.util
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location("helm_scenarios", root / "scripts" / "scenarios.py")
+    scenarios = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scenarios)
+    first = records[0]
+    swaps = sum(1 for r in records if r.get("swapTx"))
+    from_iso = time.strftime("%Y-%m-%d %H:%M", time.gmtime(log["slice"]["fromTs"]))
+    to_iso = time.strftime("%Y-%m-%d %H:%M", time.gmtime(log["slice"]["toTs"]))
+    return scenarios.append(
+        {
+            "kind": "history_replay",
+            "shockBps": 0,
+            "amountUsd": int(sum(r["swapUsdc"] for r in records) / 1e18),
+            "bars": log["bars"],
+            "paceSec": log["paceSec"],
+            "slice": log["slice"],
+            "log": str(out.relative_to(root)) if out.is_relative_to(root) else str(out),
+            "base": {"txHash": first["setPriceTx"], "blockNumber": None},
+            "reactions": [],
+            "note": (
+                f"Replayed {log['bars']} real Base mainnet ETH/USDC bars ({from_iso} to "
+                f"{to_iso} UTC) into the mock pool, one bar every {log['paceSec']:.0f} s, "
+                f"{swaps} swaps sized to each bar's real fee yield. The price path and fee "
+                "yield are real history, time-compressed; the market is the mock pool."
+            ),
+        }
+    )
 
 
 if __name__ == "__main__":
