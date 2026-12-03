@@ -67,7 +67,7 @@ function option(name, fallback) {
 const HEADED = args.includes("--headed");
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const DASHBOARD = option("dashboard", "https://helm-dashboard-six.vercel.app");
+const DASHBOARD = option("dashboard", "https://helmtheta.vercel.app");
 const OUT = path.resolve(option("out", path.join(os.tmpdir(), "helm-demo.webm")));
 const WIDTH = Number(option("width", 1280));
 const HEIGHT = Number(option("height", 720));
@@ -272,7 +272,7 @@ const CARDS = [
         ? `Counted from both chains at ${snapshotAt.replace("T", " ").replace("+00:00", " UTC")}.`
         : "Counted from both chains at the time of this recording.",
       "github.com/Alpha-Hackathon-Grinding-Society/helm",
-      "helm-dashboard-six.vercel.app",
+      "helmtheta.vercel.app",
     ],
   },
 ];

@@ -29,8 +29,8 @@ judged on and what this entry does not hide. The machine-readable bundle is
 | Reactive enforcer (Lasna testnet, chain 5318007) | [`0xcc7F393dB71703D3E1124863fC57C9445F0De211`](https://lasna.reactscan.net/address/0xcc7F393dB71703D3E1124863fC57C9445F0De211) |
 | Vault (Base Sepolia, chain 84532) | [`0x4211cCccaC705Cb185B19669D626Fd2f93122E98`](https://sepolia.basescan.org/address/0x4211cCccaC705Cb185B19669D626Fd2f93122E98) |
 | Agent (proposals only; holds no funds) | [`0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682`](https://sepolia.basescan.org/address/0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682) |
-| Live dashboard | <https://helm-dashboard-six.vercel.app> |
-| Demo video (2 min 08 s, v2 run) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
+| Live dashboard | <https://helmtheta.vercel.app> |
+| Demo video (2 min 08 s, v2 run) | <https://helmtheta.vercel.app/helm-demo.mp4> |
 | Repository | <https://github.com/Alpha-Hackathon-Grinding-Society/helm> |
 | Historical first run (v1), 16–25 Nov 2026 | [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) |
 | Licence | MIT |
@@ -46,7 +46,7 @@ by reading both chains. The README does not type its own totals.
 
 ## Video
 
-<https://helm-dashboard-six.vercel.app/helm-demo.mp4>
+<https://helmtheta.vercel.app/helm-demo.mp4>
 
 The video is under three minutes and follows the script in
 [`docs/DEMO-SCRIPT.md`](docs/DEMO-SCRIPT.md): the problem, the risk envelope, the live loop,
@@ -62,7 +62,7 @@ both plain-English explanations. It is 128.28 s, silent, 1280×720 H.264, sha256
 
 ### Try it with your own limits
 
-[`/try`](https://helm-dashboard-six.vercel.app/try) runs your limits through Helm's deployed
+[`/try`](https://helmtheta.vercel.app/try) runs your limits through Helm's deployed
 enforcer bytecode, fetched from Lasna. Read-only: no transaction is sent, no funds move. It
 loads the contract's code and state from the latest Lasna block into an in-process EVM,
 writes your limits into its storage, and calls `react()` with a proposal the way the
@@ -568,7 +568,7 @@ status and block checked. It exits non-zero if any of that is untrue.
 
 ```bash
 cd contracts && forge test     # 56 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 158 tests — the model and the decoding
+cd agent && .venv/bin/python -m pytest tests   # 159 tests — the model and the decoding
 ```
 
 ### Run the backtest

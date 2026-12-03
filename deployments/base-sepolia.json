@@ -3,6 +3,7 @@
   "chain": "Base Sepolia",
   "rpc": "https://base-sepolia-rpc.publicnode.com",
   "explorer": "https://sepolia.basescan.org",
+  "dashboardUrl": "https://helmtheta.vercel.app",
   "deployer": "0x2B60BeD9D2a873813e5b334ecD8AAe10ac443De4",
   "agent": "0x994E360C9bd0863Ef17Bc5Fd23e7dEa1284Da682",
   "ledger": "agent/ledger/cycles-v2.jsonl",

@@ -38,7 +38,7 @@ def registry(name: str) -> int:
 
 @pytest.fixture()
 def guard(tmp_path, monkeypatch):
-    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json"):
+    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / rel, tmp_path / rel)
     module = load_guard()
@@ -126,6 +126,17 @@ def test_v1_lines_pass_with_frozen_values_only(guard):
         "cycles (182–767, 17–24 Nov 2026), vault `0x9ED8…`.\n"
         "The v1 vault's reported peak of $126,853.75 (v1) came from a scripted mock price shock.\n"
     )
+    assert module.main() == 0
+
+
+def test_a_link_to_a_retired_deployment_fails(guard, capsys):
+    """The dashboard moved to a new Vercel project on 3 December; the old host must not survive."""
+    module, doc = guard
+    doc.write_text("| Live dashboard | <https://helm-dashboard-six.vercel.app> |\n")
+    assert module.main() == 1
+    assert "links helm-dashboard-six.vercel.app" in capsys.readouterr().err
+    live = json.loads((REPO_ROOT / "deployments" / "base-sepolia.json").read_text())["dashboardUrl"]
+    doc.write_text(f"| Live dashboard | <{live}> |\n")
     assert module.main() == 0
 
 

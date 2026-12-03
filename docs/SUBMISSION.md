@@ -18,9 +18,9 @@ Answers to the additional questions cannot be edited after the first submit.
 | Track | **Reactive Meets AI** | the model's proposal is what the reactive contract judges every cycle |
 | Repository (public) | https://github.com/Alpha-Hackathon-Grinding-Society/helm | `git remote -v` |
 | Revision | the public `main` commit at submission time | `git rev-parse HEAD` after the last push |
-| Demo video (< 3 min) | https://helm-dashboard-six.vercel.app/helm-demo.mp4 | served by the dashboard deployment; hash in "Demo video URL" below |
-| Live app | https://helm-dashboard-six.vercel.app | unauthenticated `curl` returns 200 |
-| Machine-readable proof | https://helm-dashboard-six.vercel.app/proof.json | same deployment |
+| Demo video (< 3 min) | https://helmtheta.vercel.app/helm-demo.mp4 | served by the dashboard deployment; hash in "Demo video URL" below |
+| Live app | https://helmtheta.vercel.app | unauthenticated `curl` returns 200 |
+| Machine-readable proof | https://helmtheta.vercel.app/proof.json | same deployment |
 | Builder profile URL | owner to supply | DoraHacks account |
 | Q1 contract addresses | answer below | `deployments/base-sepolia.json`, checked by `scripts/verify-deployment.sh` |
 | Q2 full-loop tx hashes | answer below | `agent/ledger/chain-events.jsonl`, receipts re-read by the gate |
@@ -167,7 +167,7 @@ The previous deployment is kept as history, labelled v1 everywhere and never use
 (v1) 634 of those cycles were written off unanswered, and the longest run was 586 consecutive cycles (182–767, 17–24 Nov 2026) — the week the agent process was down.
 During that week the enforcer kept opening cycles and closed each one with no proposal and no funds moved: the contract stayed safe without the AI, which is the point of the design.
 
-The generated claims registry records 56 passing Foundry tests, 158 passing Python tests and 56 passing dashboard tests.
+The generated claims registry records 56 passing Foundry tests, 159 passing Python tests and 56 passing dashboard tests.
 The live deployment verifier is `bash scripts/verify-deployment.sh`; it checks the addresses, wiring, envelope, deployed bytecode, callback funding, Reactive reserve and evidence record, re-reads a decisive receipt for every full cycle from the chain, and exits non-zero if any check fails.
 
 #### The backtest, including where Helm loses
@@ -234,7 +234,7 @@ Filled at submission time from the submitted public Git commit.
 
 ## Live app URL
 
-https://helm-dashboard-six.vercel.app
+https://helmtheta.vercel.app
 
 ## Contract addresses
 
@@ -266,7 +266,7 @@ The vault requested 4000 bps and the mock pool booked 3999 bps after integer rou
 
 ## Demo video URL
 
-https://helm-dashboard-six.vercel.app/helm-demo.mp4
+https://helmtheta.vercel.app/helm-demo.mp4
 
 The video is 128.28 seconds (2 min 08 s), silent, 1280×720 H.264, sha256
 `88ea643b4750e043496d0a4847814c2f4843788da58e1229ad48d448fd7ccc64`. It is a screen

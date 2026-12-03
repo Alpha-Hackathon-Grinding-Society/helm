@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import re
+from urllib.parse import urlparse
 import sys
 from pathlib import Path
 
@@ -218,6 +219,27 @@ def main() -> int:
                         f"{path.relative_to(ROOT)}:{number}: {token!r} on a {HISTORICAL_MARKER} line "
                         f"is not a value in deployments/v1-frozen.json"
                     )
+
+    # The live dashboard has one address, written once in the deployment record. A link to
+    # any other *.vercel.app host is a link to a deployment that is no longer the entry.
+    deployment = json.loads((ROOT / "deployments" / "base-sepolia.json").read_text())
+    live_url = deployment.get("dashboardUrl")
+    if not live_url:
+        failures.append("deployments/base-sepolia.json has no dashboardUrl")
+    else:
+        live_host = urlparse(live_url).netloc
+        for path in DOCS:
+            try:
+                lines = path.read_text().splitlines()
+            except FileNotFoundError:
+                continue
+            for number, line in enumerate(lines, 1):
+                for host in re.findall(r"\b([a-z0-9-]+\.vercel\.app)\b", line):
+                    checked += 1
+                    if host != live_host:
+                        failures.append(
+                            f"{path.relative_to(ROOT)}:{number}: links {host}, but the live dashboard is {live_host}"
+                        )
 
     if failures:
         for failure in failures:

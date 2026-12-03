@@ -6,7 +6,7 @@ transaction hash it shows was opened on a public block explorer.
 
 - **File:** [`helm-demo.mp4`](helm-demo.mp4) — 1.71 MB, 1280×720, H.264, **128.28 seconds
   (2 min 08 s)**, sha256 `88ea643b4750e043496d0a4847814c2f4843788da58e1229ad48d448fd7ccc64`
-- **Live URL:** <https://helm-dashboard-six.vercel.app/helm-demo.mp4>
+- **Live URL:** <https://helmtheta.vercel.app/helm-demo.mp4>
 - **Recorded by:** [`scripts/demo-video.mjs`](../scripts/demo-video.mjs), committed so the
   video can be re-recorded rather than merely re-uploaded
 - **Silent.** There is no narration: the video carries its argument in title cards and in
