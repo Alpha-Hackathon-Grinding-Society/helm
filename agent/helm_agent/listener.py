@@ -49,6 +49,15 @@ STARTUP_LOOKBACK_BLOCKS = 20_000
 # blocks are one second apart.
 LASNA_LOOKBACK_BLOCKS = 25_000
 
+# A verdict older than the Lasna lookback cannot be found by `reconcile`. Recovering such an
+# entry used to rewind the Base cursor to it on every restart, so the agent re-walked every
+# cycle since (cycle 207, days old, cost cycle 343 on 2 Dec). Lasna blocks are one second.
+RECOVERY_HORIZON_SEC = LASNA_LOOKBACK_BLOCKS
+
+# The vault's freshness limit changes only when the owner sets new limits. Reading it once per
+# skipped request made a backlog walk cost several RPC calls per stale cycle.
+FRESHNESS_CACHE_SEC = 300.0
+
 
 def load_ledger(path: Path = LEDGER_PATH) -> list[dict]:
     """Every cycle the agent has already answered."""
@@ -103,6 +112,7 @@ class Agent:
     rebalance_cursor: int = 0
     _last_sync_started: float = 0.0
     _sync_thread: Any = field(default=None, repr=False)
+    _freshness_cache: tuple[int, float] | None = field(default=None, repr=False)
 
     # ------------------------------------------------------------------------------------------
     # setup
@@ -553,13 +563,24 @@ class Agent:
         self._sync_thread = thread
         thread.start()
 
-    def _is_expired(self, request: DecisionRequest) -> bool:
-        """Whether the contract's freshness window for this cycle has already closed."""
+    def _freshness_sec(self) -> int | None:
+        """The vault's freshness limit, read at most once every few minutes."""
+        now = time.time()
+        if self._freshness_cache and now - self._freshness_cache[1] < FRESHNESS_CACHE_SEC:
+            return self._freshness_cache[0]
         try:
             limits = chain_mod.read_vault_state(self.base, self.vault).limits
         except chain_mod.ChainError:
-            return False
+            return self._freshness_cache[0] if self._freshness_cache else None
         freshness = int(limits.get("freshnessSec", 600))
+        self._freshness_cache = (freshness, now)
+        return freshness
+
+    def _is_expired(self, request: DecisionRequest) -> bool:
+        """Whether the contract's freshness window for this cycle has already closed."""
+        freshness = self._freshness_sec()
+        if freshness is None:
+            return False
         return int(time.time()) - request.requested_at > freshness
 
     def _recover_unreconciled(self, reconcile_wait: float) -> None:
@@ -570,9 +591,17 @@ class Agent:
         answer is on chain either way, so the agent goes and reads it.
         """
         pending = []
+        beyond_horizon = []
+        now = time.time()
         for entry in self.entries:
             chain = entry.get("chain") or {}
             if chain.get("evaluated") or chain.get("rejected") or chain.get("noTrade"):
+                continue
+            # The verdict is older than anything `reconcile` searches. Rewinding the cursor to
+            # it would only make the agent re-walk every cycle since and miss the live one.
+            opened = int(entry.get("openedAt") or 0)
+            if opened and now - opened > RECOVERY_HORIZON_SEC:
+                beyond_horizon.append(int(entry["cycleId"]))
                 continue
             # A proposal the vault mined and reverted has no verdict coming: the contract
             # refused it before it became a cycle. Retrying its reconciliation on every
@@ -580,6 +609,12 @@ class Agent:
             if (entry.get("posted") or {}).get("status") == "reverted":
                 continue
             pending.append(entry)
+        if beyond_horizon:
+            print(
+                f"cycles {beyond_horizon}: verdict older than the Lasna lookback; "
+                "left unreconciled, the evidence collector reads it from the chain",
+                flush=True,
+            )
         if not pending:
             return
         oldest = min(int(entry.get("decisionRequestBlock", 0)) for entry in pending)

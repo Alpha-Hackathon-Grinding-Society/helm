@@ -257,3 +257,74 @@ def test_history_sync_runs_off_the_proposal_loop(tmp_path, monkeypatch):
     release.set()
     agent._sync_thread.join(2)
     assert not agent._sync_thread.is_alive()
+
+
+def test_a_verdict_older_than_the_lasna_lookback_does_not_rewind_the_cursor(tmp_path, monkeypatch):
+    """Cycle 207's entry could never be reconciled, and every restart rewound to it.
+
+    On 2 Dec that walk took 22 minutes and cost the live cycle 343.
+    """
+    now = 1_796_280_000
+    monkeypatch.setattr(listener.time, "time", lambda: now)
+    agent = make_agent(tmp_path)
+    agent.base_cursor = 66_000_000
+    agent.rebalance_cursor = 66_000_000
+    agent.entries = [
+        {
+            "cycleId": 207,
+            "decisionRequestBlock": 65_684_701,
+            "openedAt": now - 3 * 24 * 3600,
+            "posted": {"status": "confirmed"},
+            "chain": {},
+        }
+    ]
+    reconciled = []
+    agent.reconcile = lambda entry, wait_sec=0: reconciled.append(entry["cycleId"])
+
+    agent._recover_unreconciled(45)
+
+    assert reconciled == []
+    assert agent.base_cursor == 66_000_000
+    assert agent.rebalance_cursor == 66_000_000
+
+
+def test_a_recent_unreconciled_entry_is_still_recovered(tmp_path, monkeypatch):
+    now = 1_796_280_000
+    monkeypatch.setattr(listener.time, "time", lambda: now)
+    agent = make_agent(tmp_path)
+    agent.entries = [
+        {
+            "cycleId": 405,
+            "decisionRequestBlock": 66_759_266,
+            "openedAt": now - 1800,
+            "posted": {"status": "confirmed"},
+            "chain": {},
+        }
+    ]
+    reconciled = []
+    agent.reconcile = lambda entry, wait_sec=0: reconciled.append(entry["cycleId"])
+
+    agent._recover_unreconciled(0)
+
+    assert reconciled == [405]
+    assert agent.base_cursor == 66_759_256
+
+
+def test_a_backlog_of_stale_requests_reads_the_freshness_limit_once(tmp_path, monkeypatch):
+    agent = make_agent(tmp_path)
+    reads = {"n": 0}
+
+    def read_vault(*args, **kwargs):
+        reads["n"] += 1
+        return vault_state()
+
+    monkeypatch.setattr(chain_mod, "read_vault_state", read_vault)
+    stale = [request(cycle_id) for cycle_id in range(208, 308)]
+    handled = []
+    agent.handle_cycle = lambda req, history, llm_timeout_sec=10.0: handled.append(req.cycle_id)
+
+    completed, answered = agent._answer_requests(stale, [object()], 10.0, 0)
+
+    assert completed and answered == 0
+    assert handled == []
+    assert reads["n"] == 1
