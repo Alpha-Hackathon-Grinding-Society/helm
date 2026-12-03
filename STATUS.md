@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: **2026-12-03 10:30 UTC** (replay moved funds in and out on chain, cycles 412
+Last updated: **2026-12-03 10:55 UTC** (replay moved funds in and out on chain, cycles 412
 and 419; `/policy` links one real transaction per rule; agent restart for the LLM back-off
 fix waits for 10:04:29 UTC).
 
@@ -13,7 +13,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | | |
 | --- | --- |
 | Code revision | `05560d3` plus this STATUS commit. The running agent (PID 461) still runs the code it loaded on 2 Dec; `18dd35d`, `1fe58fd` and `05560d3` load at the next restart |
-| Tests | **56 Foundry**, **147 Python**, **43 dashboard** (offline) + 2 live suites (`npm run test:live`) at the /try commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
+| Tests | **56 Foundry**, **153 Python**, **43 dashboard** (offline) + 2 live suites (`npm run test:live`) at the /try commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
 | Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 06:11 UTC) |
 | On-chain record | **422 cycles**, 121 full, 116 clamped, **58 economic vetoes** (51 measured), 6 refused, 4 rebalances, 1 autonomous exit, 300 unanswered in 19 windows (collected 2026-12-03 10:07 UTC) |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
@@ -60,6 +60,8 @@ Usefulness, Craft (1–5 each, equal weight).
 | 32 | **Agent restart (item 3)**: the host rebooted at **09:20:13 UTC** (boot log; likely battery) and systemd restarted the agent at 09:21:07 on HEAD, which already held `18dd35d`, `1fe58fd`, `05560d3`, `11228da`. No second restart. Walk-back fix seen at start (`cycles [207] … left unreconciled`); cycles 419, 420, 421 all answered; **cycle 420 got an LLM explanation** (7.2 s); 421 fell back on a 10 s network timeout | done | — | the 24 h interval was already broken by the 3 Dec suspend; the replay that moves funds ran before this (cycles 412–419, item 29) |
 | 33 | **/try (option 1)**: `/try` and `/api/try` run the **deployed enforcer bytecode, fetched from Lasna**, in an in-process EVM (`@ethereumjs/evm` 10.1.3): limits written into slots 9–16, a cycle opened, `react()` called as the service provider `0x8888…8888`; the answer is the contract's own events. No copy of the rule in the dashboard | code done | this commit | **bytecode reproduces all 69 recorded verdicts** from historical state (`npm run test:live`, 89 s); **cross-check vs the stashed copy: 207/207 agree** over 3 envelopes × 69 cycles, 0 indeterminate (scratch run, stash not committed); live route tests: clamp, forced exit, STALE refusal, bad input → 400. Local latency: cold 4.6–5.2 s from this host, warm 0.13–0.45 s. **p95 on Vercel still to measure** after deploy |
 | 34 | Evidence refresh: collected **422 cycles** (10:07 UTC); six new expiry windows diagnosed from the log into `outages.json` (stale history ×2, restart walk-back, host suspend ×2, DNS); `docs/VETOES.md` generated from the chain (**51 of 58 vetoes on a measured edge**) and guarded by `check-claims.py`; collector's veto example no longer calls cycle 1 "measured"; JUDGES path fixed the same way and gains the replay loop and `/try`; README/SUBMISSION/SCORING counts regenerated; ledger snapshot to cycle 422 committed through the index (live file untouched) | done | this commit | guard 53/53 |
+| 35 | Redeploy + live check: `92951a4` deployed to production from a clean clone (`helm-dashboard-h9hrqo9l3`); unauthenticated `curl` 200 on `/`, `/cycles`, `/policy`, `/backtest`, `/try`, `/try?lpMax=2000&ask=9000` (label and `ProposalClamped` present) and `/proof.json`; gate **31/31** (121/121 receipts, 6/6 rule links). `/api/try` on Vercel, 40 varied requests, 40 ok: **function time p50 13 ms, p95 825 ms, max 1.2 s** (`elapsedMs`, includes Lasna reads); **end-to-end from this host p50 0.64 s, p95 4.94 s, max 6.1 s** (cold starts plus WSL network). Under 5 s at p95, with little margin end to end | done | `92951a4` | `measure-try.mjs` |
+| 36 | Guard gap: the widened `check-claims.py` found drift the old patterns missed (window counts written as words, "answered N of M", "N complete cycles out of M", the measured-veto count in words, and short-form test counts in table rows); fixed in JUDGES, SCORING, SUBMISSION, EVENT-RULES, plus stale latencies (53/50/516 s) and the test total. `agent/tests/test_check_claims.py` fails on the old guard and passes on the new | done | this commit | guard 83/83 |
 
 ### Step 13–14, in detail
 
@@ -76,7 +78,7 @@ Usefulness, Craft (1–5 each, equal weight).
   against the file's own `_meta.generatedAt`; how far the chain has moved since is
   published as `behindCycles` information. `scripts/liveness.py` check 3 uses the same
   rule, and both the dashboard tests and the Python liveness tests pin it.
-- **The measured economic veto fired three times.** At the Lasna block before each
+- **At the time of this entry, the measured economic veto had fired three times.** At the Lasna block before each
   verdict, `feeEdgeMeasured() == true`, 22 fee samples, volatility 412 bps (below the
   1,200 bps exit), and a fee APR far under the 300 bps lending rate:
   - cycle 307: 33 bps fee APR, `ProposalClamped(307, 9304, 0, 33)`, block 9,731,036,

@@ -18,6 +18,7 @@ Usage:
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -92,8 +93,19 @@ def main() -> int:
         (r"pytest[^\n]*#\s*(\d+) tests", {"1": "python"}),
         (r"npm test[^\n]*#\s*(\d+) tests", {"1": "dashboard"}),
         (r"forge test[^\n]*#\s*(\d+) tests", {"1": "foundry"}),
+        # Phrasings that drifted past the guard on 3 December: "73 complete cycles out of
+        # 322 opened", "248 of 322, in thirteen windows", "answered 73 of 74 cycles".
+        (r"(\d+) (?:complete|full) cycles out of (\d+)", {"1": "full", "2": "cycles"}),
+        (r"answered \*{0,2}(\d+) of (\d+)\*{0,2} cycles", {"1": "answered", "2": "answered_open"}),
+        (r"(\d+) cycles written off unanswered", {"1": "unanswered"}),
+        (r"(\d+) tests across three suites", {"1": "tests_total"}),
+        # Short forms in tables: "56 Foundry, 147 Python, 43 dashboard tests", "**147 Python**".
+        (r"\b(\d+)\*{0,2} Foundry\b(?! tests)", {"1": "foundry"}),
+        (r"\b(\d+)\*{0,2} Python\b(?! tests)", {"1": "python"}),
+        (r"\b(\d+)\*{0,2} dashboard\b(?! tests)", {"1": "dashboard"}),
     ]
     canonical["answered_open"] = canonical["cycles"] - canonical["unanswered"]
+    canonical["tests_total"] = canonical["foundry"] + canonical["python"] + canonical["dashboard"]
     # The measured/unmeasured split of the vetoes is generated from the chain by
     # scripts/measured-vetoes.py into docs/VETOES.md; prose must agree with it.
     vetoes = (ROOT / "docs" / "VETOES.md").read_text()
@@ -107,6 +119,39 @@ def main() -> int:
 
     failures: list[str] = []
     checked = 0
+    words = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+    outages = json.loads((ROOT / "deployments" / "outages.json").read_text())
+    evidence = (ROOT / "docs" / "EVIDENCE.md").read_text()
+    undiagnosed = int(re.search(r"(\d+) window\(s\) have no recorded cause", evidence).group(1))
+    canonical["windows"] = len(outages.get("windows", outages)) + undiagnosed
+    canonical["windows_diagnosed"] = canonical["windows"] - undiagnosed
+    word_patterns = [
+        (r"\bin (\w+) windows", "windows"),
+        (r"of the (\w+) outage windows", "windows"),
+        (r"all (\w+) are rendered", "windows"),
+        (r"measured (?:economic )?veto fired (?:on chain )?(\w+) times", "veto_measured"),
+    ]
+    for path in DOCS:
+        try:
+            lines = path.read_text().splitlines()
+        except FileNotFoundError:
+            continue
+        for number, line in enumerate(lines, 1):
+            context = " ".join(lines[max(0, number - 3) : number])
+            if any(word in context for word in EXEMPT):
+                continue
+            for pattern, key in word_patterns:
+                for match in re.finditer(pattern, line, re.IGNORECASE):
+                    token = match.group(1).lower()
+                    found = int(token) if token.isdigit() else words.get(token)
+                    if found is None:
+                        continue
+                    checked += 1
+                    if found != canonical[key]:
+                        failures.append(
+                            f"{path.relative_to(ROOT)}:{number}: {match.group(0)!r} says "
+                            f"{found}, record {key} is {canonical[key]}"
+                        )
     for path in DOCS:
         try:
             lines = path.read_text().splitlines()

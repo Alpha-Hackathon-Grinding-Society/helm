@@ -48,7 +48,7 @@ The test suites are three commands:
 
 ```bash
 cd contracts && forge test          # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 147 tests
+cd agent && .venv/bin/python -m pytest tests   # 153 tests
 cd dashboard && npm test                        # 43 tests
 ```
 
@@ -92,9 +92,9 @@ cd dashboard && npm test                        # 43 tests
 | Criterion | The evidence | Where |
 | --- | --- | --- |
 | **Execution** | Two chains, one `cycleId`. Every cycle Helm has opened is in the evidence table, with the full ones complete end to end and the expired ones explained. Every hash is re-readable on the explorers. The live counts are generated in `docs/CLAIMS.md`. | `docs/EVIDENCE.md`, `/proof.json`, `scripts/verify-deployment.sh` |
-| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on a fee edge it measured itself, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. The measured veto fired on chain eight times: cycles 307 and 308 emitted `ProposalClamped` with the `ECONOMIC_VETO` bit after 22 fee samples measured 33 and 12 bps against 300 bps of lending, and every cycle from 317 to 322 measured 1 bps; volatility was 412 bps — under the exit. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration`, `docs/CLAIMS.md` |
+| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on a fee edge it measured itself, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. The measured veto fired 51 times on chain (`docs/VETOES.md`). The first eight: cycles 307 and 308 emitted `ProposalClamped` with the `ECONOMIC_VETO` bit after 22 fee samples measured 33 and 12 bps against 300 bps of lending, and every cycle from 317 to 322 measured 1 bps; volatility was 412 bps — under the exit. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration`, `docs/CLAIMS.md` |
 | **Usefulness** | "Best rate now" is wrong an hour later. The backtest compares Helm with the best-rate baseline on 23.5 days of real Base mainnet swaps: Helm −4.96%, best rate now −25.66%. Helm loses to all-lending by 5.15 points and that is published too. | `README.md` §Backtest, `docs/BENCHMARK.md`, `agent/models/metrics.json` |
-| **Craft** | 56 Foundry, 147 Python, 43 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
+| **Craft** | 56 Foundry, 153 Python, 43 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
 
 ## What it costs to run
 
@@ -135,12 +135,14 @@ None of the twenty-seven is a return, and none is counted as one.
 - **The mock pools are mocks.** The lending and LP venues on Base Sepolia are contracts
   written for this build. The price history the model trains on is real Base mainnet
   Uniswap v3 data; the execution venue is not.
-- **Many cycles expired unanswered.** 248 of 322, in thirteen windows: this build's
-  history-sync cursor (fixed in `8565eb5`), host DNS outages, a host restart, a supervisor
-  killed with its starting terminal (fixed by the systemd unit), a run of Base Sepolia RPC
-  TLS handshake timeouts, and five windows listed as undiagnosed rather than guessed. The
+- **Many cycles expired unanswered.** 300 of 422 cycles were written off, in nineteen windows: this
+  build's history-sync cursor (fixed in `8565eb5`) and a restart walk-back (fixed in
+  `1fe58fd`), host DNS outages, the host being suspended overnight, a host restart, a
+  supervisor killed with its starting terminal (fixed by the systemd unit), a run of Base
+  Sepolia RPC TLS handshake timeouts, two cycles declined on stale history, and five
+  windows listed as undiagnosed rather than guessed. The
   per-window record is in `deployments/outages.json` and rendered in `docs/EVIDENCE.md`.
-  Outside those windows the loop answered 73 of 74 cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability). The expiry is the designed
+  Outside those windows the loop answered 121 of 122 cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability). The expiry is the designed
   failure mode: the contract writes the cycle off and stays safe.
 - **The contract's veto cost 0.86 points** on the backtest window. It cut average LP
   exposure from 37.6% to 17.0% and doubled the trade count. The safety rule is not free and
