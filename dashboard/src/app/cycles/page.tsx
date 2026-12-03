@@ -10,6 +10,7 @@ import {
 import { verdictEventName, verdictTopic } from "@/lib/clamps";
 import { resolveVerdict, verdictOutcome } from "@/lib/verdict";
 import { SplitBar } from "@/components/split-bar";
+import { ReplayTarget } from "@/components/replay-target";
 import { Badge, EmptyState, Panel, TxLink, bpsLabel, bpsPct, timeLabel } from "@/components/bits";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ export default async function CyclesPage() {
 
   return (
     <>
+      <ReplayTarget />
       <div className="section-head">
         <div>
           <div className="eyebrow">agent ledger · {deployment.ledger}</div>
@@ -92,6 +94,7 @@ export default async function CyclesPage() {
               return (
                 <Panel
                   key={cycle.cycleId}
+                  id={`cycle-${cycle.cycleId}`}
                   title={`Cycle ${cycle.cycleId}`}
                   eyebrow={`opened ${timeLabel(cycle.openedAt)}`}
                   actions={

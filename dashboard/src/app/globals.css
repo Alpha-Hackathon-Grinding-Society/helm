@@ -817,7 +817,12 @@ main {
   display: none;
 }
 
-/* The verdict, once: the ask lands first, then the contract cuts it down. */
+/* The verdict, once: the ask lands first, then the contract cuts it down.
+   A cycle opened by its link (/cycles#cycle-7) replays its cut (components/replay-target). */
+.panel[id^="cycle-"] {
+  scroll-margin-top: 88px;
+}
+
 .gauge.animate .split-lp {
   animation: gauge-cut 400ms var(--ease) 700ms both;
 }

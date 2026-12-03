@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-276%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-278%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 ![stack](https://img.shields.io/badge/Solidity%20·%20Python%20·%20Next.js-3c332e)

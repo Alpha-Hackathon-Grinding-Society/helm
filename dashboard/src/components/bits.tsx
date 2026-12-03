@@ -88,7 +88,9 @@ export function Panel({
   actions,
   children,
   flush,
+  id,
 }: {
+  id?: string;
   title: string;
   eyebrow?: string;
   actions?: ReactNode;
@@ -96,7 +98,7 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className="panel">
+    <section className="panel" id={id}>
       <div className="panel-head">
         <div>
           {eyebrow ? <div className="eyebrow">{eyebrow}</div> : null}

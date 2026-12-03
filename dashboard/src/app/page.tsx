@@ -186,7 +186,7 @@ export default async function OverviewPage() {
         <div className="verdict-card">
           <div className="verdict-head">
             <div>
-              <div className="eyebrow">the latest cycle</div>
+              <div className="eyebrow">latest cycle in the committed record</div>
               <h2>{latest ? `Cycle ${latest.cycleId}` : "No cycle yet"}</h2>
             </div>
             {latest ? (

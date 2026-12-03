@@ -57,5 +57,20 @@ test("reduced motion removes the verdict's delay as well as its duration", () =>
   const block = css.match(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
   assert.match(block, /animation-duration:\s*0\.01ms\s*!important/);
   assert.match(block, /animation-delay:\s*0ms\s*!important/);
-  assert.match(css, /\.gauge\.animate \.split-lp\s*\{[^}]*animation:/, "the verdict animation exists");
+  assert.match(css, /\.gauge\.animate \.split-lp[^{]*\{[^}]*animation:/, "the verdict animation exists");
+});
+
+const cyclesPage = readFileSync(new URL("../src/app/cycles/page.tsx", import.meta.url), "utf8");
+const deepLinkCss = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+
+test("every cycle card has an id a link can target", () => {
+  assert.ok(cyclesPage.includes("id={`cycle-${cycle.cycleId}`}"));
+});
+
+test("a linked cycle card replays its recorded cut after paint, clear of the sticky bar", () => {
+  const replay = readFileSync(new URL("../src/components/replay-target.tsx", import.meta.url), "utf8");
+  assert.ok(cyclesPage.includes("<ReplayTarget />"), "the cycles page mounts the replay");
+  assert.match(replay, /classList\.add\("animate"\)/);
+  assert.match(replay, /hashchange/);
+  assert.match(deepLinkCss, /\.panel\[id\^="cycle-"\] \{\s*scroll-margin-top: 88px/);
 });
