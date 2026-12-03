@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: **2026-12-03 14:20 UTC** (replay moved funds in and out on chain, cycles 412
+Last updated: **2026-12-03 16:40 UTC** (replay moved funds in and out on chain, cycles 412
 and 419; `/policy` links one real transaction per rule; agent restart for the LLM back-off
 fix waits for 10:04:29 UTC).
 
@@ -65,6 +65,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 37 | /try latency follow-up (30 min cap, took ~17): **the slow tail is cold starts.** The first measurement's slowest request (6.1 s) spent ≥4.9 s outside the handler (handler max 1.2 s); `/api/try` now reports `instance.fresh`, and on `7783821` the two slowest of 40 requests were exactly the two fresh instances. Fixes: bytecode cached per address for the instance's life; 8 s hard deadline → plain message + real cycle (19 if late, else 7), API 504; running state "Running Helm's deployed enforcer… usually 2–4 s" on submit and streamed via `loading.tsx` for direct links. Re-measured on production (`helm-dashboard-cbncez2yh`), 40/40 ok: **cold start 3.8 s end to end (1.1 s in the handler); p50 0.36 s, p95 1.77 s, max 3.8 s** (was p95 4.94 s, max 6.1 s). Live pages 200 unauthenticated | done | `7783821` | `try-deadline.test.ts` (6) |
 | 38 | Claims checker gap (30 min cap): the keyword skip ("v1", "historical", "at the time", …) is gone. A line is history only with the explicit v1 marker (the token v1 in parentheses), and every number on it must be a value in `deployments/v1-frozen.json`, derived once from `agent/ledger/chain-events-v1.jsonl` by `scripts/freeze-v1.py` (Lasna blocks 8,521,751–9,205,001, Base 59,724,279–63,373,669; `--check` re-derives it). It found 16 mismatches: period test counts in this log (rows 2, 12, 17–19, 24, 25; replaced by "suites green at that commit"), v1 numbers on unmarked lines (SCORING, SUBMISSION, README table), the v1 start date (record: **16** Nov 22:05 UTC, docs said 17), the 18,000 bps shock cited for v1 (that shock is v2's; removed from the v1 line) and the "10-block" cadence (not in the record). 3 new regression tests, 2 of which fail on the previous guard. Guard 127/127 | done | this commit | `test_check_claims.py` (9) |
 | 39 | Unslop audit, polish mode (approved): light slop, plus one real defect. The home "Right now" panel broke values one character per line (`$126,833` over four lines, "running" down the page), because `.kv` sized its label column `auto`; it is now bounded and both lists share one edge. Labels are sentence case at normal tracking (uppercase tracked mono removed from eyebrows, stat labels, table heads, key-value labels, badges); muted ink lifted to 5.3:1. Hero: one primary action, "Try your own limits", plus "Cycle log"; the other two links moved into the text. One count format (`1,112 ms`, `1,200 bps`). `/try` answer opens with the split bar (model ask, the visitor's ceiling, the band the contract removed). Palette, type, layout and section order unchanged | done | this commit | `polish.test.ts` (3; 2 fail on the old CSS) |
+| 40 | Redeploy `6b54bfc` (polish): **blocked by Vercel's free deploy quota**, `api-deployments-free-per-day` ("more than 100", refused 2026-12-03 15:12:27 UTC). The error carries no reset time, and a probe shows the quota is checked only when a deployment is actually created, so nothing reads it without spending a deploy. The team's listed deployments never pass 100 in any 24 h window (94 before the first refusal, 79 at it); 68 of them are Git builds of another, paused project on the team (state BLOCKED), so the counter includes entries the API does not list. Latest reset per the message: **2026-12-04 15:12 UTC**. Helm itself cannot deploy on push (no Git link, `createDeployments: disabled`, CI does not deploy). Retry loop stopped; every remaining dashboard change ships in **one** production deploy from a clean clone of HEAD. The live site still serves `7783821` (healthy, gate 31/31) | blocked (quota) | `6b54bfc` pushed | `vercel api /v6/deployments`, probe |
 
 ### Step 13–14, in detail
 
@@ -278,7 +279,18 @@ appears.
   `230d445`. The corrected dashboard has not been redeployed and the video has not been
   re-recorded in this scoped pass, so the public video still contains the old caption.
 
-## Next action (3 Dec, after the restart)
+## Next action (3 Dec, deploy quota)
+
+1. UI redesign (app shell, sidebar, verdict gauge; direction approved 3 Dec): build, test,
+   screenshot locally, commit. No deploy.
+2. DoraHacks answers once the owner pastes the questions.
+3. When the owner chooses a Vercel Pro trial on this team or a second account: **one**
+   production deploy from a clean clone of HEAD, verify unauthenticated; if the URL
+   changes, update README, SUBMISSION, JUDGES, STATUS, video captions and the claims guard
+   in one commit.
+4. Re-record the video from the deployed site, then the fresh judge subagent.
+
+## Next action (3 Dec, after the restart, superseded)
 
 1. Wait for the measured fee edge from the replay to decay below the 50 bps margin
    (expected around 10:00–10:30 UTC if the host stays awake); the contract should then
