@@ -126,7 +126,7 @@ None of the twenty-six is a return, and none is counted as one.
   killed with its starting terminal (fixed by the systemd unit), a run of Base Sepolia RPC
   TLS handshake timeouts, and five windows listed as undiagnosed rather than guessed. The
   per-window record is in `deployments/outages.json` and rendered in `docs/EVIDENCE.md`.
-  Outside those windows the loop answered 73 of 74 cycles. The expiry is the designed
+  Outside those windows the loop answered 73 of 74 cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability). The expiry is the designed
   failure mode: the contract writes the cycle off and stays safe.
 - **The contract's veto cost 0.86 points** on the backtest window. It cut average LP
   exposure from 37.6% to 17.0% and doubled the trade count. The safety rule is not free and

@@ -238,6 +238,14 @@ The `chain` object is initially empty. Reconciliation fills it from chain logs a
 }
 ```
 
+**Known limitation of `ForecastGraded`.** The volatility grade compares two different
+quantities: the model forecasts annualised volatility from Base mainnet history (hundreds
+to thousands of bps), while the contract's `realizedVolBps` is its own smoothed mean
+absolute move per observed swap in the mock pool (412 bps through most of the run). The
+`volErrBps` values are therefore not a forecast-accuracy score, and Helm does not quote
+them as one; the dashboard shows only how many forecasts were graded. Fixing it needs a
+contract change (grading in matching units), which this deployment does not make.
+
 `outcome` is one of `autonomous_exit`, `rebalanced`, `rebalance_requested`, `rejected`, `no_trade`, `evaluated`, `expired`, or `open`. `fullCycle` is true only when the record contains the opening, request, proposal, judgement, and final result legs.
 
 ### Dashboard file reads

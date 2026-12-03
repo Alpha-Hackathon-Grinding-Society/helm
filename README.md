@@ -1,6 +1,6 @@
 # Helm
 
-**Helm keeps your stablecoins earning under limits you set once: a neural network proposes the split every cycle, and a reactive contract clamps every proposal to your limits on-chain.**
+**Helm lets an AI manage a stablecoin split without letting it break your limits: a neural network proposes how much goes into liquidity every cycle, and a Reactive contract checks each proposal on-chain, clamping, refusing or vetoing it before any funds move.**
 
 Yield optimisers chase today's best rate and are wrong an hour later. A risk manager wants
 the opposite: a position they approve once, and a machine that cannot talk them into
@@ -20,7 +20,9 @@ judged on and what this entry does not hide. The machine-readable bundle is
 - **The contract can act alone.** If the volatility the contract measures itself breaches
   the user's exit level, it pulls the vault to zero liquidity without asking the model
   anything. If the agent goes silent, the funds stay where they are — and the exit rule
-  still works.
+  still works. On the live deployment this has fired once, in reaction to a labelled
+  scripted price shock; real 15-minute moves in the replayed history never reach the
+  1,200 bps exit level.
 
 | | |
 | --- | --- |
@@ -169,7 +171,7 @@ host DNS outages, one is a host restart,
 one is the agent still reconciling the previous cycle, one is a supervisor killed with
 its starting terminal (fixed by the systemd unit), and one is a run of Base Sepolia RPC TLS
 handshake timeouts on 1–2 December. The other five windows are listed as undiagnosed rather
-than guessed. Outside those windows the loop answered **73 of 74** cycles. Counted against
+than guessed. Outside those windows the loop answered **73 of 74** cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability). Counted against
 every cycle the enforcer opened, expiries included, the completion rate is **73 of 322 (23%)**
 — that is the operational number, and it is the honest one. The expiry itself
 is designed behaviour: the enforcer keeps opening cycles and writes each one off when the
@@ -180,7 +182,8 @@ input, not a dependency.
 
 The economic veto has two paths. Cycles 1–6 were stopped before the contract had measured
 anything, and an unmeasured edge is not a positive edge. The measured path then fired eight
-times, each on the enforcer's own fee samples:
+times, each on the enforcer's own fee samples — samples taken from operator-made swaps
+(the labelled market-maker swaps below), because the mock pool has no organic traders:
 
 | Cycle | Verdict block | Fee APR measured | Lending rate | Volatility | Model → final | Mask | Transaction |
 | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
