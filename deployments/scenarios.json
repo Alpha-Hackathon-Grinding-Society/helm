@@ -349,6 +349,30 @@
           "txHash": "0x21dd996138b8c19b88a1a0e31413f9fbecdbe76e8a25f84b47b1df87c88341fe",
           "chain": "lasna",
           "blockNumber": 9836252
+        },
+        {
+          "cycleId": 417,
+          "txHash": "0x78120c7b9d20a675362144534e1493d4e54fa11ae1b2b6c0807fbd39d695c818",
+          "chain": "lasna",
+          "blockNumber": 9841478
+        },
+        {
+          "cycleId": 418,
+          "txHash": "0xe0864c626adbe730266f880229e74099b291ef9a59e790622bfae203fb3323da",
+          "chain": "lasna",
+          "blockNumber": 9842051
+        },
+        {
+          "cycleId": 419,
+          "txHash": "0x3e7b665708d5342a057cff21c2796555cc4b639a2743a403fd59a9786576fc3d",
+          "chain": "base",
+          "blockNumber": 66835433
+        },
+        {
+          "cycleId": 419,
+          "txHash": "0x598c28d60443c9a84f1215b891b598d8d51348c106f88794bdd0ccb050c257cd",
+          "chain": "lasna",
+          "blockNumber": 9843040
         }
       ],
       "note": "Replayed 16 of 16 real Base mainnet ETH/USDC bars (2026-11-08 19:45 to 2026-11-08 23:30 UTC) into the mock pool, one bar every 120 s, 16 swaps sized to each bar's real fee yield. The price path and fee yield are real history, time-compressed; the market is the mock pool.",
