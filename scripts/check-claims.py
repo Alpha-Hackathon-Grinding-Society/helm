@@ -34,7 +34,38 @@ DOCS = [
     ROOT / "docs" / "EVENT-RULES.md",
 ]
 
-EXEMPT = ("v1", "previous deployment", "first run", "historical", "17–24 Nov", "at the time")
+# A line describes the finished v1 run only if it carries this exact marker. There is no
+# keyword skip: a line that mentions "v1", "historical" or "at the time" without the marker
+# is checked like any other, and a marked line is checked against the frozen v1 values.
+HISTORICAL_MARKER = "(v1)"
+V1_FROZEN = ROOT / "deployments" / "v1-frozen.json"
+
+
+def frozen_v1_numbers() -> set[float]:
+    """Every number the v1 record supports: counts, block ranges, dates, limits, the peak."""
+    found: set[float] = set()
+
+    def walk(node) -> None:
+        if isinstance(node, dict):
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+        elif isinstance(node, (int, float)) and not isinstance(node, bool):
+            found.add(float(node))
+
+    walk(json.loads(V1_FROZEN.read_text()))
+    return found
+
+
+def numbers_on(line: str) -> list[str]:
+    """The numbers a reader sees on a line, with hashes, addresses, links and the marker removed."""
+    text = line.replace(HISTORICAL_MARKER, " ")
+    text = re.sub(r"\]\([^)]*\)", "]", text)  # link targets
+    text = re.sub(r"0x[0-9a-fA-F]+(?:…[0-9a-fA-F]*)?", " ", text)  # hashes and addresses
+    text = re.sub(r"\bv\d\b", " ", text)  # the deployment names v1 and v2
+    return re.findall(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", text)
 
 
 def registry_value(text: str, label: str) -> int:
@@ -137,9 +168,8 @@ def main() -> int:
         except FileNotFoundError:
             continue
         for number, line in enumerate(lines, 1):
-            context = " ".join(lines[max(0, number - 3) : number])
-            if any(word in context for word in EXEMPT):
-                continue
+            if HISTORICAL_MARKER in line:
+                continue  # checked against the frozen v1 values below
             for pattern, key in word_patterns:
                 for match in re.finditer(pattern, line, re.IGNORECASE):
                     token = match.group(1).lower()
@@ -158,9 +188,8 @@ def main() -> int:
         except FileNotFoundError:
             continue
         for number, line in enumerate(lines, 1):
-            context = " ".join(lines[max(0, number - 3) : number])
-            if any(word in context for word in EXEMPT):
-                continue
+            if HISTORICAL_MARKER in line:
+                continue  # checked against the frozen v1 values below
             for pattern, groups in patterns:
                 for match in re.finditer(pattern, line):
                     for group, key in groups.items():
@@ -171,6 +200,24 @@ def main() -> int:
                                 f"{path.relative_to(ROOT)}:{number}: {match.group(0)!r} says "
                                 f"{found}, registry {key} is {canonical[key]}"
                             )
+
+    # Lines marked as v1 history: every number on them must be a frozen v1 value.
+    v1_numbers = frozen_v1_numbers()
+    for path in DOCS:
+        try:
+            lines = path.read_text().splitlines()
+        except FileNotFoundError:
+            continue
+        for number, line in enumerate(lines, 1):
+            if HISTORICAL_MARKER not in line:
+                continue
+            for token in numbers_on(line):
+                checked += 1
+                if float(token.replace(",", "")) not in v1_numbers:
+                    failures.append(
+                        f"{path.relative_to(ROOT)}:{number}: {token!r} on a {HISTORICAL_MARKER} line "
+                        f"is not a value in deployments/v1-frozen.json"
+                    )
 
     if failures:
         for failure in failures:

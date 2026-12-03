@@ -32,7 +32,7 @@ judged on and what this entry does not hide. The machine-readable bundle is
 | Live dashboard | <https://helm-dashboard-six.vercel.app> |
 | Demo video (2 min 08 s, v2 run) | <https://helm-dashboard-six.vercel.app/helm-demo.mp4> |
 | Repository | <https://github.com/Alpha-Hackathon-Grinding-Society/helm> |
-| Historical first run (v1, 17–25 Nov 2026) | [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) |
+| Historical first run (v1), 16–25 Nov 2026 | [`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md) |
 | Licence | MIT |
 
 Everything below is measured, not asserted. The run totals — cycles, full cycles, clamps,
@@ -232,27 +232,27 @@ trade.
 
 ### The v1 run, kept as history
 
-The first deployment (17–25 Nov 2026) is still on chain and is labelled v1 everywhere:
+The first deployment (16–25 Nov 2026) (v1) is still on chain and is labelled v1 everywhere:
 vault `0x9ED8…`, enforcer `0xf24f…`. It is not the deployment the numbers above describe,
 and none of its numbers is used as v2 performance.
 
 | v1, for the record | |
 | --- | --- |
-| Cycles opened on chain | 807 |
-| Full cycles | 171 |
-| Proposals clamped | 170 |
-| Proposals stopped by the economic veto | 140 |
-| Rebalances that moved funds | 4 (2 opened a liquidity position) |
-| Autonomous exits | 1 |
-| Cycles written off unanswered | 634 |
-| Longest unanswered run | 586 cycles (182–767, 17–24 Nov) |
+| Cycles opened on chain | 807 (v1) |
+| Full cycles | 171 (v1) |
+| Proposals clamped | 170 (v1) |
+| Proposals stopped by the economic veto | 140 (v1) |
+| Rebalances that moved funds | 4 (2 opened a liquidity position) (v1) |
+| Autonomous exits | 1 (v1) |
+| Cycles written off unanswered | 634 (v1) |
+| Longest unanswered run | 586 cycles (182–767, 17–24 Nov) (v1) |
 
-The 586-cycle run is the week the v1 agent process was down. The enforcer kept opening
-cycles on its cron subscription and wrote each one off when the 600 s freshness window
+The 586-cycle run (v1) is the week the v1 agent process was down. The enforcer kept opening
+cycles on its cron subscription and wrote each one off when its freshness window (600 s) (v1)
 closed — no proposal, no callback that moved funds, no manual intervention. It is kept in
 the record because it is the clearest evidence that the contract stays safe when the AI is
-not there. The v1 vault's reported $126,853.75 peak was a scripted 18,000 bps mock shock,
-not yield; the same artefact appears in v2 and is labelled in the next section.
+not there. The v1 vault's reported peak of $126,853.75 (v1) came from a scripted mock price
+shock, not yield; the same artefact appears in v2 and is labelled in the next section.
 
 ## Scripted scenarios
 
@@ -567,7 +567,7 @@ status and block checked. It exits non-zero if any of that is untrue.
 
 ```bash
 cd contracts && forge test     # 56 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 153 tests — the model and the decoding
+cd agent && .venv/bin/python -m pytest tests   # 158 tests — the model and the decoding
 ```
 
 ### Run the backtest

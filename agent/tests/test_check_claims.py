@@ -38,7 +38,7 @@ def registry(name: str) -> int:
 
 @pytest.fixture()
 def guard(tmp_path, monkeypatch):
-    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json"):
+    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / rel, tmp_path / rel)
     module = load_guard()
@@ -100,7 +100,39 @@ def test_the_same_sentences_with_current_numbers_pass(guard):
     assert module.main() == 0
 
 
-def test_a_dated_entry_is_exempt(guard):
+def test_a_keyword_no_longer_exempts_a_stale_count(guard):
+    """'at the time', 'historical' and 'v1' used to skip the line; now only the marker does."""
     module, doc = guard
-    doc.write_text("At the time of this entry, the measured economic veto had fired three times.\n")
+    for sentence in (
+        "At the time of this entry, the measured economic veto fired three times.",
+        "Historical note: 46 Foundry tests at the time.",
+        "The v1 run is history; this run has 73 complete cycles out of 322 opened.",
+    ):
+        doc.write_text(sentence + "\n")
+        assert module.main() == 1, sentence
+
+
+def test_a_stale_number_on_a_v1_line_fails(guard, capsys):
+    module, doc = guard
+    doc.write_text("| Cycles opened on chain | 806 (v1) |\n")
+    assert module.main() == 1
+    assert "'806' on a (v1) line" in capsys.readouterr().err
+
+
+def test_v1_lines_pass_with_frozen_values_only(guard):
+    module, doc = guard
+    doc.write_text(
+        "(v1) 634 of those cycles were written off unanswered, and the longest run was 586 consecutive "
+        "cycles (182–767, 17–24 Nov 2026), vault `0x9ED8…`.\n"
+        "The v1 vault's reported peak of $126,853.75 (v1) came from a scripted mock price shock.\n"
+    )
     assert module.main() == 0
+
+
+def test_the_frozen_v1_file_is_derived_from_the_v1_record():
+    import subprocess
+
+    result = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "freeze-v1.py"), "--check"], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr

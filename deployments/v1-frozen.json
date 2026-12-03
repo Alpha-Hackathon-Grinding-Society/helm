@@ -1,0 +1,51 @@
+{
+ "source": [
+  "agent/ledger/chain-events-v1.jsonl",
+  "deployments/base-sepolia-v1.json"
+ ],
+ "blockRanges": {
+  "reactiveLasna": [
+   8521751,
+   9205001
+  ],
+  "baseSepolia": [
+   59724279,
+   63373669
+  ]
+ },
+ "values": {
+  "cyclesOpened": 807,
+  "fullCycles": 171,
+  "proposalsPosted": 171,
+  "proposalsJudged": 170,
+  "proposalsClamped": 170,
+  "proposalsVetoed": 140,
+  "proposalsRefused": 1,
+  "rebalances": 4,
+  "rebalancesIntoLp": 2,
+  "autonomousExits": 1,
+  "exitVolatilityBps": 1801,
+  "unanswered": 634,
+  "longestUnansweredRun": 586,
+  "longestRunFirstCycle": 182,
+  "longestRunLastCycle": 767,
+  "peakVaultValueUsd": 126853.75
+ },
+ "limits": {
+  "lpShareMinBps": 0,
+  "lpShareMaxBps": 4000,
+  "rangeWidthMinBps": 500,
+  "rangeWidthMaxBps": 4000,
+  "cooldownSec": 20,
+  "volExitLevelBps": 1200,
+  "minTradeBps": 1000,
+  "freshnessSec": 600
+ },
+ "dates": {
+  "firstDay": 16,
+  "lastDay": 25,
+  "longestRunFirstDay": 17,
+  "longestRunLastDay": 24,
+  "year": 2026
+ }
+}
