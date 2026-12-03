@@ -49,8 +49,10 @@ Usefulness, Craft (1–5 each, equal weight).
 | 21 | Final list item 2: fresh-clone path. Gate preflight exits 2 and names missing `agent/.venv`, `contracts/out` or `cast`; Node 24 in `.nvmrc`, `engines`, CI; setup table in README and JUDGES | done | `9311f06` | fresh clone: preflight printed the three missing items and exit 2; after the README steps, gate **31/31 exit 0**, 56/122/36 tests pass |
 | 22 | Item 5 diagnosis and fix: a spent Kite Passport allowance was logged as `exit 6`; the agent now records `allowance spent … resets 2026-12-07T03:13:22Z`, stops calling until the reset, and passes `--no-interactive` | done (loads at restart) | `18dd35d` | 5 tests with a fake `kpass`; they fail on the parent |
 | 23 | Item 3 code (startup walk-back): entries opened before the Lasna lookback no longer rewind the cursor; freshness limit cached 5 min | done (loads at restart) | `1fe58fd` | 2 of 3 new tests fail on the parent |
-| 24 | Item 4 (usefulness): replay drives the mock pool with a real calm-to-busy window, per-bar real fee yield, idempotent sends, recorded as `history_replay` with linked reactions on every surface | code done; live run in progress | `4ca5959`, `4f3f24c` | 140 Python / 37 dashboard tests at the time; first live attempt died on a TLS timeout before its first `setPrice` (only the token approve landed) |
+| 24 | Item 4 (usefulness): replay drives the mock pool with a real calm-to-busy window, per-bar real fee yield, idempotent sends, recorded as `history_replay` with linked reactions on every surface | **done**: `history_replay-1` ran 16/16 bars; **cycle 412 moved funds** (model 9118 → clamped 4000, Lasna `0x21dd9961…41fe`, Base `0xd6b3d562…2781`) | `4ca5959`, `4f3f24c` | 140 Python / 37 dashboard tests at the time; first live attempt died on a TLS timeout before its first `setPrice` (only the token approve landed) |
 | 25 | DNS fallback: agent and replay reuse the last good address when the host resolver flaps (20 DNS vs 6 TLS errors since the 10:04 start) | done (loads at restart) | `05560d3` | 3 tests; 143 Python tests |
+| 26 | Agent restarted at 2026-12-03 07:14:00 UTC with the owner's approval (the 24 h mark was already broken), loading `18dd35d`, `1fe58fd`, `05560d3` | done | `a5113af` | log: `cycles [207]: verdict older than the Lasna lookback; left unreconciled` immediately, no backlog walk. Cycles 413–416 then expired because the **host suspended for about 84 min** (wall clock +11,565 s, kernel uptime +6,529 s, around 07:16–08:40 UTC), not because of the restart; cycle 417 was answered at 08:32 |
+| 27 | lREACT: enforcer funded with the deployer's 0.5 lREACT (`0x59b7994843b7e9db06efd3b44902abdacbe23ee2f2d764b323c4c791e364549c`), reserve 294 → 330 calls; JUDGES links and cron-downshift wording fixed | done | `439bcb9` | more runway needs Base Sepolia ETH from the owner |
 
 ### Step 13–14, in detail
 
@@ -267,7 +269,18 @@ appears.
   `230d445`. The corrected dashboard has not been redeployed and the video has not been
   re-recorded in this scoped pass, so the public video still contains the old caption.
 
-## Next action
+## Next action (3 Dec, after the restart)
+
+1. Wait for the measured fee edge from the replay to decay below the 50 bps margin
+   (expected around 10:00–10:30 UTC if the host stays awake); the contract should then
+   move the vault back to 0%. Link that cycle and every cycle from 412 to it with
+   `scripts/scenarios.py react`.
+2. `scripts/collect-evidence.py`, `scripts/claims.py`, README scenario section, gate.
+3. Redeploy the dashboard, verify unauthenticated, re-record the video (it has a replay
+   scene now) with `--out` under `~/.cache`, not the `/tmp` tmpfs.
+4. Fresh judge subagent; fold in confirmed defects. Then the owner submits.
+
+## Next action (2 Dec, superseded)
 
 1. Deploy the corrected dashboard, then re-record the video so the published take uses the
    corrected request-to-proposal caption; refresh its hashes and verify the served file.
