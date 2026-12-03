@@ -123,6 +123,32 @@ const refusedCycle = cycles.find(
 );
 if (!refusedCycle) throw new Error("the chain record has no stale refusal to show");
 
+/**
+ * The cycles the contract decided on replayed history, if a replay has run: the first one
+ * that moved funds into liquidity and the first one after it that moved them back out.
+ * They are found through the scenario label the collector attached by transaction hash,
+ * so the video can only call a cycle "replayed" if the registry links it.
+ */
+const replayCycles = cycles.filter((cycle) => cycle.scenario?.kind === "history_replay");
+const replayIn = replayCycles.find(
+  (cycle) => cycle.rebalanced && (cycle.evaluated?.finalLpShareBps ?? 0) > 0,
+);
+const replayOut = replayIn
+  ? replayCycles.find(
+      (cycle) =>
+        cycle.cycleId > replayIn.cycleId &&
+        cycle.rebalanced &&
+        cycle.evaluated?.finalLpShareBps === 0,
+    )
+  : null;
+const scenarioRecords = JSON.parse(
+  readFileSync(path.join(ROOT, "deployments", "scenarios.json"), "utf8"),
+).scenarios;
+const replayScenario = replayIn
+  ? scenarioRecords.find((record) => record.id === replayIn.scenario.id)
+  : null;
+const day = (ts) => new Date(ts * 1000).toISOString().slice(0, 16).replace("T", " ");
+
 const lasnaBase = deployment.reactive.explorer.replace(/\/$/, "");
 const lasnaTx = (hash) => `${lasnaBase}/tx/${hash}`;
 
@@ -159,6 +185,7 @@ const counts = {
   clamped: cycles.filter((cycle) => cycle.evaluated?.clampMask).length,
   refused: cycles.filter((cycle) => cycle.rejected).length,
   exits: cycles.filter((cycle) => cycle.autonomousExit).length,
+  moved: cycles.filter((cycle) => cycle.rebalanced).length,
 };
 
 // ---------------------------------------------------------------------------------------
@@ -212,6 +239,22 @@ const CARDS = [
     },
     url: lasnaTx(refusedCycle.rejected.txHash),
   },
+  ...(replayIn && replayScenario
+    ? [
+        {
+          eyebrow: "4 · Funds move · scripted replay of real history",
+          title: `Real fees arrived. The contract let ${pct(replayIn.evaluated.finalLpShareBps)} in, no more.`,
+          lines: [
+            `Labelled replay: ${replayScenario.bars} real Base mainnet ETH/USDC bars (${day(replayScenario.slice.fromTs)} to ${day(replayScenario.slice.toTs)} UTC), time-compressed into the mock pool. Calm first, then a sell-off with fees far above lending.`,
+            `Cycle ${replayIn.cycleId}: the model asked for ${pct(replayIn.evaluated.modelLpShareBps)}; the contract measured the fee edge on chain and allowed ${pct(replayIn.evaluated.finalLpShareBps)}. The Base Sepolia callback moved the funds.`,
+            replayOut
+              ? `Cycle ${replayOut.cycleId}: the fees stopped, the measured edge fell under lending, and the contract pulled the vault back to 0%.`
+              : "When the fees stop, the measured edge decays and the contract pulls the vault back out.",
+          ],
+          url: lasnaTx(replayIn.evaluated.txHash),
+        },
+      ]
+    : []),
   {
     eyebrow: "4 · Live dashboard",
     title: "Read it off the chain, cycle by cycle.",
@@ -224,7 +267,7 @@ const CARDS = [
     eyebrow: "Helm",
     title: "The model proposes. The contract decides.",
     lines: [
-      `${counts.opened} cycles on chain: ${counts.full} complete, ${counts.clamped} clamped, ${counts.refused} refused, ${counts.exits} autonomous exit.`,
+      `${counts.opened} cycles on chain: ${counts.full} complete, ${counts.clamped} clamped, ${counts.refused} refused, ${counts.moved} moved funds, ${counts.exits} autonomous exit.`,
       snapshotAt
         ? `Counted from both chains at ${snapshotAt.replace("T", " ").replace("+00:00", " UTC")}.`
         : "Counted from both chains at the time of this recording.",
@@ -481,8 +524,19 @@ async function main() {
   await waitForText("// LOGS");
   await scrollToText(new RegExp(refuseTopic.slice(0, 12)), 6500);
 
+  // 4 — funds moving on replayed real history, when a replay has run.
+  let nextCard = 4;
+  if (replayIn && replayScenario) {
+    await showCard(nextCard, 6500);
+    nextCard += 1;
+    await go(lasnaTx(replayIn.evaluated.txHash), 1500);
+    await waitForText("// LOGS");
+    await scrollToText(new RegExp(replayIn.rebalanced.txHash.slice(2, 12)), 6000);
+  }
+
   // 4 — the dashboard: the same two cycles, with the plain-English explanation.
-  await showCard(4, 4200);
+  await showCard(nextCard, 4200);
+  nextCard += 1;
   await go(`${DASHBOARD}/cycles`, 2500);
   await withDeadline(
     page.evaluate(() => {
@@ -500,7 +554,7 @@ async function main() {
   await go(`${DASHBOARD}/backtest`, 10000);
 
   // 5 — close.
-  await showCard(5, 4200);
+  await showCard(nextCard, 4200);
 
   await context.close();
   if (!video) {
