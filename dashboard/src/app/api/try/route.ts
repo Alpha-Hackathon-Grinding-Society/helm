@@ -16,6 +16,7 @@ export const maxDuration = 15;
  *   400  invalid input (the vault's setLimits rules, unknown or repeated parameters)
  *   414  query too long
  *   503  Lasna could not be read, or the contract reverted
+ *   504  no verdict within 8 s; the body links a real cycle where the same rule fired
  */
 export async function GET(request: NextRequest) {
   const { status, body } = await handleTry(request.nextUrl.searchParams, await loadDeployment());

@@ -29,7 +29,48 @@ export type TryAnswer = {
   reads: number;
 };
 
-export type TryFailure = { ok: false; error: string };
+export type TryFailure = { ok: false; error: string; timedOut?: boolean; fallback?: RuleEvidence };
+
+/** The hard ceiling on one run. Past it the visitor gets a real cycle, not a spinner. */
+export const TRY_DEADLINE_MS = 8_000;
+
+/**
+ * The real cycle to show when no verdict came back in time: the refusal if the visitor
+ * asked for a late proposal, otherwise the clamp. Both are on chain and listed on /policy.
+ */
+export function fallbackRule(input: TryInput): RuleEvidence {
+  const flag = input.late ? "STALE" : "LP_ABOVE_MAX";
+  const rule = rulesFired.rules.find((candidate) => candidate.flag === flag);
+  if (!rule) throw new Error(`rules-fired.json has no ${flag} rule`);
+  return rule;
+}
+
+/** `askEnforcer` with a hard deadline. The run is not cancelled, only no longer awaited. */
+export async function askEnforcerWithin(
+  deployment: Deployment,
+  input: TryInput,
+  deadlineMs: number = TRY_DEADLINE_MS,
+  ask: typeof askEnforcer = askEnforcer,
+): Promise<TryAnswer | TryFailure> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<TryFailure>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve({
+          ok: false,
+          timedOut: true,
+          error: `Lasna did not answer within ${Math.round(deadlineMs / 1000)} s, so there is no verdict to show`,
+          fallback: fallbackRule(input),
+        }),
+      deadlineMs,
+    );
+  });
+  try {
+    return await Promise.race([ask(deployment, input), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export async function askEnforcer(deployment: Deployment, input: TryInput): Promise<TryAnswer | TryFailure> {
   const started = performance.now();

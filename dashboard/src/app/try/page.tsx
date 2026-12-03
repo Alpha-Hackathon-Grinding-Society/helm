@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { loadDeployment } from "@/lib/deployment";
 import { TRY_FIELDS, parseTryInput, tryQuery } from "@/lib/try-input";
-import { askEnforcer, type TryAnswer } from "@/lib/try-run";
+import { askEnforcerWithin, type TryAnswer } from "@/lib/try-run";
+import { RunButton } from "@/components/run-button";
 import { TRY_LABEL as LABEL } from "@/lib/try-api";
 import { AddressLink, Badge, Panel, TxLink, bpsPct, timeLabel } from "@/components/bits";
 
@@ -74,7 +75,7 @@ export default async function TryPage({ searchParams }: { searchParams: SearchPa
     volExitLevelBps: l.volExitLevelBps,
     minTradeBps: l.minTradeBps,
   });
-  const answer = asked && parsed.ok ? await askEnforcer(deployment, parsed.input) : null;
+  const answer = asked && parsed.ok ? await askEnforcerWithin(deployment, parsed.input) : null;
   const input = parsed.input;
   const values: Record<string, number> = { ...input.limits, ...input.proposal };
   const explorer = deployment.reactive.explorer.replace(/\/$/, "");
@@ -125,9 +126,7 @@ export default async function TryPage({ searchParams }: { searchParams: SearchPa
               Answer after the freshness window has closed
             </label>
             <div className="row" style={{ marginTop: "var(--space-3)" }}>
-              <button type="submit" className="button primary">
-                Ask the contract
-              </button>
+              <RunButton />
               <a className="button" href="/try">
                 Reset
               </a>
@@ -158,6 +157,17 @@ export default async function TryPage({ searchParams }: { searchParams: SearchPa
           ) : answer === null ? null : !answer.ok ? (
             <div className="note error" role="alert">
               <strong>No answer this time.</strong> {answer.error}. Nothing was sent anywhere; try again in a moment.
+              {answer.fallback ? (
+                <p className="small" style={{ marginTop: "var(--space-2)" }}>
+                  Meanwhile, the same contract on chain: cycle {answer.fallback.cycleId}, {answer.fallback.rule.toLowerCase()} (
+                  <code>{answer.fallback.flag}</code>) — {answer.fallback.what}{" "}
+                  <TxLink
+                    href=""
+                    hash={answer.fallback.links[0].txHash}
+                    explorer={answer.fallback.links[0].chain === "reactive" ? deployment.reactive.explorer : deployment.explorer}
+                  />
+                </p>
+              ) : null}
             </div>
           ) : (
             <>

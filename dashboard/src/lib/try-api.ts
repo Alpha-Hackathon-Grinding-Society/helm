@@ -4,12 +4,22 @@
  */
 import type { Deployment } from "./deployment";
 import { parseTryInput } from "./try-input.ts";
-import { askEnforcer } from "./try-run.ts";
+import { askEnforcerWithin } from "./try-run.ts";
 
 export const TRY_LABEL =
   "Runs your limits through Helm's deployed enforcer bytecode, fetched from Lasna. Read-only: no transaction is sent, no funds move.";
 
-export async function handleTry(search: URLSearchParams, deployment: Deployment): Promise<{ status: number; body: unknown }> {
+// When this function instance started, and how many runs it has served. `instance.fresh` in
+// the response says whether a request was the first one on a new instance (a cold start),
+// so latency can be attributed rather than guessed.
+const BOOTED_AT = Date.now();
+let served = 0;
+
+export async function handleTry(
+  search: URLSearchParams,
+  deployment: Deployment,
+  ask: (deployment: Deployment, input: import("./try-input.ts").TryInput) => ReturnType<typeof askEnforcerWithin> = askEnforcerWithin,
+): Promise<{ status: number; body: unknown }> {
   if (search.toString().length > 512) return { status: 414, body: { error: "query too long" } };
   const params: Record<string, string | string[]> = {};
   for (const name of new Set(search.keys())) {
@@ -26,7 +36,12 @@ export async function handleTry(search: URLSearchParams, deployment: Deployment)
     minTradeBps: l.minTradeBps,
   });
   if (!parsed.ok) return { status: 400, body: { error: "invalid input", errors: parsed.errors } };
-  const answer = await askEnforcer(deployment, parsed.input);
-  if (!answer.ok) return { status: 503, body: { error: answer.error } };
-  return { status: 200, body: { label: TRY_LABEL, input: parsed.input, ...answer } };
+  served += 1;
+  const instance = { fresh: served === 1, ageMs: Date.now() - BOOTED_AT };
+  const answer = await ask(deployment, parsed.input);
+  if (!answer.ok && answer.timedOut) {
+    return { status: 504, body: { error: answer.error, timedOut: true, fallback: answer.fallback, instance } };
+  }
+  if (!answer.ok) return { status: 503, body: { error: answer.error, instance } };
+  return { status: 200, body: { label: TRY_LABEL, input: parsed.input, ...answer, instance } };
 }

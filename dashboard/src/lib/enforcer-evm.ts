@@ -92,7 +92,11 @@ type RpcRequest = { method: string; params: unknown[] };
 const pinnedCache = new Map<string, unknown>();
 const PINNED_CACHE_MAX = 20_000;
 
-function cacheKey(request: RpcRequest): string | null {
+export function cacheKey(request: RpcRequest): string | null {
+  // Code at an address cannot change since Cancun (SELFDESTRUCT no longer removes it), so
+  // the enforcer's bytecode is fetched from Lasna once per function instance, not once per
+  // block. Everything else stays pinned to the block it was read at.
+  if (request.method === "eth_getCode") return `eth_getCode:${String(request.params[0]).toLowerCase()}`;
   const tag = request.params[request.params.length - 1];
   if (typeof tag !== "string" || !tag.startsWith("0x")) return null;
   return `${request.method}:${JSON.stringify(request.params).toLowerCase()}`;

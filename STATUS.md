@@ -13,7 +13,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | | |
 | --- | --- |
 | Code revision | `05560d3` plus this STATUS commit. The running agent (PID 461) still runs the code it loaded on 2 Dec; `18dd35d`, `1fe58fd` and `05560d3` load at the next restart |
-| Tests | **56 Foundry**, **153 Python**, **43 dashboard** (offline) + 2 live suites (`npm run test:live`) at the /try commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
+| Tests | **56 Foundry**, **153 Python**, **49 dashboard** (offline) + 2 live suites (`npm run test:live`) at the /try commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
 | Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 06:11 UTC) |
 | On-chain record | **422 cycles**, 121 full, 116 clamped, **58 economic vetoes** (51 measured), 6 refused, 4 rebalances, 1 autonomous exit, 300 unanswered in 19 windows (collected 2026-12-03 10:07 UTC) |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
