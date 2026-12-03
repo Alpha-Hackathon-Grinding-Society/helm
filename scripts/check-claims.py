@@ -132,6 +132,7 @@ def main() -> int:
         (r"answered \*{0,2}(\d+) of (\d+)\*{0,2} cycles", {"1": "answered", "2": "answered_open"}),
         (r"(\d+) cycles written off unanswered", {"1": "unanswered"}),
         (r"(\d+) tests across three suites", {"1": "tests_total"}),
+        (r"badge/tests-(\d+)%20passing", {"1": "tests_total"}),
         (r"(\d+) of (\d+) answered cycles (?:had|have|carry) an explanation from the language model",
          {"1": "llm_explained", "2": "answered"}),
         # Short forms in tables: "56 Foundry, 147 Python, 43 dashboard tests", "**147 Python**".

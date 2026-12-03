@@ -154,6 +154,17 @@ def test_a_forecast_error_that_disagrees_with_the_regrade_fails(guard, capsys):
     assert module.main() == 1
 
 
+def test_a_stale_test_badge_fails(guard, capsys):
+    """The README's shields badge carries the total test count; it must match the registry."""
+    module, doc = guard
+    total = sum(registry(label) for label in ("Foundry tests passing", "Python tests passing", "Dashboard tests passing"))
+    doc.write_text(f"![tests](https://img.shields.io/badge/tests-{total}%20passing-2FA46A)\n")
+    assert module.main() == 0
+    doc.write_text(f"![tests](https://img.shields.io/badge/tests-{total - 1}%20passing-2FA46A)\n")
+    assert module.main() == 1
+    assert "tests_total" in capsys.readouterr().err
+
+
 def test_the_frozen_v1_file_is_derived_from_the_v1_record():
     import subprocess
 
