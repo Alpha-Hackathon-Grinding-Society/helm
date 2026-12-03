@@ -15,9 +15,9 @@ chain, and the override is in the events.**
 | --- | --- |
 | Live dashboard | <https://helm-dashboard-six.vercel.app> |
 | Machine-readable proof | <https://helm-dashboard-six.vercel.app/proof.json> |
-| On-chain evidence, every cycle | [`docs/EVIDENCE.md`](EVIDENCE.md) |
-| Every number, and what it is read from | [`docs/CLAIMS.md`](CLAIMS.md) |
-| Demo video (under three minutes) | [`docs/helm-demo.mp4`](helm-demo.mp4) |
+| On-chain evidence, every cycle | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) |
+| Every number, and what it is read from | [`docs/CLAIMS.md`](docs/CLAIMS.md) |
+| Demo video (under three minutes) | [`docs/helm-demo.mp4`](docs/helm-demo.mp4) |
 
 The repository is <https://github.com/Alpha-Hackathon-Grinding-Society/helm>.
 
@@ -99,9 +99,11 @@ readings on 2026-11-30 and the live values are `reserveCallsRemaining()` and
 | Base Sepolia gas, autonomous exit | 258,096 gas ≈ 0.0000015 ETH | cycle 8 |
 | Callback gas limit | 2,000,000 | four times the measured rebalance, because 400,000 was too tight |
 
-The reserve is the binding constraint, not gas. When it approaches the floor the contract
-drops to the 10,000-block cron topic, which trades cycle frequency for weeks of runway.
-That is a deliberate operational lever, not a silent failure.
+The reserve is the binding constraint, not gas. The contract does not slow itself down:
+the operator keeps it alive by funding it (`fund()`, open to anyone, via
+`scripts/topup-lreact.sh`) or, as the owner, by moving it to the 10,000-block cron topic
+with `setCronTopic`, which trades cycle frequency for weeks of runway. The gate fails if the
+reserve is low or the contract owes the network anything.
 
 ## What is real, and what the operator made
 
