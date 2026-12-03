@@ -321,6 +321,39 @@
       "note": "10 USD scripted market-maker swap in the mock pool. Real transaction, not organic flow.",
       "id": "market_maker_swap-24",
       "appliedAt": "2026-12-01T23:16:11.399760+00:00"
+    },
+    {
+      "kind": "history_replay",
+      "shockBps": 0,
+      "amountUsd": 44091,
+      "bars": 16,
+      "paceSec": 120.0,
+      "slice": {
+        "fromTs": 1794167100,
+        "toTs": 1794180600
+      },
+      "log": "agent/ledger/replay-1796280361.json",
+      "base": {
+        "txHash": "0x091dab187e18da838db7db49a86368781b493f19737d190467f882d95abefbac",
+        "blockNumber": null
+      },
+      "reactions": [
+        {
+          "cycleId": 412,
+          "txHash": "0xd6b3d562c00889ec0500c030cf55ea8e906e659f45cad17faca220e725682781",
+          "chain": "base",
+          "blockNumber": 66798750
+        },
+        {
+          "cycleId": 412,
+          "txHash": "0x21dd996138b8c19b88a1a0e31413f9fbecdbe76e8a25f84b47b1df87c88341fe",
+          "chain": "lasna",
+          "blockNumber": 9836252
+        }
+      ],
+      "note": "Replayed 16 of 16 real Base mainnet ETH/USDC bars (2026-11-08 19:45 to 2026-11-08 23:30 UTC) into the mock pool, one bar every 120 s, 16 swaps sized to each bar's real fee yield. The price path and fee yield are real history, time-compressed; the market is the mock pool.",
+      "id": "history_replay-1",
+      "appliedAt": "2026-12-03T08:41:35.434621+00:00"
     }
   ]
 }

@@ -1,0 +1,195 @@
+{
+  "kind": "history_replay",
+  "startedAt": 1796280361,
+  "endedAt": 1796287294,
+  "history": "base_eth_usdc_15m.jsonl",
+  "slice": {
+    "fromTs": 1794167100,
+    "toTs": 1794180600
+  },
+  "bars": 16,
+  "paceSec": 120.0,
+  "fees": "real",
+  "realFeeAprBps": [
+    1.1,
+    80.2,
+    24.5,
+    140.6,
+    29.0,
+    131.6,
+    156.3,
+    90.3,
+    9340.1,
+    6357.3,
+    11199.6,
+    2019.6,
+    749.7,
+    1889.0,
+    1654.5,
+    898.9
+  ],
+  "completedBars": 16,
+  "interrupted": "",
+  "steps": [
+    {
+      "index": 0,
+      "timestamp": 1794167100,
+      "priceE18": 5628158818070084714496,
+      "swapUsdc": 1456373520891575296,
+      "rateBps": 300,
+      "setPriceTx": "0x091dab187e18da838db7db49a86368781b493f19737d190467f882d95abefbac",
+      "swapTx": "0x8c24fd5364b4099e93602d2b16d8a65c68fd9efcec374baa201546ee193b57da",
+      "setRateTx": ""
+    },
+    {
+      "index": 1,
+      "timestamp": 1794168000,
+      "priceE18": 5617920434600430010368,
+      "swapUsdc": 101697001064472821760,
+      "rateBps": 300,
+      "setPriceTx": "0xd7d25650a5af8d001d0775bbfb98b129a6f035326dd9fe9d36b057e1031bfd76",
+      "swapTx": "0xcea1c1ce47e005d4d224c9c284b10479b11038fed6d870d0404ce1b105a46cfc",
+      "setRateTx": ""
+    },
+    {
+      "index": 2,
+      "timestamp": 1794168900,
+      "priceE18": 5620356941416485617664,
+      "swapUsdc": 31015000859675422720,
+      "rateBps": 300,
+      "setPriceTx": "0x2b3053ae86abfcb16d1523826cc5b3c5604659a11bee7171acec8b1c5e6222f3",
+      "swapTx": "0xdb44fcc8ac800bdaa01238c8dc00391a493a7e273d5e1c3f746a95fcdd132a76",
+      "setRateTx": ""
+    },
+    {
+      "index": 3,
+      "timestamp": 1794169800,
+      "priceE18": 5617618370985809936384,
+      "swapUsdc": 178291683055710437376,
+      "rateBps": 300,
+      "setPriceTx": "0xe038a0d0a450e20b738150e119da60bed7dae7db0a12c7742848f3018cfd458d",
+      "swapTx": "0x28ffdf9f4c6d66f4b09f12e4c09f8f549ab1cdcf8312c3168cd0e533455266ba",
+      "setRateTx": ""
+    },
+    {
+      "index": 4,
+      "timestamp": 1794170700,
+      "priceE18": 5613985185436748742656,
+      "swapUsdc": 36739136777325625344,
+      "rateBps": 300,
+      "setPriceTx": "0x55132bd5643587adaefc14aa9ad2dce1e784fb06614de00d4db3b2502ca1b235",
+      "swapTx": "0x9b9af4e1f057c8d70b91fc34501de1c87d506a2f580153c97348f6af1623b561",
+      "setRateTx": ""
+    },
+    {
+      "index": 5,
+      "timestamp": 1794171600,
+      "priceE18": 5610149089150648713216,
+      "swapUsdc": 166980504782784692224,
+      "rateBps": 300,
+      "setPriceTx": "0x4f732f91c897574590682857a1ad1ceb7eadd35f4822d54f05a70bacc2eeeaf1",
+      "swapTx": "0xfafb6a977ff8b0bf514184ef21cbe07268e656dccc6fd9c736d13ede5f2a8401",
+      "setRateTx": ""
+    },
+    {
+      "index": 6,
+      "timestamp": 1794172500,
+      "priceE18": 5607135317202854477824,
+      "swapUsdc": 198199331629654441984,
+      "rateBps": 300,
+      "setPriceTx": "0xe83157568f840e7336f4a978d08b9b2c4cedb6c96ad1b872ba6ce24fd1a9db6f",
+      "swapTx": "0x640296d739274f9992a25074118855c162627bc8e952b64fa2e467d3790b851b",
+      "setRateTx": ""
+    },
+    {
+      "index": 7,
+      "timestamp": 1794173400,
+      "priceE18": 5602603216443967275008,
+      "swapUsdc": 114558207952237445120,
+      "rateBps": 300,
+      "setPriceTx": "0xdf1e7712b47f7e68abf3d784c900e972cde0cd40545fa28da8c4f35c3ab91cfb",
+      "swapTx": "0x1840bb3673b053770663b67e672c6b1007e4d378af184c61074fee400ffeb45e",
+      "setRateTx": ""
+    },
+    {
+      "index": 8,
+      "timestamp": 1794174300,
+      "priceE18": 5456699249029331025920,
+      "swapUsdc": 11846917293792519258112,
+      "rateBps": 300,
+      "setPriceTx": "0x95ad842a82bf9f4e76a4010f3ced8efb63c308fb0d17aa5a1a0dc24038c40d36",
+      "swapTx": "0x407339475dbf772f9334a5de963e9c0b4be748e5844d3d22e95e06e447702221",
+      "setRateTx": ""
+    },
+    {
+      "index": 9,
+      "timestamp": 1794175200,
+      "priceE18": 5416250239017338011648,
+      "swapUsdc": 8063509091476414922752,
+      "rateBps": 300,
+      "setPriceTx": "0x99e0ea3e909d0375866d0f24d2dba8ddbddadbd5e9fc7414ecdb1d6608612d45",
+      "swapTx": "0xf2db901501f140353db3a299b3e8936f586f5238f3920dc378bf17767f58c8d2",
+      "setRateTx": ""
+    },
+    {
+      "index": 10,
+      "timestamp": 1794176100,
+      "priceE18": 5363375056953112788992,
+      "swapUsdc": 14205496717060088004608,
+      "rateBps": 300,
+      "setPriceTx": "0x0d8875d9111859a4ad80e61068f5e2c261534f15695d833474fb811bc86d18ae",
+      "swapTx": "0xb277e6e32882bf37e6888e90c0b2ce7826cfc7f73b59d6f4a28b7dfb719d90b8",
+      "setRateTx": ""
+    },
+    {
+      "index": 11,
+      "timestamp": 1794177000,
+      "priceE18": 5358179893081395953664,
+      "swapUsdc": 2561672147652692672512,
+      "rateBps": 300,
+      "setPriceTx": "0x638ef14676b2f149c7358b8bf08fa3da723549f2a236f1f5460af72af738dec1",
+      "swapTx": "0xb5b514bdb41dadb932cc158071b360e90e4630bfce76a61f1a4dd113d8f28282",
+      "setRateTx": ""
+    },
+    {
+      "index": 12,
+      "timestamp": 1794177900,
+      "priceE18": 5366494842281743351808,
+      "swapUsdc": 950861957549188972544,
+      "rateBps": 300,
+      "setPriceTx": "0x93cbb64d1eba5b015ed052b528e449f5ddb88fe01021335eb9b8c8c0aa391cd2",
+      "swapTx": "0x311911960665d301040e1d9965ccfe3dc51d2d2e372009d0e85b5d365c842396",
+      "setRateTx": ""
+    },
+    {
+      "index": 13,
+      "timestamp": 1794178800,
+      "priceE18": 5424135074979063529472,
+      "swapUsdc": 2395930533290980147200,
+      "rateBps": 300,
+      "setPriceTx": "0x0e15d3b84accb62dc55ebe9b9df3ec186cfeae512c4afb3f8d2245b34d99d0ea",
+      "swapTx": "0xe20072f3ce1ba32a6e037471b20f50fdc89f43c5401fee6e27fef10e1194b798",
+      "setRateTx": ""
+    },
+    {
+      "index": 14,
+      "timestamp": 1794179700,
+      "priceE18": 5422374030823327268864,
+      "swapUsdc": 2098504343031141105664,
+      "rateBps": 300,
+      "setPriceTx": "0x9774ce4a3c8923967bdde3e2bd855266c5c2c0f6fd11004b05b31e14808df4c3",
+      "swapTx": "0xfd2fd523aed5211022d68f51d304979c3512dbb8992da8ceed1e4b9dc8e5781e",
+      "setRateTx": ""
+    },
+    {
+      "index": 15,
+      "timestamp": 1794180600,
+      "priceE18": 5386546504186180141056,
+      "swapUsdc": 1140155434886966935552,
+      "rateBps": 300,
+      "setPriceTx": "0x7de44567804c030fd08da13068a027300389dc6eed1767eb3c648f28933efac4",
+      "swapTx": "0x1023249fd42e17f3e4a59a48f91377475991387d5097b33fe0dee466a36e8305",
+      "setRateTx": ""
+    }
+  ]
+}
