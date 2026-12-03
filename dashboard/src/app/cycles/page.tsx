@@ -10,7 +10,7 @@ import {
 import { verdictEventName, verdictTopic } from "@/lib/clamps";
 import { resolveVerdict, verdictOutcome } from "@/lib/verdict";
 import { SplitBar } from "@/components/split-bar";
-import { Badge, EmptyState, Panel, TxLink, bpsPct, timeLabel } from "@/components/bits";
+import { Badge, EmptyState, Panel, TxLink, bpsLabel, bpsPct, timeLabel } from "@/components/bits";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -303,7 +303,7 @@ export default async function CyclesPage() {
                     const reason = cycle.rejected
                       ? `refused: ${cycle.rejected.reasonNames.join(", ")}`
                       : cycle.autonomousExit
-                        ? `the contract measured ${cycle.autonomousExit.volBps} bps of volatility, over the exit level`
+                        ? `the contract measured ${bpsLabel(cycle.autonomousExit.volBps)} of volatility, over the exit level`
                         : evaluated
                           ? evaluated.clampNames.join(", ") || "none — the model was inside the envelope"
                           : cycle.expired

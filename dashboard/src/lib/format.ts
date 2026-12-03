@@ -27,3 +27,13 @@ export function usd(value: number): string {
 export function bpsPct(value: number, digits = 2): string {
   return `${(value / 100).toFixed(digits)}%`;
 }
+
+/** A whole number with thousands separators, the one format every count on the site uses. */
+export function count(value: number): string {
+  return Math.round(value).toLocaleString("en-US");
+}
+
+/** Basis points as a count, e.g. "1,200 bps". */
+export function bpsLabel(value: number): string {
+  return `${count(value)} bps`;
+}

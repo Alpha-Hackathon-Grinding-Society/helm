@@ -3,8 +3,9 @@ import { loadDeployment } from "@/lib/deployment";
 import { TRY_FIELDS, parseTryInput, tryQuery } from "@/lib/try-input";
 import { askEnforcerWithin, type TryAnswer } from "@/lib/try-run";
 import { RunButton } from "@/components/run-button";
+import { SplitBar } from "@/components/split-bar";
 import { TRY_LABEL as LABEL } from "@/lib/try-api";
-import { AddressLink, Badge, Panel, TxLink, bpsPct, timeLabel } from "@/components/bits";
+import { AddressLink, Badge, Panel, TxLink, bpsPct, count, timeLabel } from "@/components/bits";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
@@ -28,7 +29,7 @@ const FLAG_TEXT: Record<string, string> = {
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-function Outcome({ answer }: { answer: TryAnswer }) {
+function Outcome({ answer, minBps, maxBps }: { answer: TryAnswer; minBps: number; maxBps: number }) {
   const o = answer.outcome;
   if (o.kind === "refused") {
     return (
@@ -39,6 +40,17 @@ function Outcome({ answer }: { answer: TryAnswer }) {
     );
   }
   return (
+    <>
+    <div style={{ marginBottom: "var(--space-4)" }}>
+      <SplitBar
+        modelLpShareBps={o.modelLpShareBps}
+        finalLpShareBps={o.finalLpShareBps}
+        minBps={minBps}
+        maxBps={maxBps}
+        showTicks
+        label="Your limits, the model's ask and what the contract allowed"
+      />
+    </div>
     <div className={`note${o.flags.length ? " warn" : ""}`}>
       <strong>
         The model asked for {bpsPct(o.modelLpShareBps, 2)}; the contract allows {bpsPct(o.finalLpShareBps, 2)}
@@ -59,6 +71,7 @@ function Outcome({ answer }: { answer: TryAnswer }) {
         <div className="small dim">No rule had to change the proposal.</div>
       )}
     </div>
+    </>
   );
 }
 
@@ -171,7 +184,7 @@ export default async function TryPage({ searchParams }: { searchParams: SearchPa
             </div>
           ) : (
             <>
-              <Outcome answer={answer} />
+              <Outcome answer={answer} minBps={input.limits.lpShareMinBps} maxBps={input.limits.lpShareMaxBps} />
               <dl className="kv" style={{ marginTop: "var(--space-4)" }}>
                 <dt>Computed at</dt>
                 <dd>
@@ -187,7 +200,7 @@ export default async function TryPage({ searchParams }: { searchParams: SearchPa
                 </dd>
                 <dt>Took</dt>
                 <dd>
-                  {answer.elapsedMs} ms, {answer.reads} reads from Lasna
+                  {count(answer.elapsedMs)} ms, {count(answer.reads)} reads from Lasna
                 </dd>
               </dl>
               <div className="table-wrap" style={{ marginTop: "var(--space-4)" }}>

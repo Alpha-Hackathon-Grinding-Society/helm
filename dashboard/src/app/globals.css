@@ -28,7 +28,7 @@
 
   --ink: #e8eaed;
   --ink-dim: #9aa3af;
-  --ink-faint: #646d7a;
+  --ink-faint: #7d8693; /* 5.3:1 on --bg, 5.0:1 on --bg-raised: small labels stay readable */
 
   --lp: #4a9eff;
   --lp-dim: #1d3f66;
@@ -125,11 +125,17 @@ p {
 }
 
 .eyebrow {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--ink-faint);
+}
+
+/* Labels are written in lower case in the markup and set in sentence case here, so every
+   label on the site follows one rule without a capital typed into each string. */
+.eyebrow::first-letter,
+.stat-label::first-letter,
+.kv dt::first-letter,
+th::first-letter {
+  text-transform: uppercase;
 }
 
 .dim {
@@ -182,11 +188,8 @@ p {
 }
 
 .wordmark .tag {
-  font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-faint);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .tagline {
@@ -305,10 +308,7 @@ p {
 }
 
 .stat-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--ink-faint);
 }
 
@@ -409,10 +409,7 @@ table {
 
 th {
   text-align: left;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--ink-faint);
   font-weight: 500;
   padding: var(--space-2) var(--space-3);
@@ -446,9 +443,7 @@ tr[data-clamped="true"] td {
   align-items: center;
   gap: var(--space-1);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 11px;
   padding: 2px 6px;
   border-radius: 2px;
   border: 1px solid var(--line-strong);
@@ -597,17 +592,16 @@ code {
 
 .kv {
   display: grid;
-  grid-template-columns: minmax(140px, auto) 1fr;
+  /* A fixed label column: a long label wraps instead of squeezing the value column to one
+     character (which broke "$126,833" into four lines), and stacked lists share one edge. */
+  grid-template-columns: minmax(7rem, 12rem) minmax(0, 1fr);
   gap: var(--space-2) var(--space-4);
   font-size: 13px;
 }
 
 .kv dt {
   color: var(--ink-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-size: 12px;
   padding-top: 2px;
 }
 
@@ -615,7 +609,7 @@ code {
   margin: 0;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 /* ---------------------------------------------------------------- chart */
@@ -784,8 +778,24 @@ code {
 }
 
 .button.primary {
-  border-color: var(--lp-dim);
-  color: var(--lp);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 500;
+}
+
+.button.primary:hover {
+  background: var(--ink-dim);
+  border-color: var(--ink-dim);
+}
+
+.button {
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ink-dim);
+  outline-offset: 2px;
 }
 
 .veto-text {

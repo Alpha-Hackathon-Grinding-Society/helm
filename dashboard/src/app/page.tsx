@@ -24,7 +24,9 @@ import {
   Stat,
   StatusDot,
   TxLink,
+  bpsLabel,
   bpsPct,
+  count,
   pct,
   timeLabel,
   usd,
@@ -149,17 +151,15 @@ export default async function OverviewPage() {
             <strong>Reactive smart contract on Lasna</strong>, which checks it against
             limits the owner set, refuses anything stale or over-sized, and sends the
             surviving number back to the vault on Base Sepolia. The agent never gets to
-            move money itself.
+            move money itself. See <Link href="/policy">what the contract enforces</Link> and{" "}
+            <Link href="/backtest">the backtest against the best rate now</Link>.
           </p>
           <div className="row" style={{ marginTop: "var(--space-4)" }}>
-            <Link className="button primary" href="/cycles">
+            <Link className="button primary" href="/try">
+              Try your own limits
+            </Link>
+            <Link className="button" href="/cycles">
               Cycle log
-            </Link>
-            <Link className="button" href="/policy">
-              What the contract enforces
-            </Link>
-            <Link className="button" href="/backtest">
-              Backtest vs. best rate now
             </Link>
           </div>
         </div>
@@ -178,27 +178,17 @@ export default async function OverviewPage() {
 
           {vault ? (
             <dl className="kv">
-              <dt>
-                Vault value <span className="faint">(source of truth)</span>
-              </dt>
+              <dt>Vault value</dt>
               <dd>{usd(vault.totalValueUsd / 1e18)}</dd>
-              <dt>
-                LP / lending <span className="faint">(source of truth)</span>
-              </dt>
+              <dt>LP / lending</dt>
               <dd>
                 {bpsPct(vault.currentLpShareBps)} / {bpsPct(10000 - vault.currentLpShareBps)}
               </dd>
               <dt>Last cycle requested</dt>
               <dd>#{vault.lastRequestedCycleId}</dd>
-              <dt>
-                Last proposal judged{" "}
-                <span className="faint">(committed chain record)</span>
-              </dt>
+              <dt>Last proposal judged</dt>
               <dd>{lastJudgedCycleId > 0 ? `#${lastJudgedCycleId}` : "—"}</dd>
-              <dt>
-                Last vault execution{" "}
-                <span className="faint">(the last cycle that moved the position)</span>
-              </dt>
+              <dt>Last cycle that moved funds</dt>
               <dd>#{vault.lastExecutedCycleId}</dd>
               <dt>Vault</dt>
               <dd>
@@ -220,9 +210,7 @@ export default async function OverviewPage() {
               <dd>
                 {reactive.cycleId} <span className="faint">(pending {reactive.pendingCycleId})</span>
               </dd>
-              <dt>
-                Enforcer position <span className="faint">(cache, not the truth)</span>
-              </dt>
+              <dt>Enforcer&apos;s copy of the position</dt>
               <dd>
                 {bpsPct(reactive.currentLpShareBps)}{" "}
                 {mirrorAgrees ? (
@@ -233,10 +221,10 @@ export default async function OverviewPage() {
               </dd>
               <dt>Fee edge</dt>
               <dd>
-                {reactive.feeEdgeMeasured ? `${reactive.feeEdgeBps} bps` : "not measured"}
+                {reactive.feeEdgeMeasured ? bpsLabel(reactive.feeEdgeBps) : "not measured"}
               </dd>
               <dt>Forecasts graded</dt>
-              <dd>{reactive.gradedForecasts}</dd>
+              <dd>{count(reactive.gradedForecasts)}</dd>
               <dt>Enforcer</dt>
               <dd>
                 <StatusDot state={reactive.paused ? "bad" : "live"}>
@@ -251,9 +239,10 @@ export default async function OverviewPage() {
           )}
 
           <p className="tiny faint" style={{ marginTop: "var(--space-3)" }}>
-            The vault holds the money, so the vault is the truth about the position. The
-            enforcer keeps a cache of it and updates it only when the vault confirms the
-            move, so it can be one cycle behind without either card being wrong.
+            The vault holds the money, so its figures are the source of truth. The enforcer
+            keeps a copy of the position and updates it only when the vault confirms a move,
+            so it can be one cycle behind without either being wrong. &ldquo;Last proposal
+            judged&rdquo; comes from the committed chain record.
           </p>
 
           {freshness.stale ? (

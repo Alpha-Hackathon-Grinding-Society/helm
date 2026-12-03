@@ -1,6 +1,6 @@
 import { loadDeployment } from "@/lib/deployment";
 import { readChainStateWithTimeout } from "@/lib/chain";
-import { AddressLink, Badge, Panel, StatusDot, TxLink, bpsPct } from "@/components/bits";
+import { AddressLink, Badge, Panel, StatusDot, TxLink, bpsLabel, bpsPct, count } from "@/components/bits";
 import rulesFired from "@/lib/rules-fired.json";
 
 export const dynamic = "force-dynamic";
@@ -141,13 +141,13 @@ export default async function PolicyPage() {
               <dt>Range width ceiling</dt>
               <dd>{bpsPct(limits.rangeWidthMaxBps)}</dd>
               <dt>Cycle cooldown</dt>
-              <dd>{limits.cooldownSec}s</dd>
+              <dd>{count(limits.cooldownSec)} s</dd>
               <dt>Volatility exit</dt>
-              <dd>{limits.volExitLevelBps} bps</dd>
+              <dd>{bpsLabel(limits.volExitLevelBps)}</dd>
               <dt>Minimum trade</dt>
-              <dd>{limits.minTradeBps} bps</dd>
+              <dd>{bpsLabel(limits.minTradeBps)}</dd>
               <dt>Freshness window</dt>
-              <dd>{limits.freshnessSec}s</dd>
+              <dd>{count(limits.freshnessSec)} s</dd>
               <dt>Mirrored on Lasna</dt>
               <dd>
                 {reactive ? (

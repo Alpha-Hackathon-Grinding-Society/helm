@@ -128,4 +128,4 @@ export function EmptyState({ title, children }: { title: string; children?: Reac
  * The implementation lives in `src/lib/format.ts` so it can be unit-tested without a
  * browser; it is re-exported here because the pages already import it from this file.
  */
-export { bpsPct, pct, timeLabel, usd } from "@/lib/format";
+export { bpsLabel, bpsPct, count, pct, timeLabel, usd } from "@/lib/format";
