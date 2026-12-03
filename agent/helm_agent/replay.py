@@ -240,6 +240,84 @@ def wait_for_receipt(client: ChainClient, tx_hash: str, timeout_sec: float = 90.
     raise ChainError(f"replay transaction {tx_hash} not mined after {timeout_sec:.0f}s")
 
 
+def _retry(fn, attempts: int = 6, pause_sec: float = 5.0):
+    """Retry a read that has no side effect (a public node dropping TLS handshakes)."""
+    last: Exception | None = None
+    for _ in range(attempts):
+        try:
+            return fn()
+        except ChainError as exc:
+            last = exc
+            time.sleep(pause_sec)
+    raise ChainError(f"gave up after {attempts} attempts: {last}")
+
+
+def send_once(client: ChainClient, to: str, data: str, attempts: int = 6) -> str:
+    """Send one transaction exactly once, surviving a flaky node, and wait for it.
+
+    The transaction is signed a single time with a fixed nonce, so its hash is known before
+    it is broadcast. A broadcast that fails, or whose answer is lost, is retried with the
+    same signed bytes: the node either accepts it or already has it, and a retry can never
+    become a second swap.
+    """
+    from eth_account import Account
+
+    account = Account.from_key(client.private_key)
+    nonce = _retry(
+        lambda: int(rpc_call("eth_getTransactionCount", [client.from_address, "pending"], client.rpc_url), 16)
+    )
+    gas = _retry(
+        lambda: int(
+            rpc_call("eth_estimateGas", [{"from": client.from_address, "to": to, "data": data}], client.rpc_url),
+            16,
+        )
+    )
+    gas_price = _retry(lambda: int(rpc_call("eth_gasPrice", [], client.rpc_url), 16))
+    signed = account.sign_transaction(
+        {
+            "from": client.from_address,
+            "to": to,
+            "data": data,
+            "value": 0,
+            "gas": int(gas * 1.4) + 20_000,
+            "gasPrice": gas_price,
+            "nonce": nonce,
+            "chainId": client.chain_id,
+        }
+    )
+    raw = (getattr(signed, "raw_transaction", None) or getattr(signed, "rawTransaction")).hex()
+    if not raw.startswith("0x"):
+        raw = "0x" + raw
+    tx_hash = signed.hash.hex()
+    if not tx_hash.startswith("0x"):
+        tx_hash = "0x" + tx_hash
+    for _ in range(attempts):
+        try:
+            rpc_call("eth_sendRawTransaction", [raw], client.rpc_url)
+        except ChainError as exc:
+            # "already known" or "nonce too low" means a previous broadcast landed; anything
+            # else means the node never took it, so send the same bytes again.
+            if "already known" not in str(exc) and "nonce too low" not in str(exc):
+                time.sleep(5.0)
+                continue
+        try:
+            wait_for_receipt(client, tx_hash, timeout_sec=45.0)
+            return tx_hash
+        except ChainError as exc:
+            if "reverted" in str(exc):
+                raise
+    raise ChainError(f"transaction {tx_hash} was not mined after {attempts} broadcasts")
+
+
+class ReplayInterrupted(Exception):
+    """The replay stopped part-way; `results` holds every step that landed."""
+
+    def __init__(self, results: list[dict], cause: Exception):
+        super().__init__(str(cause))
+        self.results = results
+        self.cause = cause
+
+
 def run_replay(
     deployment: Deployment,
     steps: list[ReplayStep],
@@ -257,8 +335,7 @@ def run_replay(
     # the trader has to be able to pay the pool
     approve = selector("approve(address,uint256)") + "0" * 24 + deployment.lp_pool[2:] + "f" * 64
     if not dry_run:
-        tx = client.send_transaction(deployment.token, approve)
-        wait_for_receipt(client, tx)
+        tx = send_once(client, deployment.token, approve)
         print(f"approve pool: {tx}", flush=True)
 
     # Every RateUpdated and Swap event is a paid react() call on Lasna, so the rate is only
@@ -273,23 +350,37 @@ def run_replay(
     results: list[dict] = []
     for index, step in enumerate(steps):
         step_started = time.time()
+        price_tx = swap_tx = rate_tx = ""
         if not dry_run:
-            set_price = selector("setPrice(uint256)") + f"{step.price_e18:064x}"
-            price_tx = client.send_transaction(deployment.lp_pool, set_price)
-            wait_for_receipt(client, price_tx)
+            try:
+                set_price = selector("setPrice(uint256)") + f"{step.price_e18:064x}"
+                price_tx = send_once(client, deployment.lp_pool, set_price)
 
-            swap_tx = ""
-            if step.swap_usdc > 0:
-                swap = selector("swap(uint256)") + f"{step.swap_usdc:064x}"
-                swap_tx = client.send_transaction(deployment.lp_pool, swap)
-                wait_for_receipt(client, swap_tx)
+                if step.swap_usdc > 0:
+                    swap = selector("swap(uint256)") + f"{step.swap_usdc:064x}"
+                    swap_tx = send_once(client, deployment.lp_pool, swap)
 
-            rate_tx = ""
-            if step.rate_bps != current_rate:
-                set_rate = selector("setRate(uint256)") + f"{step.rate_bps:064x}"
-                rate_tx = client.send_transaction(deployment.lending_pool, set_rate)
-                wait_for_receipt(client, rate_tx)
-                current_rate = step.rate_bps
+                if step.rate_bps != current_rate:
+                    set_rate = selector("setRate(uint256)") + f"{step.rate_bps:064x}"
+                    rate_tx = send_once(client, deployment.lending_pool, set_rate)
+                    current_rate = step.rate_bps
+            except ChainError as exc:
+                if price_tx:
+                    # this bar landed in part; record exactly what landed
+                    results.append(
+                        {
+                            "index": index,
+                            "timestamp": step.timestamp,
+                            "priceE18": step.price_e18,
+                            "swapUsdc": step.swap_usdc if swap_tx else 0,
+                            "rateBps": step.rate_bps,
+                            "setPriceTx": price_tx,
+                            "swapTx": swap_tx,
+                            "setRateTx": rate_tx,
+                            "partial": True,
+                        }
+                    )
+                raise ReplayInterrupted(results, exc) from exc
         else:
             price_tx = swap_tx = rate_tx = "dry-run"
 
@@ -421,7 +512,13 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     started_at = int(time.time())
-    records = run_replay(deployment, steps, pace_sec=args.pace, dry_run=args.dry_run)
+    interrupted: ReplayInterrupted | None = None
+    try:
+        records = run_replay(deployment, steps, pace_sec=args.pace, dry_run=args.dry_run)
+    except ReplayInterrupted as exc:
+        interrupted = exc
+        records = exc.results
+        print(f"replay interrupted after {len(records)} bars: {exc.cause}", flush=True)
     out = args.out or (
         Path(__file__).resolve().parents[1] / "ledger" / f"replay-{started_at}.json"
     )
@@ -436,6 +533,8 @@ def main(argv: list[str] | None = None) -> int:
         "paceSec": args.pace,
         "fees": args.fees,
         "realFeeAprBps": [round(bar_fee_apr_bps(bar), 1) for bar in slice_bars],
+        "completedBars": len(records),
+        "interrupted": str(interrupted.cause) if interrupted else "",
         "steps": records,
     }
     out.write_text(json.dumps(log, indent=2) + "\n")
@@ -444,7 +543,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.record and not args.dry_run and records:
         record = record_scenario(log, out, records)
         print(f"recorded scenario {record['id']}", flush=True)
-    return 0
+    return 1 if interrupted else 0
 
 
 def record_scenario(log: dict, out: Path, records: list[dict]) -> dict:
@@ -464,14 +563,14 @@ def record_scenario(log: dict, out: Path, records: list[dict]) -> dict:
             "kind": "history_replay",
             "shockBps": 0,
             "amountUsd": int(sum(r["swapUsdc"] for r in records) / 1e18),
-            "bars": log["bars"],
+            "bars": len(records),
             "paceSec": log["paceSec"],
             "slice": log["slice"],
             "log": str(out.relative_to(root)) if out.is_relative_to(root) else str(out),
             "base": {"txHash": first["setPriceTx"], "blockNumber": None},
             "reactions": [],
             "note": (
-                f"Replayed {log['bars']} real Base mainnet ETH/USDC bars ({from_iso} to "
+                f"Replayed {len(records)} of {log['bars']} real Base mainnet ETH/USDC bars ({from_iso} to "
                 f"{to_iso} UTC) into the mock pool, one bar every {log['paceSec']:.0f} s, "
                 f"{swaps} swaps sized to each bar's real fee yield. The price path and fee "
                 "yield are real history, time-compressed; the market is the mock pool."
