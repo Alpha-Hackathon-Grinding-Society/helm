@@ -1,8 +1,8 @@
 # Helm — build status
 
-Last updated: **2026-12-03 06:20 UTC** (final pass: dashboard redeployed from a clean
-clone of `23e1758`; fresh-clone gate fix at `9311f06`; LLM fallback diagnosed; the host
-suspend that broke the 24 h interval recorded below).
+Last updated: **2026-12-03 09:40 UTC** (replay moved funds in and out on chain, cycles 412
+and 419; `/policy` links one real transaction per rule; agent restart for the LLM back-off
+fix waits for 10:04:29 UTC).
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -13,7 +13,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | | |
 | --- | --- |
 | Code revision | `05560d3` plus this STATUS commit. The running agent (PID 461) still runs the code it loaded on 2 Dec; `18dd35d`, `1fe58fd` and `05560d3` load at the next restart |
-| Tests | **56 Foundry**, **143 Python**, **37 dashboard** at `05560d3`; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
+| Tests | **56 Foundry**, **147 Python**, **39 dashboard** at the rule-links commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
 | Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 06:11 UTC) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
@@ -53,6 +53,10 @@ Usefulness, Craft (1–5 each, equal weight).
 | 25 | DNS fallback: agent and replay reuse the last good address when the host resolver flaps (20 DNS vs 6 TLS errors since the 10:04 start) | done (loads at restart) | `05560d3` | 3 tests; 143 Python tests |
 | 26 | Agent restarted at 2026-12-03 07:14:00 UTC with the owner's approval (the 24 h mark was already broken), loading `18dd35d`, `1fe58fd`, `05560d3` | done | `a5113af` | log: `cycles [207]: verdict older than the Lasna lookback; left unreconciled` immediately, no backlog walk. Cycles 413–416 then expired because the **host suspended for about 84 min** (wall clock +11,565 s, kernel uptime +6,529 s, around 07:16–08:40 UTC), not because of the restart; cycle 417 was answered at 08:32 |
 | 27 | lREACT: enforcer funded with the deployer's 0.5 lREACT (`0x59b7994843b7e9db06efd3b44902abdacbe23ee2f2d764b323c4c791e364549c`), reserve 294 → 330 calls; JUDGES links and cron-downshift wording fixed | done | `439bcb9` | more runway needs Base Sepolia ETH from the owner |
+| 28 | Base Sepolia ETH from the owner bought 15 lREACT (`0xffc4474d…4b54c`); enforcer funded 14.9 (`0xc367d147…578e`), reserve **1,456 calls**, debt 0. Kite allowance raised by the owner to $0.60/week; a new allowance-bound session created | done | `11228da` | `11228da` caps the spent-allowance back-off at 30 min so a top-up is seen; loads at the next restart |
+| 29 | Replay full loop: cycle 412 into LP (clamped 9118 → 4000), 417–418 held, **cycle 419 vetoed and moved the vault back to 0%** (Lasna `0x598c28d6…57cd`, Base `0x3e7b6657…fc3d`); all linked in `history_replay-1` | done | `56b94d2` | |
+| 30 | `/try` decision: the deployed contracts expose **no view that runs the clamp** (`_onProposal` is internal, `react()` is `onlySystem`, Lasna RPC rejects `eth_simulateV1`). The frontend port written before that decision is **stashed, not committed** (`stash@{0}`), kept only as a cross-check | done | — | option 1 (run the deployed bytecode in an in-process EVM) is next, 4 h limit |
+| 31 | `/policy` "where each rule fired": one real transaction per rule — clamp (cycle 7), measured veto (307), STALE refusal (19), forced exit (8, labelled shock) — from `dashboard/src/lib/rules-fired.json`; the live gate's receipts check now re-reads all 6 (status, block, event topic from the right contract) | done | this commit | verified live 2026-12-03 09:3x UTC: 6/6 |
 
 ### Step 13–14, in detail
 

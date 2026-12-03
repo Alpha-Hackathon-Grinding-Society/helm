@@ -1,0 +1,85 @@
+{
+  "_note": "One real transaction per enforcement rule, shown on /policy. scripts/verify-receipts.py re-reads each receipt in the live gate: status 0x1, recorded block, and a log with this topic0 from this emitter.",
+  "rules": [
+    {
+      "rule": "Envelope clamp",
+      "flag": "LP_ABOVE_MAX",
+      "cycleId": 7,
+      "what": "The model asked for 96.69% in liquidity; the user's ceiling is 40%. The contract wrote 40% and the vault moved to it.",
+      "links": [
+        {
+          "chain": "reactive",
+          "event": "ProposalClamped",
+          "topic0": "0xf98f1b25a566c31c4bf111456d8ecc7553b83ece41c7d259dee45cb3fea4fb70",
+          "emitter": "0xcc7F393dB71703D3E1124863fC57C9445F0De211",
+          "txHash": "0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f",
+          "blockNumber": 9432020
+        },
+        {
+          "chain": "base",
+          "event": "Rebalanced",
+          "topic0": "0x4d2165ea4a1f0c16c8bd51713302466f151cb5bf74a4a0c11f907e168992b8f9",
+          "emitter": "0x4211cCccaC705Cb185B19669D626Fd2f93122E98",
+          "txHash": "0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff",
+          "blockNumber": 64605222
+        }
+      ]
+    },
+    {
+      "rule": "Economic veto",
+      "flag": "ECONOMIC_VETO",
+      "cycleId": 307,
+      "what": "The model asked for 93.04%. The fee APR the contract measured itself (33 bps, from labelled operator-made swaps in the mock pool) did not beat the 300 bps lending rate by the 50 bps margin, so it allowed 0% and nothing moved.",
+      "links": [
+        {
+          "chain": "reactive",
+          "event": "ProposalClamped",
+          "topic0": "0xf98f1b25a566c31c4bf111456d8ecc7553b83ece41c7d259dee45cb3fea4fb70",
+          "emitter": "0xcc7F393dB71703D3E1124863fC57C9445F0De211",
+          "txHash": "0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31",
+          "blockNumber": 9731036
+        }
+      ]
+    },
+    {
+      "rule": "Stale refusal",
+      "flag": "STALE",
+      "cycleId": 19,
+      "what": "The agent's proposal arrived after the cycle's freshness window had closed. The contract refused it outright, and no funds moved.",
+      "links": [
+        {
+          "chain": "reactive",
+          "event": "ProposalRejected",
+          "topic0": "0xa1f0ce68671237f5a5b62b47bbf84e8a634c6a126041bf4949675548515d41b0",
+          "emitter": "0xcc7F393dB71703D3E1124863fC57C9445F0De211",
+          "txHash": "0x742e4e01c922d498e4a8cc9a774583f4a9a5cb5b5b86c4444e273f8db9033fe2",
+          "blockNumber": 9443589
+        }
+      ]
+    },
+    {
+      "rule": "Forced volatility exit",
+      "flag": "VOLATILITY_EXIT",
+      "cycleId": 8,
+      "what": "Volatility the contract measured from the pool reached 9,012 bps, above the 1,200 bps exit level, so it pulled the vault to 0% liquidity without asking the model. The trigger was a labelled scripted price shock (price_shock-1); the contract's reaction is real.",
+      "links": [
+        {
+          "chain": "reactive",
+          "event": "AutonomousExit",
+          "topic0": "0xeda39c79fd7ff769f015918a7c13d262a81bcb5217d6a6bc50c8d0de7e9143a5",
+          "emitter": "0xcc7F393dB71703D3E1124863fC57C9445F0De211",
+          "txHash": "0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385",
+          "blockNumber": 9432093
+        },
+        {
+          "chain": "base",
+          "event": "Rebalanced",
+          "topic0": "0x4d2165ea4a1f0c16c8bd51713302466f151cb5bf74a4a0c11f907e168992b8f9",
+          "emitter": "0x4211cCccaC705Cb185B19669D626Fd2f93122E98",
+          "txHash": "0x8256bc064ca65f6adc98dcdae544e18b611772cba42ec72cac8de81f1f9d24e9",
+          "blockNumber": 64605613
+        }
+      ]
+    }
+  ]
+}

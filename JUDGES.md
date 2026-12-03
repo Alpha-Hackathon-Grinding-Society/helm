@@ -48,8 +48,8 @@ The test suites are three commands:
 
 ```bash
 cd contracts && forge test          # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 144 tests
-cd dashboard && npm test                        # 37 tests
+cd agent && .venv/bin/python -m pytest tests   # 147 tests
+cd dashboard && npm test                        # 39 tests
 ```
 
 ## The ten-minute path
@@ -81,7 +81,7 @@ cd dashboard && npm test                        # 37 tests
 | **Execution** | Two chains, one `cycleId`. Every cycle Helm has opened is in the evidence table, with the full ones complete end to end and the expired ones explained. Every hash is re-readable on the explorers. The live counts are generated in `docs/CLAIMS.md`. | `docs/EVIDENCE.md`, `/proof.json`, `scripts/verify-deployment.sh` |
 | **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on a fee edge it measured itself, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. The measured veto fired on chain eight times: cycles 307 and 308 emitted `ProposalClamped` with the `ECONOMIC_VETO` bit after 22 fee samples measured 33 and 12 bps against 300 bps of lending, and every cycle from 317 to 322 measured 1 bps; volatility was 412 bps — under the exit. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration`, `docs/CLAIMS.md` |
 | **Usefulness** | "Best rate now" is wrong an hour later. The backtest compares Helm with the best-rate baseline on 23.5 days of real Base mainnet swaps: Helm −4.96%, best rate now −25.66%. Helm loses to all-lending by 5.15 points and that is published too. | `README.md` §Backtest, `docs/BENCHMARK.md`, `agent/models/metrics.json` |
-| **Craft** | 56 Foundry, 144 Python, 37 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
+| **Craft** | 56 Foundry, 147 Python, 39 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
 
 ## What it costs to run
 

@@ -1,6 +1,7 @@
 import { loadDeployment } from "@/lib/deployment";
 import { readChainStateWithTimeout } from "@/lib/chain";
-import { AddressLink, Badge, Panel, StatusDot, bpsPct } from "@/components/bits";
+import { AddressLink, Badge, Panel, StatusDot, TxLink, bpsPct } from "@/components/bits";
+import rulesFired from "@/lib/rules-fired.json";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -77,6 +78,54 @@ export default async function PolicyPage() {
             <p className="small dim">{layer.body}</p>
           </Panel>
         ))}
+      </section>
+
+      <section className="section">
+        <Panel title="Where each rule fired on chain" eyebrow="one real transaction per rule" flush>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>rule</th>
+                  <th>cycle</th>
+                  <th>what happened</th>
+                  <th>transactions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rulesFired.rules.map((rule) => (
+                  <tr key={rule.flag}>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <div>{rule.rule}</div>
+                      <code className="tiny">{rule.flag}</code>
+                    </td>
+                    <td className="num">{rule.cycleId}</td>
+                    <td className="small dim">{rule.what}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {rule.links.map((link) => (
+                        <div key={link.txHash} className="small">
+                          <span className="faint">
+                            {link.chain === "reactive" ? "Lasna" : "Base Sepolia"} · {link.event}
+                          </span>{" "}
+                          <TxLink
+                            href=""
+                            hash={link.txHash}
+                            explorer={link.chain === "reactive" ? deployment.reactive.explorer : deployment.explorer}
+                          />
+                        </div>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="tiny faint" style={{ padding: "var(--space-3) var(--space-4)" }}>
+            The live gate (<code>scripts/verify-receipts.py</code>) re-reads every receipt here:
+            mined successfully, at the recorded block, with this event emitted by the enforcer or
+            the vault.
+          </p>
+        </Panel>
       </section>
 
       <section className="section grid grid-2">

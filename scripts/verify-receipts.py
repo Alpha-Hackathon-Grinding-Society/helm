@@ -10,7 +10,12 @@ transaction receipt over JSON-RPC, and checks two things:
 * the transaction succeeded (`status == 0x1`); and
 * it was mined in the block the chain record says it was.
 
-Exit 0 when every full cycle has a confirmed receipt. Exit 1 with the offending cycle
+It then re-reads every transaction the /policy page links as "where each rule fired"
+(`dashboard/src/lib/rules-fired.json`): status 0x1, the recorded block, and a log with
+the named event's topic0 emitted by the named contract. A link on the page is therefore
+a receipt the gate has confirmed, not a hash someone typed.
+
+Exit 0 when every full cycle has a confirmed receipt and every rule link confirms. Exit 1 with the offending cycle
 ids otherwise. The script reads the RPC URLs from the deployment record, so it checks
 the same chains the rest of the repo names.
 
@@ -28,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPLOYMENT = ROOT / "deployments" / "base-sepolia.json"
+RULE_LINKS = ROOT / "dashboard" / "src" / "lib" / "rules-fired.json"
 
 # The event that closes a cycle, and the chain that emits it. The first key present on
 # the row is the decisive one. A full cycle always has at least one of them; `evaluated`
@@ -58,6 +64,34 @@ def rpc_call(url: str, method: str, params: list, attempts: int = 4) -> dict:
             if attempt + 1 < attempts:
                 time.sleep(1.5 * (attempt + 1))
     raise RuntimeError(f"{method} failed after {attempts} attempts: {last}")
+
+
+def check_rule_links(rpc: dict[str, str]) -> list[str]:
+    """Every transaction /policy links must be mined, at its block, with its event."""
+    failures: list[str] = []
+    for rule in json.loads(RULE_LINKS.read_text())["rules"]:
+        for link in rule["links"]:
+            label = f"rule link {rule['flag']} cycle {rule['cycleId']} ({link['event']})"
+            try:
+                receipt = rpc_call(rpc[link["chain"]], "eth_getTransactionReceipt", [link["txHash"]])
+            except RuntimeError as error:
+                failures.append(f"{label}: {error}")
+                continue
+            if receipt is None or receipt.get("status") != "0x1":
+                failures.append(f"{label}: {link['txHash']} not mined successfully on {link['chain']}")
+                continue
+            if int(receipt["blockNumber"], 16) != int(link["blockNumber"]):
+                failures.append(f"{label}: mined at {int(receipt['blockNumber'], 16)}, page says {link['blockNumber']}")
+                continue
+            emitted = any(
+                log["address"].lower() == link["emitter"].lower()
+                and log["topics"]
+                and log["topics"][0].lower() == link["topic0"].lower()
+                for log in receipt.get("logs", [])
+            )
+            if not emitted:
+                failures.append(f"{label}: no {link['event']} log from {link['emitter']} in {link['txHash']}")
+    return failures
 
 
 def main() -> int:
@@ -109,12 +143,19 @@ def main() -> int:
             continue
         checked += 1
 
+    rule_failures = check_rule_links(rpc)
+    links = sum(len(rule["links"]) for rule in json.loads(RULE_LINKS.read_text())["rules"])
+    failures.extend(rule_failures)
+
     if failures:
         print(f"{checked}/{len(full)} decisive receipts confirmed", file=sys.stderr)
         for failure in failures:
             print(f"  {failure}", file=sys.stderr)
         return 1
-    print(f"{checked}/{len(full)} full cycles: decisive receipt confirmed, status 0x1, block matches")
+    print(
+        f"{checked}/{len(full)} full cycles: decisive receipt confirmed, status 0x1, block matches; "
+        f"{links}/{links} rule links on /policy confirmed with their event"
+    )
     return 0
 
 
