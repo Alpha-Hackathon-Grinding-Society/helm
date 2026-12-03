@@ -8,13 +8,75 @@
 The fields below are the text to paste into the submission form.
 The two fields marked below must not be submitted in that state.
 
+## Form checklist (DoraHacks, Reactive Omni Buildathon)
+
+One track per build; repository link and video link are both enforced by the form.
+Answers to the additional questions cannot be edited after the first submit.
+
+| Field | Value | Source |
+| --- | --- | --- |
+| Track | **Reactive Meets AI** | the model's proposal is what the reactive contract judges every cycle |
+| Repository (public) | https://github.com/Alpha-Hackathon-Grinding-Society/helm | `git remote -v` |
+| Revision | the public `main` commit at submission time | `git rev-parse HEAD` after the last push |
+| Demo video (< 3 min) | https://helm-dashboard-six.vercel.app/helm-demo.mp4 | served by the dashboard deployment; hash in "Demo video URL" below |
+| Live app | https://helm-dashboard-six.vercel.app | unauthenticated `curl` returns 200 |
+| Machine-readable proof | https://helm-dashboard-six.vercel.app/proof.json | same deployment |
+| Builder profile URL | owner to supply | DoraHacks account |
+| Q1 contract addresses | answer below | `deployments/base-sepolia.json`, checked by `scripts/verify-deployment.sh` |
+| Q2 full-loop tx hashes | answer below | `agent/ledger/chain-events.jsonl`, receipts re-read by the gate |
+| Q3 latency (Every Second Counts only) | leave blank: Helm is not entered in that track | — |
+| Q4–Q6 | answers below; Q4 and Q6 are the owner's to confirm | — |
+
+## Additional question answers (paste-ready)
+
+### Q1. Deployed contract addresses, and which network (Reactive mainnet or Lasna)?
+
+Reactive Lasna testnet (chain ID 5318007): HelmReactive, the enforcer, at 0xcc7F393dB71703D3E1124863fC57C9445F0De211 (https://lasna.reactscan.net/address/0xcc7F393dB71703D3E1124863fC57C9445F0De211). It subscribes to a Lasna cron topic and to eight event types on Base Sepolia (pool swaps and fee tier, the lending rate, and the vault's proposal, limits, pause, agent and position events).
+
+Base Sepolia (chain ID 84532), the destination: HelmVault 0x4211cCccaC705Cb185B19669D626Fd2f93122E98; mock USD token 0x741C2e0bF2C2B995e30Fe0DC9bDa95894a1922A4; mock ETH/USD liquidity pool 0x18191E5e0Ec17F02cAb661B988Ca18B87423A832; mock lending pool 0x7567278Bdd40d967991e02464409407c1E8E2caf. The vault accepts callbacks only through the Reactive callback proxy 0x476F44b11F5C942c58f4c8E3d0300E5710743585 with the enforcer's address injected.
+
+No mainnet deployment. `bash scripts/verify-deployment.sh` re-checks every address, the wiring and the deployed bytecode against the committed build.
+
+### Q2. Transaction hashes showing the full loop, from origin event to callback.
+
+Cycle 7, the full loop ending in funds moving (model asked 9,669 bps of liquidity, the contract allowed the user's 4,000 bps maximum):
+1. Lasna cron → enforcer opens the cycle: 0xf8548d12fa49e91c15056bac9ddf7d582eeab736246379e4fca2f02ee7376f68
+2. Callback to Base Sepolia, vault asks the agent (DecisionRequested): 0x0fc56e632164a1d7941c179e3d33d4ed16e07037a29cee4b0aebb60b62d4481c
+3. Origin event on Base Sepolia, the model's proposal (ProposalPosted): 0xd86e97d01c716e33d2f193779cc7e2324f659f3fae81f40448aba21a0e5a468c
+4. Reactive transaction on Lasna, the enforcer judges and clamps it (ProposalClamped 9669 → 4000): 0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f
+5. Callback on Base Sepolia, the vault moves the funds (Rebalanced): 0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff
+
+The contract also acts without the model. Autonomous exit after a labelled scripted 18,000 bps shock: Lasna 0x4111d6ae5548e17a4198c4df4a4f339f8c46053d1cfd53f799f36a22df3b4385 → Base 0x8256bc064ca65f6adc98dcdae544e18b611772cba42ec72cac8de81f1f9d24e9.
+
+A refusal: cycle 19's proposal arrived after the 600 s freshness window, refused as STALE on Lasna: 0x742e4e01c922d498e4a8cc9a774583f4a9a5cb5b5b86c4444e273f8db9033fe2.
+
+A measured economic veto: cycle 307, fee APR measured on chain at 33 bps against 300 bps lending, 9,304 bps clamped to zero: 0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31.
+
+Every hash for every cycle is in docs/EVIDENCE.md, and the gate re-reads one decisive receipt per full cycle.
+
+### Q3. For Every Second Counts: what full-loop latency did you measure, and how?
+
+Leave blank (Helm is entered in Reactive Meets AI).
+
+### Q4. Was this your first time building with Reactive? Your first smart contract?
+
+Owner to confirm before pasting. Draft: "First time building with Reactive. Not my first smart contract."
+
+### Q5. What was the hardest part of building with Reactive?
+
+Treating lREACT as fuel rather than a balance. The network charges each react() call after it runs, so a reactive contract can run dry or fall into debt, and then it simply stops being called: no revert, no error, just a loop that goes quiet. It was the most surprising operational fact in the build, so the enforcer settles its debt before handling any log, keeps a reserve floor, exposes how many calls it has left, and the deployment gate fails if the reserve is low or the contract owes the network anything. The second hard part was making a cross-chain loop honest about time: the proposal and the verdict live on two chains with clocks about a second apart, a cycle can be answered late, and an off-chain agent can miss a cycle entirely. So the enforcer checks freshness and cycle identity itself, refuses stale or mismatched proposals, and stays safe with no agent at all; when the agent was down for a week on v1, the contract kept opening cycles and moved nothing.
+
+### Q6. How did you hear about the buildathon?
+
+Owner to answer.
+
 ## Project name
 
 Helm
 
 ## One-line claim (vision)
 
-Helm keeps your stablecoins earning under limits you set once: a neural network proposes the split every cycle, and a reactive contract clamps every proposal to your limits on-chain.
+Helm keeps your stablecoins earning under limits you set once: a neural network proposes the split every cycle, and a reactive contract checks every proposal against your limits on-chain, clamping, refusing or vetoing it before any funds move.
 
 ## Description
 

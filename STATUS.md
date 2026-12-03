@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: **2026-12-03 07:20 UTC** (final pass: dashboard redeployed from a clean
+Last updated: **2026-12-03 06:20 UTC** (final pass: dashboard redeployed from a clean
 clone of `23e1758`; fresh-clone gate fix at `9311f06`; LLM fallback diagnosed; the host
 suspend that broke the 24 h interval recorded below).
 
@@ -12,9 +12,9 @@ Usefulness, Craft (1–5 each, equal weight).
 
 | | |
 | --- | --- |
-| Code revision | `9311f06` (fresh-clone preflight and Node 24 pin) plus this STATUS commit |
-| Tests | **56 Foundry**, **122 Python**, **36 dashboard**; all three re-run in a fresh clone of `9311f06` on 2026-12-03 |
-| Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 ~07:05 UTC) |
+| Code revision | `05560d3` plus this STATUS commit. The running agent (PID 461) still runs the code it loaded on 2 Dec; `18dd35d`, `1fe58fd` and `05560d3` load at the next restart |
+| Tests | **56 Foundry**, **143 Python**, **37 dashboard** at `05560d3`; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
+| Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 06:11 UTC) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
 | Video | `docs/helm-demo.mp4`, **128.28 s**, 1280×720 H.264, 1,793,879 bytes, sha256 `88ea643b…cc64`, live and hash-matched; the recorder's caption is corrected at `bb053c6`, but this take is not yet re-recorded |
@@ -47,6 +47,10 @@ Usefulness, Craft (1–5 each, equal weight).
 | 19 | Home page "answered" ratio from one source: 73 of 322 in the committed record, not 73 over the live cycle id; redeploy the dashboard | done | `ac454c0`, `23e1758` | 56 Foundry / 120 Python / 36 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
 | 20 | Final list item 1: production deploy from a clean clone of `23e1758` (the 2 Dec refusal was Vercel's free-plan daily cap) | done | — | `dpl_75tq6tGu7Yuvp1NhA79yhd3n6Nqn` Ready 2026-12-03 05:29 UTC; unauthenticated `curl` of `/` shows "73 of 322", `/proof.json` 200 |
 | 21 | Final list item 2: fresh-clone path. Gate preflight exits 2 and names missing `agent/.venv`, `contracts/out` or `cast`; Node 24 in `.nvmrc`, `engines`, CI; setup table in README and JUDGES | done | `9311f06` | fresh clone: preflight printed the three missing items and exit 2; after the README steps, gate **31/31 exit 0**, 56/122/36 tests pass |
+| 22 | Item 5 diagnosis and fix: a spent Kite Passport allowance was logged as `exit 6`; the agent now records `allowance spent … resets 2026-12-07T03:13:22Z`, stops calling until the reset, and passes `--no-interactive` | done (loads at restart) | `18dd35d` | 5 tests with a fake `kpass`; they fail on the parent |
+| 23 | Item 3 code (startup walk-back): entries opened before the Lasna lookback no longer rewind the cursor; freshness limit cached 5 min | done (loads at restart) | `1fe58fd` | 2 of 3 new tests fail on the parent |
+| 24 | Item 4 (usefulness): replay drives the mock pool with a real calm-to-busy window, per-bar real fee yield, idempotent sends, recorded as `history_replay` with linked reactions on every surface | code done; live run in progress | `4ca5959`, `4f3f24c` | 140 Python / 37 dashboard tests at the time; first live attempt died on a TLS timeout before its first `setPrice` (only the token approve landed) |
+| 25 | DNS fallback: agent and replay reuse the last good address when the host resolver flaps (20 DNS vs 6 TLS errors since the 10:04 start) | done (loads at restart) | `05560d3` | 3 tests; 143 Python tests |
 
 ### Step 13–14, in detail
 
