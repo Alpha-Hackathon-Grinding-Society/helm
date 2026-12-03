@@ -1,8 +1,8 @@
 # Helm — build status
 
-Last updated: **2026-12-02 11:07 UTC** (judge #5's repository fixes committed and pushed
-as `bb053c6` and `230d445`; dashboard redeploy, video re-record, the 24 h continuous mark
-and submission remain).
+Last updated: **2026-12-03 07:20 UTC** (final pass: dashboard redeployed from a clean
+clone of `23e1758`; fresh-clone gate fix at `9311f06`; LLM fallback diagnosed; the host
+suspend that broke the 24 h interval recorded below).
 
 Deadline: **2026-12-05 20:00 UTC / 21:00 WAT**. Planned submission: **2026-12-04**.
 Event: Reactive Omni Buildathon, "Reactive Meets AI". Judged on Execution, Integration,
@@ -12,9 +12,9 @@ Usefulness, Craft (1–5 each, equal weight).
 
 | | |
 | --- | --- |
-| Code revision | `230d445` (includes judge #5 fixes at `bb053c6` and the history-sync deadline at `e8edb37`) plus this STATUS commit |
-| Tests | **56 Foundry**, **120 Python**, **36 dashboard**; `tsc --noEmit` clean; clean-clone Python **120 passed** after `forge build` and `uv sync --extra dev` |
-| Live gate | `bash scripts/verify-deployment.sh` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-02 10:48 UTC, against this change set) |
+| Code revision | `9311f06` (fresh-clone preflight and Node 24 pin) plus this STATUS commit |
+| Tests | **56 Foundry**, **122 Python**, **36 dashboard**; all three re-run in a fresh clone of `9311f06` on 2026-12-03 |
+| Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 ~07:05 UTC) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
 | Video | `docs/helm-demo.mp4`, **128.28 s**, 1280×720 H.264, 1,793,879 bytes, sha256 `88ea643b…cc64`, live and hash-matched; the recorder's caption is corrected at `bb053c6`, but this take is not yet re-recorded |
@@ -44,7 +44,9 @@ Usefulness, Craft (1–5 each, equal weight).
 | 16 | Refresh evidence to 322 cycles and redeploy the dashboard | done | `d0288b8` | 322/73/69/14 on `/proof.json`; live video hash matches |
 | 17 | Fix judge #4's 11 defects; scope published counts to the chain snapshot; re-record the demo | done | `ac97f3c` | 33 dashboard tests at the time; cycle 19 shows `—` for enforced; 128.28 s video hash-matched; the claims guard passes |
 | 18 | Fix judge #5's repository defects: snapshot age, verdict transaction, count guard, recording caption | done | `bb053c6`, `230d445` | 56 Foundry / 120 Python / 33 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
-| 19 | Home page "answered" ratio from one source: 73 of 322 in the committed record, not 73 over the live cycle id; redeploy the dashboard | done | this commit | 56 Foundry / 120 Python / 36 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
+| 19 | Home page "answered" ratio from one source: 73 of 322 in the committed record, not 73 over the live cycle id; redeploy the dashboard | done | `ac454c0`, `23e1758` | 56 Foundry / 120 Python / 36 dashboard; `tsc` clean; claims guard passes; gate 31/31 with 73/73 receipts |
+| 20 | Final list item 1: production deploy from a clean clone of `23e1758` (the 2 Dec refusal was Vercel's free-plan daily cap) | done | — | `dpl_75tq6tGu7Yuvp1NhA79yhd3n6Nqn` Ready 2026-12-03 05:29 UTC; unauthenticated `curl` of `/` shows "73 of 322", `/proof.json` 200 |
+| 21 | Final list item 2: fresh-clone path. Gate preflight exits 2 and names missing `agent/.venv`, `contracts/out` or `cast`; Node 24 in `.nvmrc`, `engines`, CI; setup table in README and JUDGES | done | `9311f06` | fresh clone: preflight printed the three missing items and exit 2; after the README steps, gate **31/31 exit 0**, 56/122/36 tests pass |
 
 ### Step 13–14, in detail
 
@@ -146,6 +148,21 @@ Usefulness, Craft (1–5 each, equal weight).
   `2026-12-02 03:56:27 UTC`). The served file's hash matches the committed file.
 - **The gate was re-run after the final deploy: 31/31 checks, 73/73 receipts** re-read
   from the chains with status `0x1` at the recorded block.
+
+## 3 December findings
+
+- **The 24 h continuous mark did not happen.** The process (PID 461) was never restarted,
+  but the host was suspended: the kernel's monotonic uptime is 6.1 h against 20 h of wall
+  time, and the ledger has no answers between cycle **352** (proposed 2026-12-02 12:56:46
+  UTC) and cycle **397** (opened 2026-12-03 02:30:46 UTC). Cycles 353–396 expired
+  unanswered. Do not claim 24 h continuous operation; report cycles answered.
+- **Why the LLM explanations stopped (item 5).** Not a code defect: the Kite Passport
+  account allowance is **$0.10 per week**, each explanation costs **$0.007307**, and the
+  week starting 2026-11-30 03:13 UTC was spent by cycle 195. `kpass` then refuses with exit
+  6, which the agent recorded only as `exit 6`. The allowance resets **2026-12-07 03:13
+  UTC**, after the deadline. One diagnostic call on 3 Dec cost $0.002 (Base tx
+  `0xcecbee20f173f97ce120b94cfd82755294a250b7c8cc932aaaf3dbe32220ca03`).
+- **Disk:** `/tmp` is a 1.9 GB tmpfs, so fresh clones go under `~/.cache/helm-fresh`.
 
 ## The live record
 
