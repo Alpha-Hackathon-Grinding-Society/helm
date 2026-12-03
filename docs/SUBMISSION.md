@@ -135,7 +135,18 @@ The vault records the resulting position and the cycle is complete.
 Anthropic's language model is used only to write the plain-English explanation of a cycle.
 It receives the facts already decided by the model and contract and never chooses an allocation amount.
 If that paid explanation service is unavailable, Helm still answers the cycle with a deterministic explanation.
-In the agent's ledger at 10:40 UTC on 3 December, 14 of 122 answered cycles had an explanation from the language model and the rest from the deterministic template: the paid endpoint's $0.10 weekly allowance ran out after cycle 195, and the agent kept answering every cycle with the template, as designed. The allowance was raised on 3 December and the language model resumed at cycle 420. Each cycle card on the dashboard says which source wrote it.
+In the committed evidence snapshot, 14 of 121 answered cycles had an explanation from the language model; the rest used the deterministic template, because the paid endpoint's weekly allowance ran out after cycle 195 and was raised again on 3 December. Each cycle card on the dashboard says which source wrote it.
+
+The enforcer also grades every forecast on chain (`ForecastGraded`; 141 forecasts graded on chain in the committed snapshot).
+That on-chain running error compares an annualised forecast for the real Base mainnet pool with a per-step measure on the scripted Base Sepolia pool, so it is not a skill measure.
+`scripts/grade-forecasts.py` re-grades the 139 cycles on the forecast's own scale, against the next hour of the real pool, beside two baselines (mean absolute error, basis points):
+
+| Forecast | Model | Last value | EWMA (λ 0.94) |
+| --- | --- | --- | --- |
+| Next-hour volatility, annualised | **5993.0** | 7538.5 | 7546.3 |
+| Next-hour fee yield, annualised | **2112.3** | 2645.7 | 2957.6 |
+
+The model beats both baselines on both forecasts; the absolute errors are large because one hour is a noisy target for every forecaster.
 
 #### The Reactive integration
 
@@ -167,7 +178,7 @@ The previous deployment is kept as history, labelled v1 everywhere and never use
 (v1) 634 of those cycles were written off unanswered, and the longest run was 586 consecutive cycles (182–767, 17–24 Nov 2026) — the week the agent process was down.
 During that week the enforcer kept opening cycles and closed each one with no proposal and no funds moved: the contract stayed safe without the AI, which is the point of the design.
 
-The generated claims registry records 56 passing Foundry tests, 159 passing Python tests and 56 passing dashboard tests.
+The generated claims registry records 56 passing Foundry tests, 163 passing Python tests and 56 passing dashboard tests.
 The live deployment verifier is `bash scripts/verify-deployment.sh`; it checks the addresses, wiring, envelope, deployed bytecode, callback funding, Reactive reserve and evidence record, re-reads a decisive receipt for every full cycle from the chain, and exits non-zero if any check fails.
 
 #### The backtest, including where Helm loses

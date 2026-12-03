@@ -90,6 +90,7 @@ def main() -> int:
         "exits": registry_value(registry, "Autonomous exits (contract acted with no proposal)"),
         "unanswered": registry_value(registry, "Cycles written off unanswered"),
         "answered": registry_value(registry, "Cycles the agent answered and logged"),
+        "llm_explained": registry_value(registry, "Answered cycles explained by the language model"),
         "foundry": registry_value(registry, "Foundry tests passing"),
         "python": registry_value(registry, "Python tests passing"),
         "dashboard": registry_value(registry, "Dashboard tests passing"),
@@ -131,6 +132,8 @@ def main() -> int:
         (r"answered \*{0,2}(\d+) of (\d+)\*{0,2} cycles", {"1": "answered", "2": "answered_open"}),
         (r"(\d+) cycles written off unanswered", {"1": "unanswered"}),
         (r"(\d+) tests across three suites", {"1": "tests_total"}),
+        (r"(\d+) of (\d+) answered cycles (?:had|have|carry) an explanation from the language model",
+         {"1": "llm_explained", "2": "answered"}),
         # Short forms in tables: "56 Foundry, 147 Python, 43 dashboard tests", "**147 Python**".
         (r"\b(\d+)\*{0,2} Foundry\b(?! tests)", {"1": "foundry"}),
         (r"\b(\d+)\*{0,2} Python\b(?! tests)", {"1": "python"}),
@@ -219,6 +222,42 @@ def main() -> int:
                         f"{path.relative_to(ROOT)}:{number}: {token!r} on a {HISTORICAL_MARKER} line "
                         f"is not a value in deployments/v1-frozen.json"
                     )
+
+    # Forecast skill is the off-chain re-grade on the forecast's own scale
+    # (scripts/grade-forecasts.py), never the on-chain running error, whose scales differ.
+    grading = json.loads((ROOT / "docs" / "FORECAST-GRADING.json").read_text())
+    grading_counts = [
+        (r"(\d+) forecasts graded on chain", grading["gradedOnChain"]),
+        (r"(\d+) (?:forecasts )?re-graded", grading["gradedHere"]),
+        (r"re-grades? (?:the )?(\d+)", grading["gradedHere"]),
+    ]
+    grading_rows = [
+        (r"[Vv]olatility, annualised \| \*{0,2}([\d,.]+)\*{0,2} \| ([\d,.]+) \| ([\d,.]+)", grading["volMaeBps"]),
+        (r"[Ff]ee yield, annualised \| \*{0,2}([\d,.]+)\*{0,2} \| ([\d,.]+) \| ([\d,.]+)", grading["yieldMaeBps"]),
+    ]
+    for path in DOCS:
+        try:
+            lines = path.read_text().splitlines()
+        except FileNotFoundError:
+            continue
+        for number, line in enumerate(lines, 1):
+            for pattern, expected in grading_counts:
+                for match in re.finditer(pattern, line):
+                    checked += 1
+                    if int(match.group(1)) != expected:
+                        failures.append(
+                            f"{path.relative_to(ROOT)}:{number}: {match.group(0)!r} says {match.group(1)}, "
+                            f"docs/FORECAST-GRADING.json says {expected}"
+                        )
+            for pattern, expected in grading_rows:
+                for match in re.finditer(pattern, line):
+                    for group, name in zip((1, 2, 3), ("model", "last", "ewma")):
+                        checked += 1
+                        if abs(float(match.group(group).replace(",", "")) - expected[name]) > 0.05:
+                            failures.append(
+                                f"{path.relative_to(ROOT)}:{number}: {name} error {match.group(group)} "
+                                f"is not {expected[name]} in docs/FORECAST-GRADING.json"
+                            )
 
     # The live dashboard has one address, written once in the deployment record. A link to
     # any other *.vercel.app host is a link to a deployment that is no longer the entry.

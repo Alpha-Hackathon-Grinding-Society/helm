@@ -38,7 +38,7 @@ def registry(name: str) -> int:
 
 @pytest.fixture()
 def guard(tmp_path, monkeypatch):
-    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json"):
+    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json", "docs/FORECAST-GRADING.json"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / rel, tmp_path / rel)
     module = load_guard()
@@ -138,6 +138,20 @@ def test_a_link_to_a_retired_deployment_fails(guard, capsys):
     live = json.loads((REPO_ROOT / "deployments" / "base-sepolia.json").read_text())["dashboardUrl"]
     doc.write_text(f"| Live dashboard | <{live}> |\n")
     assert module.main() == 0
+
+
+def test_a_forecast_error_that_disagrees_with_the_regrade_fails(guard, capsys):
+    """Forecast skill is quoted only from the off-chain re-grade, and must match it."""
+    module, doc = guard
+    grading = json.loads((REPO_ROOT / "docs" / "FORECAST-GRADING.json").read_text())
+    v = grading["volMaeBps"]
+    doc.write_text(f"| Next-hour volatility, annualised | {v['model']:.1f} | {v['last']:.1f} | {v['ewma']:.1f} |\n")
+    assert module.main() == 0
+    doc.write_text(f"| Next-hour volatility, annualised | {v['model'] - 500:.1f} | {v['last']:.1f} | {v['ewma']:.1f} |\n")
+    assert module.main() == 1
+    assert "model error" in capsys.readouterr().err
+    doc.write_text(f"{grading['gradedOnChain'] + 1} forecasts graded on chain\n")
+    assert module.main() == 1
 
 
 def test_the_frozen_v1_file_is_derived_from_the_v1_record():

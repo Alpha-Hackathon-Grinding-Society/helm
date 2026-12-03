@@ -484,6 +484,11 @@ def main(argv: list[str] | None = None) -> int:
             f"(cycle {longest_run[0]['cycleId']}–{longest_run[-1]['cycleId']}) |"
         )
     add(f"| Cycles the agent answered and logged | **{len(ledger_rows)}** |")
+    llm_written = sum(
+        1 for row in ledger_rows
+        if isinstance(row.get("explanation"), dict) and row["explanation"].get("source") == "llm"
+    )
+    add(f"| Answered cycles explained by the language model | **{llm_written}** |")
     if proposal_times:
         add(f"| Open → proposal, median | **{proposal_times[len(proposal_times) // 2]} s** |")
         add(f"| Open → proposal, worst | **{max(proposal_times)} s** |")

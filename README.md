@@ -454,6 +454,26 @@ for every cycle. It has a machine-readable twin at
 The full design, down to the field shapes and the reason the Reactive network is the right
 tool for this job, is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
+### The contract grades every forecast
+
+The enforcer keeps the model's report card on chain. When a cycle opens, it grades the
+forecast posted for the previous cycle and emits `ForecastGraded`; the snapshot in
+[`docs/FORECAST-GRADING.md`](docs/FORECAST-GRADING.md) holds 141 forecasts graded on chain.
+The running error the contract keeps is **not** a skill measure: it compares the model's
+annualised forecast for the real Base mainnet pool with a per-step average of absolute
+returns on the scripted Base Sepolia pool, which is two scales and two markets. The contract
+is frozen, so `scripts/grade-forecasts.py` re-grades the 139 cycles whose next hour is known,
+each against the next hour of the real pool, on the forecast's own scale, beside two
+baselines that see only the same past bars. Mean absolute error in basis points, lower is better:
+
+| Forecast | Model | Last value | EWMA (λ 0.94) |
+| --- | --- | --- | --- |
+| Next-hour volatility, annualised | **5993.0** | 7538.5 | 7546.3 |
+| Next-hour fee yield, annualised | **2112.3** | 2645.7 | 2957.6 |
+
+The model beats both baselines on both forecasts. The errors are large in absolute terms
+because one hour of 15-minute bars is a noisy target for every forecaster, the baselines included.
+
 ### Why Reactive, and not a cron job on a normal chain
 
 Three things in this design need the Reactive network specifically:
@@ -511,9 +531,10 @@ small and it loses to doing nothing in a falling market, as the backtest says pl
 model is trained on real Base mainnet history; the live pool has no organic traders, so the
 flows the live run reacts to are scripted and are labelled as such in the scripted-scenarios
 section above — everything after the market event (triggers, proposals, checks, callbacks,
-rebalances, the exit) is live on testnet. The LLM explanation layer currently falls back to
-a deterministic template because the paid endpoint's weekly allowance is exhausted, and the
-ledger says which explanation it used.
+rebalances, the exit) is live on testnet. The LLM explanation layer is paid per call
+through Kite Passport; when a call fails or the allowance runs out, the agent writes a
+deterministic template instead, and the ledger records which source wrote each one. In the
+committed evidence snapshot, 14 of 121 answered cycles had an explanation from the language model.
 
 ---
 
@@ -568,7 +589,7 @@ status and block checked. It exits non-zero if any of that is untrue.
 
 ```bash
 cd contracts && forge test     # 56 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 159 tests — the model and the decoding
+cd agent && .venv/bin/python -m pytest tests   # 163 tests — the model and the decoding
 ```
 
 ### Run the backtest
