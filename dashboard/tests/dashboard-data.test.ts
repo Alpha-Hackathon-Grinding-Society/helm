@@ -279,7 +279,7 @@ test("a cycle decided on replayed history is labelled by its own linked transact
     reactions: [{ cycleId: 412, txHash: verdict, chain: "lasna" }],
   };
   assert.equal(scenarioForHash(verdict.toUpperCase().replace("0X", "0x"), [replay])?.id, replay.id);
-  assert.equal(scenarioLabel(replay), "replayed history, 24 real bars");
+  assert.equal(scenarioLabel(replay), "scripted replay of real history, 24 bars");
   const cycle: any = { cycleId: 412, evaluated: { txHash: verdict } };
   assert.equal(scenarioForChainCycle(cycle, [replay])?.kind, "history_replay");
   const other: any = { cycleId: 413, evaluated: { txHash: "0x" + "ee".repeat(32) } };

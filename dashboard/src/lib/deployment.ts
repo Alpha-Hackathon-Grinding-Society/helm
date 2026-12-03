@@ -515,7 +515,7 @@ export function scenarioLabel(scenario: Scenario): string {
     return `scripted refusal (cycle ${scenario.cycleId ?? "?"})`;
   }
   if (scenario.kind === "history_replay") {
-    return `replayed history, ${scenario.bars ?? "?"} real bars`;
+    return `scripted replay of real history, ${scenario.bars ?? "?"} bars`;
   }
   return "scripted";
 }
