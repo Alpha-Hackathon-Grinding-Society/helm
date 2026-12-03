@@ -541,7 +541,7 @@ status and block checked. It exits non-zero if any of that is untrue.
 
 ```bash
 cd contracts && forge test     # 56 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 122 tests — the model and the decoding
+cd agent && .venv/bin/python -m pytest tests   # 127 tests — the model and the decoding
 ```
 
 ### Run the backtest

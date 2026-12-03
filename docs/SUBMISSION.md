@@ -94,7 +94,7 @@ It ran on a 10-block cron cadence and recorded 807 cycles opened on chain, 171 o
 634 of those cycles were written off unanswered, and the longest run was 586 consecutive cycles (182–767, 17–24 Nov 2026) — the week the agent process was down.
 During that week the enforcer kept opening cycles and closed each one with no proposal and no funds moved: the contract stayed safe without the AI, which is the point of the design.
 
-The generated claims registry records 56 passing Foundry tests, 122 passing Python tests and 36 passing dashboard tests.
+The generated claims registry records 56 passing Foundry tests, 127 passing Python tests and 36 passing dashboard tests.
 The live deployment verifier is `bash scripts/verify-deployment.sh`; it checks the addresses, wiring, envelope, deployed bytecode, callback funding, Reactive reserve and evidence record, re-reads a decisive receipt for every full cycle from the chain, and exits non-zero if any check fails.
 
 #### The backtest, including where Helm loses

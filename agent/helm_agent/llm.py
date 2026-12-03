@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import time
 from dataclasses import dataclass
+from datetime import datetime
 
 DEFAULT_ENDPOINT = "https://blockrun.ai/api/v1/messages"
 DEFAULT_MODEL = "claude-sonnet-4-5"
@@ -68,6 +69,56 @@ class Explanation:
             "latencyMs": self.latency_ms,
             "error": self.error,
         }
+
+
+# When the account allowance is spent, every further call is refused until it resets. The
+# agent remembers the reset time and stops asking until then, rather than spending ~3 s per
+# cycle on a refusal (and, before `--no-interactive`, opening the owner's browser each time).
+_budget_blocked_until: float = 0.0
+_budget_blocked_reason: str = ""
+
+
+def _reset_budget_block() -> None:
+    """For tests: forget a remembered refusal."""
+    global _budget_blocked_until, _budget_blocked_reason
+    _budget_blocked_until = 0.0
+    _budget_blocked_reason = ""
+
+
+def _parse_reset(value: str | None) -> float:
+    if not value:
+        return 0.0
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _failure_reason(stdout: str, stderr: str, returncode: int) -> tuple[str, float]:
+    """Why kpass refused, and until when (0 if not a budget refusal).
+
+    kpass writes its error report to stdout as JSON even when it exits non-zero; stderr is
+    usually empty. Recording only the exit code hid a spent allowance as `exit 6` for days.
+    """
+    try:
+        payload = json.loads(stdout) if stdout.strip() else {}
+    except json.JSONDecodeError:
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    code = payload.get("error_code") or ""
+    details = payload.get("details") if isinstance(payload.get("details"), dict) else {}
+    if code == "recurring_budget_exhausted":
+        reset = details.get("reset_at") or ""
+        reason = (
+            f"allowance spent: ${details.get('remaining', '?')} left of the weekly cap, "
+            f"call needs ${details.get('requested', '?')}, resets {reset or 'unknown'}"
+        )
+        return reason, _parse_reset(reset)
+    message = payload.get("error") or stderr.strip()
+    if code and message:
+        return f"{code}: {message}"[:300], 0.0
+    return (message[:300] if message else f"exit {returncode}"), 0.0
 
 
 def _kpass_binary() -> str | None:
@@ -139,8 +190,12 @@ def explain(
     Returns the language model's answer when it can get one, and the deterministic
     explanation otherwise. It never raises.
     """
+    global _budget_blocked_until, _budget_blocked_reason
     if not enabled:
         return Explanation(text=fallback_text, source="template", error="llm_disabled")
+
+    if _budget_blocked_until and time.time() < _budget_blocked_until:
+        return Explanation(text=fallback_text, source="template", error=_budget_blocked_reason)
 
     binary = _kpass_binary()
     if binary is None:
@@ -169,6 +224,7 @@ def explain(
         _idempotency_key("helm-explain", {"cycle": proposal.get("cycleId"), "prompt": prompt}),
         "--output",
         "json",
+        "--no-interactive",
     ]
 
     started = time.time()
@@ -190,10 +246,16 @@ def explain(
 
     latency_ms = int((time.time() - started) * 1000)
     if completed.returncode != 0:
+        reason, blocked_until = _failure_reason(
+            completed.stdout or "", completed.stderr or "", completed.returncode
+        )
+        if blocked_until > time.time():
+            _budget_blocked_until = blocked_until
+            _budget_blocked_reason = reason
         return Explanation(
             text=fallback_text,
             source="template",
-            error=completed.stderr.strip()[:300] or f"exit {completed.returncode}",
+            error=reason,
             latency_ms=latency_ms,
         )
 

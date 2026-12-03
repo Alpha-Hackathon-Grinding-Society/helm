@@ -100,7 +100,7 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | On-chain runtime keccak-256 and byte length | `docs/CLAIMS.md`, "Artifact identity" (generated) |
 | Comparison result | byte-identical outside the immutable sites for both contracts — `scripts/verify-bytecode.py`, run inside `scripts/verify-deployment.sh` (31 checks, exit 0, 2026-12-02) |
 | Deployment transaction and block | the explorers linked from `docs/DEPLOYMENTS.md`; the vault's creation block is 64,567,757 on Base Sepolia |
-| Test suite re-run against this configuration | 2026-12-03: 56 Foundry tests, 122 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
+| Test suite re-run against this configuration | 2026-12-03: 56 Foundry tests, 127 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
 | Verification script and its exit status against the live deployment | `bash scripts/verify-deployment.sh` → exit 0, 31 checks, 2026-12-02 |
 
 ## Headline claim enforcement
@@ -198,7 +198,7 @@ Status is one of: `testnet only` (exercised on Base Sepolia / Lasna), `unit test
 | A1 on-chain runtime equals committed artifact | **pass** | `scripts/verify-bytecode.py` for both `HelmReactive` and `HelmVault`: identical at every byte outside the immutable sites, and every site holds the expected address (2026-12-01) |
 | A2 verification script exits zero against live deployment | **pass** | `bash scripts/verify-deployment.sh` → 31 checks, all passed, exit 0 (2026-12-02) |
 | A3 one toolchain and configuration for test, build, deploy | **pass** | one `contracts/foundry.toml` (solc pinned by `svm`/Foundry, optimizer 200, cancun, no viaIR) used by `forge test`, `forge build` and `scripts/deploy.sh` |
-| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 122 Python tests + 36 dashboard tests re-run 2026-12-03; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
+| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 127 Python tests + 36 dashboard tests re-run 2026-12-03; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
 | A5 no required form field empty | **blocked on the owner** | two fields remain: the DoraHacks builder profile URL and the submitted revision (filled at submission time) |
 | A6 video public and shows the required build and transaction | **pass** | `https://helm-dashboard-six.vercel.app/helm-demo.mp4`, 128.28 s, unauthenticated 200, sha256 `88ea643b…` matches the committed `docs/helm-demo.mp4`; it shows the live dashboard, Cycle 7 clamped and executed, Cycle 19 refused as `STALE`, the `ProposalClamped` topic0 and the confirmed Base Sepolia callback |
 | A7 every headline claim enforced | **pass** | see the headline-claim table above; the agent-offline week is stated, not hidden |
