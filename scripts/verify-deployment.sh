@@ -29,6 +29,23 @@ LASNA_RPC="${LASNA_RPC:-https://lasna-rpc.rnk.dev}"
 DEPLOYMENT="$ROOT/deployments/base-sepolia.json"
 PYTHON="${PYTHON:-$ROOT/agent/.venv/bin/python}"
 
+# Preflight: a fresh clone has no agent/.venv and no contracts/out. Without them most checks
+# would fail for a reason that has nothing to do with the deployment, so stop here and say
+# what to run instead of printing a page of misleading FAIL lines.
+missing=()
+command -v cast >/dev/null 2>&1 || missing+=("cast (Foundry): curl -L https://foundry.paradigm.xyz | bash && foundryup")
+[[ -x "$PYTHON" ]] || missing+=("$PYTHON: cd agent && uv sync --extra dev")
+for artifact in HelmReactive HelmVault; do
+  [[ -f "$ROOT/contracts/out/$artifact.sol/$artifact.json" ]] ||
+    missing+=("contracts/out/$artifact.sol/$artifact.json: cd contracts && forge build")
+done
+if ((${#missing[@]})); then
+  printf 'verify-deployment: setup is incomplete, nothing was checked.\n' >&2
+  printf '  missing %s\n' "${missing[@]}" >&2
+  printf 'See "Run it from a fresh clone" in README.md.\n' >&2
+  exit 2
+fi
+
 FAILURES=0
 CHECKS=0
 

@@ -501,6 +501,27 @@ cat docs/CLAIMS.md     # every number Helm makes, generated from the artifacts
 cat docs/EVIDENCE.md   # every cycle, every transaction hash, read off both chains
 ```
 
+### Run it from a fresh clone
+
+The gate and the test suites need three toolchains. Set them up once:
+
+| Tool | Version | Used by |
+| --- | --- | --- |
+| [Foundry](https://getfoundry.sh) (`forge`, `cast`) | 1.9.0 | contract tests, bytecode check, every RPC read in the gate |
+| [uv](https://docs.astral.sh/uv/) and Python | Python ≥ 3.11 | the agent, its tests, the gate's receipt and bytecode checks |
+| Node.js | **24** (`.nvmrc`) | the dashboard. `npm test` runs TypeScript with Node's built-in type stripping; Ubuntu's packaged Node 22 is built without it and fails with `ERR_NO_TYPESCRIPT` |
+
+```bash
+git clone https://github.com/Alpha-Hackathon-Grinding-Society/helm.git && cd helm
+(cd contracts && forge build)           # writes contracts/out, which the bytecode check compares
+(cd agent && uv sync --extra dev)       # creates agent/.venv, which the gate and pytest use
+(cd dashboard && npm ci)                # Node 24: nvm use, or any Node 24 binary on PATH
+bash scripts/verify-deployment.sh       # 31 checks against the live deployment, exit 0
+```
+
+If a step is skipped, the gate stops before checking anything, names what is missing and
+exits 2, so a setup gap cannot be mistaken for a deployment defect.
+
 ### Check the live deployment
 
 ```bash
@@ -520,7 +541,7 @@ status and block checked. It exits non-zero if any of that is untrue.
 
 ```bash
 cd contracts && forge test     # 56 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 120 tests — the model and the decoding
+cd agent && .venv/bin/python -m pytest tests   # 122 tests — the model and the decoding
 ```
 
 ### Run the backtest
