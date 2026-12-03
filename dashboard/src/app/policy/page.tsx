@@ -43,7 +43,7 @@ export default async function PolicyPage() {
       <div className="section-head">
         <div>
           <div className="eyebrow">on-chain enforcement</div>
-          <h1 style={{ fontSize: 22 }}>What the contract is allowed to do</h1>
+          <h1 style={{ marginTop: 4 }}>What the contract is allowed to do</h1>
         </div>
         <div className="row">
           {reactive ? (

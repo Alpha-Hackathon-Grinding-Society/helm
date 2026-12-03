@@ -144,17 +144,23 @@ export default async function OverviewPage() {
     <>
       <section className="hero">
         <div>
-          <h1 className="hero-title">The model proposes. The contract decides.</h1>
+          <div className="pill">
+            <span className={`status-dot ${vault && reactive ? "" : "bad"}`} aria-hidden="true" />
+            {vault && reactive
+              ? `Live on Lasna and Base Sepolia · cycle ${count(reactive.cycleId)}`
+              : "A chain did not answer this read"}
+          </div>
+          <h1 className="hero-title">
+            The model proposes. <span>The contract decides.</span>
+          </h1>
           <p className="hero-sub">
-            Every cycle a neural network reads the market and writes down how much of the
-            vault it thinks should sit in the liquidity position. That number goes to a{" "}
-            <strong>Reactive smart contract on Lasna</strong>, which checks it against
-            limits the owner set, refuses anything stale or over-sized, and sends the
-            surviving number back to the vault on Base Sepolia. The agent never gets to
-            move money itself. See <Link href="/policy">what the contract enforces</Link> and{" "}
-            <Link href="/backtest">the backtest against the best rate now</Link>.
+            Every cycle a neural network writes down how much of the vault should sit in
+            the liquidity position. A <strong>Reactive smart contract on Lasna</strong>{" "}
+            checks that number against the owner&apos;s limits, refuses anything stale or
+            over-sized, and sends what survives to the vault on Base Sepolia. The agent
+            never moves money itself.
           </p>
-          <div className="row" style={{ marginTop: "var(--space-4)" }}>
+          <div className="row" style={{ marginTop: "var(--space-6)" }}>
             <Link className="button primary" href="/try">
               Try your own limits
             </Link>
@@ -162,8 +168,214 @@ export default async function OverviewPage() {
               Cycle log
             </Link>
           </div>
+          <div className="hero-meta">
+            <span>
+              Enforcer{" "}
+              <AddressLink address={deployment.reactive.address} explorer={deployment.reactive.explorer} />
+            </span>
+            <span>
+              Vault <AddressLink address={deployment.vault} explorer={deployment.explorer} />
+            </span>
+            <span>
+              Committed record: {count(answered.answered)} of {count(answered.opened)} cycles
+              answered, {count(clampedOnChain)} clamped
+            </span>
+          </div>
         </div>
 
+        <div className="verdict-card">
+          <div className="verdict-head">
+            <div>
+              <div className="eyebrow">the latest cycle</div>
+              <h2>{latest ? `Cycle ${latest.cycleId}` : "No cycle yet"}</h2>
+            </div>
+            {latest ? (
+              <div className="row">
+                <Badge kind={latestOutcome?.kind ?? "plain"}>{latestOutcome?.label ?? "—"}</Badge>
+                <TxLink href="" hash={latest.posted.txHash} explorer={deployment.explorer} />
+              </div>
+            ) : null}
+          </div>
+          {latest ? (
+            <>
+              {latestVerdict?.refused ? (
+                <div className="note" style={{ marginTop: "var(--space-3)" }}>
+                  <strong>Refused before evaluation.</strong> The contract read the
+                  proposal and sent it back as{" "}
+                  <code>{latestVerdict.refusedNames.join(", ")}</code>. It never judged
+                  the number, so there is no enforced figure, no clamp mask and no funds
+                  moved.
+                </div>
+              ) : latestFinal == null ? (
+                <div className="note" style={{ marginTop: "var(--space-3)" }}>
+                  <strong>No verdict in the record.</strong> The proposal was posted, but
+                  the committed chain record holds no evaluation event for it, so there is
+                  no enforced figure to show.
+                </div>
+              ) : (
+                <SplitBar
+                  modelLpShareBps={latest.proposal.modelAllocationBps}
+                  finalLpShareBps={latestFinal}
+                  minBps={vault?.limits.lpShareMinBps}
+                  maxBps={vault?.limits.lpShareMaxBps}
+                  showTicks
+                  animate
+                  label={`Cycle ${latest.cycleId}`}
+                />
+              )}
+              <p className="verdict-why">
+                <span className="faint">The model&apos;s reason: </span>
+                {latest.proposal.rationale}
+              </p>
+            </>
+          ) : (
+            <EmptyState title="No cycle has run yet">
+              The agent writes one line per cycle to <code>{deployment.ledger}</code>.
+              Run <code>python -m helm_agent.cli --cycles 12</code> and this page fills in.
+            </EmptyState>
+          )}
+        </div>
+      </section>
+
+      <div className="process" aria-label="One cycle, in order">
+        <span className="on">Cycle opens on Lasna</span>
+        <span className="arrow" aria-hidden="true">→</span>
+        <span>vault asks on Base</span>
+        <span className="arrow" aria-hidden="true">→</span>
+        <span>model proposes</span>
+        <span className="arrow" aria-hidden="true">→</span>
+        <span className="cut">contract clamps to the owner&apos;s limits</span>
+        <span className="arrow" aria-hidden="true">→</span>
+        <span>vault moves, or holds</span>
+      </div>
+
+      <section className="band paper section" aria-labelledby="how-title">
+        <div className="band-head">
+          <div className="kicker">How it works</div>
+          <h2 id="how-title">The model only writes a number. The contract moves the money.</h2>
+          <p>
+            Six transactions per cycle, on two chains. The agent&apos;s key can post a
+            proposal and nothing else; every move of funds goes through the Reactive
+            contract&apos;s callback.
+          </p>
+        </div>
+        <ol className="steps">
+          <li className="step">
+            <div className="step-top">
+              <span>01</span>
+              <span>Lasna → Base</span>
+            </div>
+            <h3>Trigger and ask</h3>
+            <p>
+              A cron tick on Lasna opens a cycle. The callback proxy asks the vault, which
+              reads its own position.
+            </p>
+            <code>DecisionRequested</code>
+          </li>
+          <li className="step">
+            <div className="step-top">
+              <span>02</span>
+              <span>Base</span>
+            </div>
+            <h3>The model proposes</h3>
+            <p>
+              The agent reads the market and posts a raw split. Its key cannot move funds.
+            </p>
+            <code>ProposalPosted</code>
+          </li>
+          <li className="step cut">
+            <div className="step-top">
+              <span>03</span>
+              <span>Lasna</span>
+            </div>
+            <h3>The contract decides</h3>
+            <p>
+              The Reactive contract clamps the number to the owner&apos;s envelope, vetoes a
+              position whose measured fees do not beat lending, and refuses anything stale.
+            </p>
+            <code>ProposalEvaluated</code>
+          </li>
+          <li className="step">
+            <div className="step-top">
+              <span>04</span>
+              <span>Lasna → Base</span>
+            </div>
+            <h3>Callback and result</h3>
+            <p>
+              The contract calls the vault through the proxy. The vault moves the position,
+              or the contract records that nothing needed to move.
+            </p>
+            <code>Rebalanced · NoTrade</code>
+          </li>
+        </ol>
+        <p className="pull">
+          The agent&apos;s key has never moved funds. The vault accepts money-moving calls
+          only from the Reactive callback proxy and the enforcer.
+        </p>
+      </section>
+
+      <section className="band ink" aria-labelledby="now-title">
+        <div className="band-head">
+          <div className="kicker">Verified live</div>
+          <h2 id="now-title">Running on Lasna and Base Sepolia, right now</h2>
+          <p>Read from both chains when this page loaded. Nothing here is cached or typed in.</p>
+        </div>
+
+      <section className="section">
+        <div className="grid grid-4">
+          <Stat
+            label="Vault value"
+            value={vault ? usd(vault.totalValueUsd / 1e18) : "—"}
+            note={
+              shocks.length > 0
+                ? "includes a scripted price shock — not yield"
+                : "Base Sepolia, live"
+            }
+          />
+          <Stat
+            label="Current LP share"
+            value={vault ? bpsPct(vault.currentLpShareBps) : "—"}
+            note={vault ? `range ${bpsPct(vault.currentRangeWidthBps)} · from the vault` : undefined}
+          />
+          <Stat
+            label="Cycles the agent answered"
+            value={answered.answered}
+            note={
+              answered.opened > 0
+                ? `of ${answered.opened} opened, committed chain record to cycle ${answered.newestCycleId}`
+                : "no committed chain record"
+            }
+          />
+          <Stat
+            label="Clamped by contract"
+            value={clampedOnChain}
+            note="model number changed on chain"
+          />
+        </div>
+      </section>
+
+      {shocks.length > 0 || swaps.length > 0 ? (
+        <section className="section">
+          <div className="note error">
+            <strong>Scripted market.</strong> A testnet has no organic market. The
+            operator made the moves below on purpose so the contract would have something
+            to measure and react to:{" "}
+            {swaps.length > 0
+              ? `${swaps.length} market-maker ${
+                  swaps.length === 1 ? "swap" : "swaps"
+                } gave the mock pool flow,`
+              : ""}
+            {shocks.length > 0
+              ? ` and a ${shocks[0].shockBps?.toLocaleString("en-US")} bps price shock
+                  triggered the autonomous exit.`
+              : ""}{" "}
+            The vault&apos;s value above carries the effect of that shock. It is not
+            yield, and no performance number on this site is computed from it.
+          </div>
+        </section>
+      ) : null}
+
+      <section className="section">
         <Panel title="Right now" eyebrow="live chain state">
           {snapshot.errors.length > 0 ? (
             <div className="note error" style={{ marginBottom: "var(--space-3)" }}>
@@ -282,130 +494,6 @@ export default async function OverviewPage() {
           </p>
         </Panel>
       </section>
-
-      <section className="section">
-        <div className="grid grid-4">
-          <Stat
-            label="Vault value"
-            value={vault ? usd(vault.totalValueUsd / 1e18) : "—"}
-            note={
-              shocks.length > 0
-                ? "includes a scripted price shock — not yield"
-                : "Base Sepolia, live"
-            }
-          />
-          <Stat
-            label="Current LP share"
-            value={vault ? bpsPct(vault.currentLpShareBps) : "—"}
-            note={vault ? `range ${bpsPct(vault.currentRangeWidthBps)} · from the vault` : undefined}
-          />
-          <Stat
-            label="Cycles the agent answered"
-            value={answered.answered}
-            note={
-              answered.opened > 0
-                ? `of ${answered.opened} opened, committed chain record to cycle ${answered.newestCycleId}`
-                : "no committed chain record"
-            }
-          />
-          <Stat
-            label="Clamped by contract"
-            value={clampedOnChain}
-            note="model number changed on chain"
-          />
-        </div>
-      </section>
-
-      {shocks.length > 0 || swaps.length > 0 ? (
-        <section className="section">
-          <div className="note error">
-            <strong>Scripted market.</strong> A testnet has no organic market. The
-            operator made the moves below on purpose so the contract would have something
-            to measure and react to:{" "}
-            {swaps.length > 0
-              ? `${swaps.length} market-maker ${
-                  swaps.length === 1 ? "swap" : "swaps"
-                } gave the mock pool flow,`
-              : ""}
-            {shocks.length > 0
-              ? ` and a ${shocks[0].shockBps?.toLocaleString("en-US")} bps price shock
-                  triggered the autonomous exit.`
-              : ""}{" "}
-            The vault&apos;s value above carries the effect of that shock. It is not
-            yield, and no performance number on this site is computed from it.
-          </div>
-        </section>
-      ) : null}
-
-      <section className="section">
-        <Panel
-          title="The latest cycle"
-          eyebrow={latest ? `cycle ${latest.cycleId}` : "no cycles yet"}
-          actions={
-            latest ? (
-              <>
-                <Badge kind={latestOutcome?.kind ?? "plain"}>{latestOutcome?.label ?? "—"}</Badge>
-                <TxLink
-                  href=""
-                  hash={latest.posted.txHash}
-                  explorer={deployment.explorer}
-                />
-              </>
-            ) : null
-          }
-        >
-          {latest ? (
-            <>
-              {latestVerdict?.refused ? (
-                <div className="note" style={{ marginTop: "var(--space-3)" }}>
-                  <strong>Refused before evaluation.</strong> The contract read the
-                  proposal and sent it back as{" "}
-                  <code>{latestVerdict.refusedNames.join(", ")}</code>. It never judged
-                  the number, so there is no enforced figure, no clamp mask and no funds
-                  moved.
-                </div>
-              ) : latestFinal == null ? (
-                <div className="note" style={{ marginTop: "var(--space-3)" }}>
-                  <strong>No verdict in the record.</strong> The proposal was posted, but
-                  the committed chain record holds no evaluation event for it, so there is
-                  no enforced figure to show.
-                </div>
-              ) : (
-                <SplitBar
-                  modelLpShareBps={latest.proposal.modelAllocationBps}
-                  finalLpShareBps={latestFinal}
-                  minBps={vault?.limits.lpShareMinBps}
-                  maxBps={vault?.limits.lpShareMaxBps}
-                  showTicks
-                  label={`Cycle ${latest.cycleId}`}
-                />
-              )}
-              <div className="grid grid-3" style={{ marginTop: "var(--space-4)" }}>
-                <div>
-                  <div className="eyebrow">model said</div>
-                  <div className="num" style={{ fontSize: 18 }}>
-                    {bpsPct(latest.proposal.modelAllocationBps)}
-                  </div>
-                </div>
-                <div>
-                  <div className="eyebrow">contract enforced</div>
-                  <div className="num" style={{ fontSize: 18 }}>
-                    {latestFinal == null ? "—" : bpsPct(latestFinal)}
-                  </div>
-                </div>
-                <div>
-                  <div className="eyebrow">why</div>
-                  <div className="small dim">{latest.proposal.rationale}</div>
-                </div>
-              </div>
-            </>
-          ) : (
-            <EmptyState title="No cycle has run yet">
-              The agent writes one line per cycle to <code>{deployment.ledger}</code>.
-              Run <code>python -m helm_agent.cli --cycles 12</code> and this page fills in.
-            </EmptyState>
-          )}
-        </Panel>
       </section>
 
       <section className="section">

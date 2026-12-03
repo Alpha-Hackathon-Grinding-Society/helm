@@ -16,12 +16,12 @@ const LABELS: Record<string, string> = {
 };
 
 const COLORS: Record<string, string> = {
-  model_contract: "#e8eaed",
-  model: "#e0a340",
-  best_rate_now: "#9aa3af",
-  static_50_50: "#646d7a",
-  all_lending: "#6fbf8b",
-  all_lp: "#4a9eff",
+  model_contract: "#f6f3ec",
+  model: "#e5a443",
+  best_rate_now: "#c3b9a9",
+  static_50_50: "#7d7268",
+  all_lending: "#8cc49a",
+  all_lp: "#7fb0e6",
 };
 
 const ORDER = [
@@ -83,7 +83,7 @@ export default async function BacktestPage() {
       <div className="section-head">
         <div>
           <div className="eyebrow">Base mainnet · out of sample</div>
-          <h1 style={{ fontSize: 22 }}>Backtest</h1>
+          <h1 style={{ marginTop: 4 }}>Backtest</h1>
         </div>
         <div className="row">
           <span className="small faint">

@@ -48,6 +48,7 @@ function Outcome({ answer, minBps, maxBps }: { answer: TryAnswer; minBps: number
         minBps={minBps}
         maxBps={maxBps}
         showTicks
+        animate
         label="Your limits, the model's ask and what the contract allowed"
       />
     </div>
@@ -98,7 +99,7 @@ export default async function TryPage({ searchParams }: { searchParams: SearchPa
       <div className="section-head">
         <div>
           <div className="eyebrow">try your own limits</div>
-          <h1 style={{ fontSize: 22 }}>What does Helm&apos;s contract do with your limits?</h1>
+          <h1 style={{ marginTop: 4 }}>What does Helm&apos;s contract do with your limits?</h1>
         </div>
       </div>
 

@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Nav } from "@/components/nav";
+import Link from "next/link";
+import { Geist_Mono, Hanken_Grotesk } from "next/font/google";
+import { Nav, TryButton } from "@/components/nav";
+import { ChainStatus } from "@/components/chain-status";
+import { HelmMark } from "@/components/icons";
 import "./globals.css";
+
+const hanken = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-hanken" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
   title: "Helm — the model proposes, the contract decides",
@@ -11,29 +18,31 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${hanken.variable} ${geistMono.variable}`}>
       <body>
-        <div className="shell">
-          <header className="masthead">
-            <div className="masthead-row">
-              <div>
-                <div className="wordmark">
-                  <h1>Helm</h1>
-                  <span className="tag">Reactive × AI</span>
-                </div>
-                <p className="tagline">
-                  A stablecoin fund manager where a neural network proposes the allocation
-                  and a Reactive smart contract decides whether it is allowed to happen.
-                </p>
-              </div>
-            </div>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <header className="topnav">
+          <div className="topnav-inner">
+            <Link className="wordmark" href="/" aria-label="Helm, overview">
+              <HelmMark />
+              <span>HELM</span>
+            </Link>
             <Nav />
-          </header>
-
-          <main>{children}</main>
-
+            <div className="nav-end">
+              <ChainStatus />
+              <TryButton />
+            </div>
+          </div>
+        </header>
+        <div className="shell">
+          <main id="main">{children}</main>
           <footer className="footer">
-            <span>Helm · Base Sepolia + Reactive Lasna · testnet</span>
+            <span>
+              Helm · a neural network proposes, a Reactive contract decides · Base Sepolia and
+              Reactive Lasna testnets
+            </span>
             <span>
               Machine-readable proof: <a href="/proof.json">/proof.json</a>
             </span>

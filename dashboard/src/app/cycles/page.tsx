@@ -50,7 +50,7 @@ export default async function CyclesPage() {
       <div className="section-head">
         <div>
           <div className="eyebrow">agent ledger · {deployment.ledger}</div>
-          <h1 style={{ fontSize: 22 }}>Cycle log</h1>
+          <h1 style={{ marginTop: 4 }}>Cycle log</h1>
         </div>
         <div className="row">
           <Badge kind="plain">{cycles.length} answered by the agent</Badge>
@@ -253,7 +253,7 @@ export default async function CyclesPage() {
       <div className="section-head" style={{ marginTop: "var(--space-6)" }}>
         <div>
           <div className="eyebrow">read back from both chains · agent/ledger/chain-events.jsonl</div>
-          <h1 style={{ fontSize: 22 }}>What the chains recorded</h1>
+          <h1 style={{ marginTop: 4 }}>What the chains recorded</h1>
         </div>
         <div className="row">
           <Badge kind="plain">{chainSummary.cycles} cycles</Badge>

@@ -446,8 +446,9 @@ the reactive contract back. It holds no funds and it cannot call the vault's mon
 functions.
 
 **The dashboard** is a Next.js app that reads both chains server-side, reads the agent's
-ledger and the generated evidence file, and shows the split bar — the model's proposal
-against the contract's answer — for every cycle. It has a machine-readable twin at
+ledger and the generated evidence file, and shows the verdict gauge — the model's ask, the
+owner's limits and the contract's answer, with the part the contract cut hatched in amber —
+for every cycle. It has a machine-readable twin at
 `GET /proof.json`.
 
 The full design, down to the field shapes and the reason the Reactive network is the right
