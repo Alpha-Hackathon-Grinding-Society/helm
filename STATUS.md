@@ -1,6 +1,6 @@
 # Helm — build status
 
-Last updated: **2026-12-03 09:40 UTC** (replay moved funds in and out on chain, cycles 412
+Last updated: **2026-12-03 10:10 UTC** (replay moved funds in and out on chain, cycles 412
 and 419; `/policy` links one real transaction per rule; agent restart for the LLM back-off
 fix waits for 10:04:29 UTC).
 
@@ -13,7 +13,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | | |
 | --- | --- |
 | Code revision | `05560d3` plus this STATUS commit. The running agent (PID 461) still runs the code it loaded on 2 Dec; `18dd35d`, `1fe58fd` and `05560d3` load at the next restart |
-| Tests | **56 Foundry**, **147 Python**, **39 dashboard** at the rule-links commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
+| Tests | **56 Foundry**, **147 Python**, **43 dashboard** (offline) + 2 live suites (`npm run test:live`) at the /try commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
 | Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 06:11 UTC) |
 | On-chain record | **322 cycles**, 73 full, 69 clamped, **14 economic vetoes** (8 measured), 5 refused, 2 rebalances, 1 autonomous exit, 248 unanswered in 13 windows |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
@@ -57,6 +57,8 @@ Usefulness, Craft (1–5 each, equal weight).
 | 29 | Replay full loop: cycle 412 into LP (clamped 9118 → 4000), 417–418 held, **cycle 419 vetoed and moved the vault back to 0%** (Lasna `0x598c28d6…57cd`, Base `0x3e7b6657…fc3d`); all linked in `history_replay-1` | done | `56b94d2` | |
 | 30 | `/try` decision: the deployed contracts expose **no view that runs the clamp** (`_onProposal` is internal, `react()` is `onlySystem`, Lasna RPC rejects `eth_simulateV1`). The frontend port written before that decision is **stashed, not committed** (`stash@{0}`), kept only as a cross-check | done | — | option 1 (run the deployed bytecode in an in-process EVM) is next, 4 h limit |
 | 31 | `/policy` "where each rule fired": one real transaction per rule — clamp (cycle 7), measured veto (307), STALE refusal (19), forced exit (8, labelled shock) — from `dashboard/src/lib/rules-fired.json`; the live gate's receipts check now re-reads all 6 (status, block, event topic from the right contract) | done | this commit | verified live 2026-12-03 09:3x UTC: 6/6 |
+| 32 | **Agent restart (item 3)**: the host rebooted at **09:20:13 UTC** (boot log; likely battery) and systemd restarted the agent at 09:21:07 on HEAD, which already held `18dd35d`, `1fe58fd`, `05560d3`, `11228da`. No second restart. Walk-back fix seen at start (`cycles [207] … left unreconciled`); cycles 419, 420, 421 all answered; **cycle 420 got an LLM explanation** (7.2 s); 421 fell back on a 10 s network timeout | done | — | the 24 h interval was already broken by the 3 Dec suspend; the replay that moves funds ran before this (cycles 412–419, item 29) |
+| 33 | **/try (option 1)**: `/try` and `/api/try` run the **deployed enforcer bytecode, fetched from Lasna**, in an in-process EVM (`@ethereumjs/evm` 10.1.3): limits written into slots 9–16, a cycle opened, `react()` called as the service provider `0x8888…8888`; the answer is the contract's own events. No copy of the rule in the dashboard | code done | this commit | **bytecode reproduces all 69 recorded verdicts** from historical state (`npm run test:live`, 89 s); **cross-check vs the stashed copy: 207/207 agree** over 3 envelopes × 69 cycles, 0 indeterminate (scratch run, stash not committed); live route tests: clamp, forced exit, STALE refusal, bad input → 400. Local latency: cold 4.6–5.2 s from this host, warm 0.13–0.45 s. **p95 on Vercel still to measure** after deploy |
 
 ### Step 13–14, in detail
 

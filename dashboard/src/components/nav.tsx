@@ -8,6 +8,7 @@ const LINKS = [
   { href: "/cycles", label: "Cycles" },
   { href: "/policy", label: "Policy" },
   { href: "/backtest", label: "Backtest" },
+  { href: "/try", label: "Try your limits" },
 ];
 
 export function Nav() {
