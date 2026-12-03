@@ -411,6 +411,9 @@ def run_replay(
 
 
 def main(argv: list[str] | None = None) -> int:
+    from helm_agent import netcache
+
+    netcache.install()
     parser = argparse.ArgumentParser(description="Replay real Base history into the mock markets.")
     parser.add_argument("--history", type=Path, default=Path(__file__).resolve().parents[1] / "data" / "base_eth_usdc_15m.jsonl")
     parser.add_argument("--deployment", type=Path, default=None)

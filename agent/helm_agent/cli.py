@@ -22,6 +22,7 @@ from helm_agent.chain import ChainClient
 from helm_agent.config import DATA_DIR, MODEL_DIR
 from helm_agent.deployment import Deployment
 from helm_agent.listener import Agent, load_ledger
+from helm_agent import netcache
 
 
 def build_agent(args: argparse.Namespace) -> Agent:
@@ -69,6 +70,8 @@ def build_agent(args: argparse.Namespace) -> Agent:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # The host's DNS relay flaps; reuse the last good address rather than miss a cycle.
+    netcache.install()
     parser = argparse.ArgumentParser(description="Run the Helm agent against the live deployment.")
     parser.add_argument("--deployment", type=Path, default=None)
     parser.add_argument("--history", type=Path, default=None)
