@@ -1,0 +1,35 @@
+"""Uptime is counted from answered cycles on chain, with still-open cycles left out."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("helm_uptime", REPO_ROOT / "scripts" / "uptime.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def row(cycle: int, opened_at: int, answered: bool) -> dict:
+    return {"cycleId": cycle, "opened": {"openedAt": opened_at}, "posted": {"txHash": "0x"} if answered else None}
+
+
+def test_windows_and_the_still_open_cycle():
+    m = load()
+    t = 2_000_000_000
+    rows = [row(1, t - 90_000, True), row(2, t - 3_000, False), row(3, t - 2_000, True), row(4, t - 1_000, True), row(5, t, False)]
+    s = m.analyse(rows, {"fixCycle": 3, "fixAt": "x", "what": "y"})
+    # cycle 5 opened at collection time and is unanswered: not counted yet
+    assert (s["wholeRun"]["answered"], s["wholeRun"]["missed"]) == (3, 1)
+    assert (s["last24h"]["cycles"], s["last24h"]["answered"]) == (3, 2)  # cycle 1 is older than 24 h
+    assert (s["sinceFix"]["cycles"], s["sinceFix"]["answered"], s["sinceFix"]["share"]) == (2, 2, 1.0)
+
+
+def test_no_fix_recorded_means_no_post_fix_figure():
+    m = load()
+    s = m.analyse([row(1, 100, True)], None)
+    assert s["sinceFix"] is None
