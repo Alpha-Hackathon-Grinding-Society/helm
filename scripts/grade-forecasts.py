@@ -206,9 +206,8 @@ def grade(snapshot: dict) -> dict:
 
 
 def verdict(scores: dict, best: str) -> str:
-    if best == "model":
-        return "the model has the lowest error"
-    return f"the model does **not** beat the {'EWMA' if best == 'ewma' else 'last-value'} baseline"
+    who = {"model": "the model", "last": "the last-value baseline", "ewma": "the EWMA baseline"}[best]
+    return f"{who} has the lowest mean error on this sample"
 
 
 def write_report(summary: dict) -> None:
@@ -238,6 +237,8 @@ Mean absolute error, in basis points (lower is better):
 | Next-hour fee yield, annualised | {y['model']:.1f} | {y['last']:.1f} | {y['ewma']:.1f} |
 
 Volatility: {verdict(v, summary['volBest'])}. Fee yield: {verdict(y, summary['yieldBest'])}.
+Whether a difference is larger than chance is tested in `docs/FORECAST-SIGNIFICANCE.md`
+(`scripts/forecast-significance.py`); only that file's verdict may be quoted as skill.
 """)
 
 

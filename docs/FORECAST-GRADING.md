@@ -21,4 +21,6 @@ Mean absolute error, in basis points (lower is better):
 | Next-hour volatility, annualised | 5993.0 | 7538.5 | 7546.3 |
 | Next-hour fee yield, annualised | 2112.3 | 2645.7 | 2957.6 |
 
-Volatility: the model has the lowest error. Fee yield: the model has the lowest error.
+Volatility: the model has the lowest mean error on this sample. Fee yield: the model has the lowest mean error on this sample.
+Whether a difference is larger than chance is tested in `docs/FORECAST-SIGNIFICANCE.md`
+(`scripts/forecast-significance.py`); only that file's verdict may be quoted as skill.

@@ -1,0 +1,72 @@
+{
+ "seed": 20261204,
+ "resamples": 10000,
+ "block": 4,
+ "results": {
+  "volatility_vs_last": {
+   "n": 139,
+   "meanDiffBps": -1545.4,
+   "ci95Bps": [
+    -3373.5,
+    74.5
+   ],
+   "blockCi95Bps": [
+    -3902.5,
+    219.0
+   ],
+   "dm": -1.43,
+   "dmP": 0.1531,
+   "modelBetterShare": 0.504,
+   "verdict": "not significant"
+  },
+  "volatility_vs_ewma": {
+   "n": 139,
+   "meanDiffBps": -1553.3,
+   "ci95Bps": [
+    -2826.5,
+    -315.8
+   ],
+   "blockCi95Bps": [
+    -3614.2,
+    554.5
+   ],
+   "dm": -1.4,
+   "dmP": 0.1604,
+   "modelBetterShare": 0.54,
+   "verdict": "not significant"
+  },
+  "feeYield_vs_last": {
+   "n": 139,
+   "meanDiffBps": -533.4,
+   "ci95Bps": [
+    -1348.8,
+    104.8
+   ],
+   "blockCi95Bps": [
+    -1803.9,
+    240.6
+   ],
+   "dm": -0.99,
+   "dmP": 0.324,
+   "modelBetterShare": 0.54,
+   "verdict": "not significant"
+  },
+  "feeYield_vs_ewma": {
+   "n": 139,
+   "meanDiffBps": -845.2,
+   "ci95Bps": [
+    -1426.9,
+    -291.7
+   ],
+   "blockCi95Bps": [
+    -1809.7,
+    111.2
+   ],
+   "dm": -1.68,
+   "dmP": 0.0932,
+   "modelBetterShare": 0.583,
+   "verdict": "not significant"
+  }
+ },
+ "allLower": false
+}

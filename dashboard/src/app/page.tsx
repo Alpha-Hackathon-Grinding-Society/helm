@@ -16,6 +16,8 @@ import {
 import { readChainStateWithTimeout } from "@/lib/chain";
 import { resolveVerdict, verdictOutcome } from "@/lib/verdict";
 import { SplitBar } from "@/components/split-bar";
+import { forecastSkillSentence } from "@/lib/forecast-skill";
+import { readSignificance } from "@/lib/forecast-skill-file";
 import {
   AddressLink,
   Badge,
@@ -117,6 +119,7 @@ export default async function OverviewPage() {
     : null;
   const vault = snapshot.vault;
   const reactive = snapshot.reactive;
+  const forecastSkill = forecastSkillSentence(readSignificance());
   const modelStrategy = metrics?.strategies.model;
   const baseline = metrics?.strategies.best_rate_now;
 
@@ -437,6 +440,17 @@ export default async function OverviewPage() {
               </dd>
               <dt>Forecasts graded</dt>
               <dd>{count(reactive.gradedForecasts)}</dd>
+              {forecastSkill ? (
+                <>
+                  <dt>Forecast skill</dt>
+                  <dd>
+                    {forecastSkill}{" "}
+                    <a href="https://github.com/Alpha-Hackathon-Grinding-Society/helm/blob/main/docs/FORECAST-SIGNIFICANCE.md">
+                      test ↗
+                    </a>
+                  </dd>
+                </>
+              ) : null}
               <dt>Enforcer</dt>
               <dd>
                 <StatusDot state={reactive.paused ? "bad" : "live"}>

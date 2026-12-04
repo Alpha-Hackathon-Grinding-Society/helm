@@ -24,6 +24,7 @@ const files = [
   ["agent/ledger/chain-events.jsonl", "chain-events.jsonl"],
   ["agent/models/metrics.json", "metrics.json"],
   ["docs/BENCHMARK.md", "BENCHMARK.md"],
+  ["docs/FORECAST-SIGNIFICANCE.json", "FORECAST-SIGNIFICANCE.json"],
   ["deployments/scenarios.json", "scenarios.json"],
 ];
 

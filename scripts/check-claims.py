@@ -260,6 +260,43 @@ def main() -> int:
                                 f"is not {expected[name]} in docs/FORECAST-GRADING.json"
                             )
 
+    # Forecast skill may be stated only as the significance test decides
+    # (scripts/forecast-significance.py), in one sentence shared with the dashboard.
+    significance = json.loads((ROOT / "docs" / "FORECAST-SIGNIFICANCE.json").read_text())
+    comparisons = list(significance["results"].values())
+    n_forecasts = comparisons[0]["n"]
+    if any(c["verdict"] == "higher" for c in comparisons):
+        skill = f"higher error than a simple baseline on {n_forecasts} live forecasts"
+    elif significance["allLower"]:
+        worst = max(comparisons, key=lambda c: c["ci95Bps"][1])
+        skill = (f"lower error than both baselines (mean difference {worst['meanDiffBps']} bps, "
+                 f"95% CI [{worst['ci95Bps'][0]}, {worst['ci95Bps'][1]}], n={n_forecasts})")
+    else:
+        skill = f"comparable to simple baselines on {n_forecasts} live forecasts; the difference is not statistically significant"
+    p_values = [c["dmP"] for c in comparisons]
+    for path in DOCS:
+        try:
+            text = path.read_text()
+        except FileNotFoundError:
+            continue
+        rel = str(path.relative_to(ROOT))
+        if path.name in ("README.md", "JUDGES.md", "SUBMISSION.md"):
+            checked += 1
+            if skill not in text:
+                failures.append(f"{rel}: does not state forecast skill as the test decides: {skill!r}")
+        for number, line in enumerate(text.splitlines(), 1):
+            for match in re.finditer(r"\bbeats? (?:both baselines|the (?:last-value|EWMA) baseline)", line, re.IGNORECASE):
+                checked += 1
+                failures.append(f"{rel}:{number}: {match.group(0)!r}: forecast skill is stated only as {skill!r}")
+            for match in re.finditer(r"on (\d+) live forecasts", line):
+                checked += 1
+                if int(match.group(1)) != n_forecasts:
+                    failures.append(f"{rel}:{number}: {match.group(0)!r}, the test has n={n_forecasts}")
+            for match in re.finditer(r"Diebold-Mariano p (?:runs )?(?:from )?([\d.]+) ?(?:to|–) ?([\d.]+)", line):
+                checked += 1
+                if (round(float(match.group(1)), 2), round(float(match.group(2)), 2)) != (round(min(p_values), 2), round(max(p_values), 2)):
+                    failures.append(f"{rel}:{number}: {match.group(0)!r} is not the tested range {min(p_values):.2f}–{max(p_values):.2f}")
+
     # The live dashboard has one address, written once in the deployment record. A link to
     # any other *.vercel.app host is a link to a deployment that is no longer the entry.
     deployment = json.loads((ROOT / "deployments" / "base-sepolia.json").read_text())

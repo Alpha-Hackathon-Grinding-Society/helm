@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-278%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-286%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 ![stack](https://img.shields.io/badge/Solidity%20·%20Python%20·%20Next.js-3c332e)
@@ -548,11 +548,13 @@ baselines that see only the same past bars. Mean absolute error in basis points,
 
 | Forecast | Model | Last value | EWMA (λ 0.94) |
 | --- | --- | --- | --- |
-| Next-hour volatility, annualised | **5993.0** | 7538.5 | 7546.3 |
-| Next-hour fee yield, annualised | **2112.3** | 2645.7 | 2957.6 |
+| Next-hour volatility, annualised | 5993.0 | 7538.5 | 7546.3 |
+| Next-hour fee yield, annualised | 2112.3 | 2645.7 | 2957.6 |
 
-The model beats both baselines on both forecasts. The errors are large in absolute terms
-because one hour of 15-minute bars is a noisy target for every forecaster, the baselines included.
+**Forecast skill: comparable to simple baselines on 139 live forecasts; the difference is not statistically significant.** The model's mean error is lower in all four comparisons, but
+block-bootstrap 95% intervals cross zero and Diebold-Mariano p runs from 0.09 to 0.32
+([`docs/FORECAST-SIGNIFICANCE.md`](docs/FORECAST-SIGNIFICANCE.md)). The absolute errors are large because one hour of
+15-minute bars is a noisy target for every forecaster, the baselines included.
 
 ### Why Reactive, and not a cron job on a normal chain
 
@@ -692,7 +694,7 @@ status and block checked. It exits non-zero if any of that is untrue.
 
 ```bash
 cd contracts && forge test     # 56 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 164 tests — the model and the decoding
+cd agent && .venv/bin/python -m pytest tests   # 168 tests — the model and the decoding
 ```
 
 ### Run the backtest

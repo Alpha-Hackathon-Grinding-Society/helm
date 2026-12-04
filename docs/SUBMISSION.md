@@ -143,10 +143,10 @@ That on-chain running error compares an annualised forecast for the real Base ma
 
 | Forecast | Model | Last value | EWMA (λ 0.94) |
 | --- | --- | --- | --- |
-| Next-hour volatility, annualised | **5993.0** | 7538.5 | 7546.3 |
-| Next-hour fee yield, annualised | **2112.3** | 2645.7 | 2957.6 |
+| Next-hour volatility, annualised | 5993.0 | 7538.5 | 7546.3 |
+| Next-hour fee yield, annualised | 2112.3 | 2645.7 | 2957.6 |
 
-The model beats both baselines on both forecasts; the absolute errors are large because one hour is a noisy target for every forecaster.
+Forecast skill: comparable to simple baselines on 139 live forecasts; the difference is not statistically significant (block-bootstrap 95% intervals cross zero; Diebold-Mariano p from 0.09 to 0.32; `docs/FORECAST-SIGNIFICANCE.md`). The absolute errors are large because one hour is a noisy target for every forecaster.
 
 #### The Reactive integration
 
@@ -178,7 +178,7 @@ The previous deployment is kept as history, labelled v1 everywhere and never use
 (v1) 634 of those cycles were written off unanswered, and the longest run was 586 consecutive cycles (182–767, 17–24 Nov 2026) — the week the agent process was down.
 During that week the enforcer kept opening cycles and closed each one with no proposal and no funds moved: the contract stayed safe without the AI, which is the point of the design.
 
-The generated claims registry records 56 passing Foundry tests, 164 passing Python tests and 58 passing dashboard tests.
+The generated claims registry records 56 passing Foundry tests, 168 passing Python tests and 62 passing dashboard tests.
 The live deployment verifier is `bash scripts/verify-deployment.sh`; it checks the addresses, wiring, envelope, deployed bytecode, callback funding, Reactive reserve and evidence record, re-reads a decisive receipt for every full cycle from the chain, and exits non-zero if any check fails.
 
 #### The backtest, including where Helm loses

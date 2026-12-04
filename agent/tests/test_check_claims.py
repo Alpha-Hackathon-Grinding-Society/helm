@@ -38,7 +38,7 @@ def registry(name: str) -> int:
 
 @pytest.fixture()
 def guard(tmp_path, monkeypatch):
-    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json", "docs/FORECAST-GRADING.json"):
+    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json", "docs/FORECAST-GRADING.json", "docs/FORECAST-SIGNIFICANCE.json"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / rel, tmp_path / rel)
     module = load_guard()
@@ -163,6 +163,24 @@ def test_a_stale_test_badge_fails(guard, capsys):
     doc.write_text(f"![tests](https://img.shields.io/badge/tests-{total - 1}%20passing-2FA46A)\n")
     assert module.main() == 1
     assert "tests_total" in capsys.readouterr().err
+
+
+def test_forecast_skill_must_be_stated_as_the_test_decides(guard, capsys):
+    """'Beats' is rejected; the README, the submission and JUDGES must carry the tested sentence."""
+    module, doc = guard
+    sentence = "comparable to simple baselines on 139 live forecasts; the difference is not statistically significant"
+    significance = json.loads((REPO_ROOT / "docs" / "FORECAST-SIGNIFICANCE.json").read_text())
+    assert not significance["allLower"], "this test is written for the committed, non-significant result"
+    doc.write_text(f"Forecast skill: {sentence}.\n")
+    assert module.main() == 0
+    doc.write_text(f"Forecast skill: {sentence}. The model beats both baselines.\n")
+    assert module.main() == 1
+    assert "beats both baselines" in capsys.readouterr().err
+    readme = doc.parent / "README.md"
+    readme.write_text("The model is good.\n")
+    module.DOCS.append(readme)
+    assert module.main() == 1
+    assert "does not state forecast skill" in capsys.readouterr().err
 
 
 def test_the_frozen_v1_file_is_derived_from_the_v1_record():
