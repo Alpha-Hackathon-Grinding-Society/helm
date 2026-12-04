@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { agentHealthText, type AgentHealth } from "@/lib/agent-health";
 
 type State =
   | { phase: "reading" }
-  | { phase: "read"; at: number; lasna: Side; base: Side }
+  | { phase: "read"; at: number; lasna: Side; base: Side; agent: Side }
   | { phase: "failed" };
 
 type Side = { ok: boolean; paused: boolean; detail: string };
 
 /**
- * Both chains' status, always visible in the sidebar. It reads `/api/state` once per page
+ * Both chains' status and whether the agent is answering, always visible in the top bar. It reads `/api/state` once per page
  * load, so the status is the chain's own answer at that moment, never a remembered value.
  */
 export function ChainStatus() {
@@ -24,6 +25,7 @@ export function ChainStatus() {
       .then((snapshot) => {
         const reactive = snapshot.reactive;
         const vault = snapshot.vault;
+        const agent = snapshot.agent as AgentHealth | null;
         setState({
           phase: "read",
           at: snapshot.fetchedAt,
@@ -33,6 +35,9 @@ export function ChainStatus() {
           base: vault
             ? { ok: true, paused: Boolean(vault.paused), detail: vault.paused ? "vault paused" : "vault running" }
             : { ok: false, paused: false, detail: "no answer" },
+          agent: agent
+            ? { ok: agent.status === "answering", paused: false, detail: agentHealthText(agent) }
+            : { ok: false, paused: true, detail: "unread" },
         });
       })
       .catch(() => setState({ phase: "failed" }))
@@ -62,6 +67,7 @@ export function ChainStatus() {
     >
       {item("Lasna", state.phase === "read" ? state.lasna : undefined)}
       {item("Base", state.phase === "read" ? state.base : undefined)}
+      {item("Agent", state.phase === "read" ? state.agent : undefined)}
     </div>
   );
 }

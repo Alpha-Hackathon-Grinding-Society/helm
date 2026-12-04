@@ -11,9 +11,10 @@
  * Nothing here is a fixture. If the chain is unreachable the page says so rather than
  * showing a stale number that looks live.
  */
-import { createPublicClient, http, formatUnits, type PublicClient } from "viem";
+import { createPublicClient, http, formatUnits, parseAbiItem, type PublicClient } from "viem";
 import { baseSepolia } from "viem/chains";
 import type { Deployment, Limits } from "./deployment";
+import { AGENT_DOWN_AFTER_MIN, agentHealth, type AgentHealth } from "./agent-health";
 
 export type VaultState = {
   address: string;
@@ -53,6 +54,8 @@ export type ChainSnapshot = {
   fetchedAt: number;
   vault: VaultState | null;
   reactive: ReactiveState | null;
+  /** Whether the agent is answering, from its last ProposalPosted on the vault; null when unread. */
+  agent: AgentHealth | null;
   errors: string[];
 };
 
@@ -110,6 +113,28 @@ const REACTIVE_ABI = [
   { name: "feeEdgeMeasured", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "bool" }] },
   { name: "feeEdgeBps", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
 ] as const;
+
+const PROPOSAL_POSTED = parseAbiItem(
+  "event ProposalPosted(address indexed proposer, uint256 indexed cycleId, uint256 lpShareBps, uint256 rangeWidthBps, uint256 forecastVolBps, uint256 forecastYieldBps, uint256 proposedAt)",
+);
+// Base Sepolia makes a block every 2 seconds; the window reaches back past the threshold.
+const BASE_BLOCK_SEC = 2;
+
+/** The agent's last proposal on the vault inside the health window, read from the chain. */
+async function readAgentHealth(base: PublicClient, vault: string): Promise<AgentHealth> {
+  const head = await base.getBlock({ blockTag: "latest" });
+  const span = BigInt(Math.ceil(((AGENT_DOWN_AFTER_MIN + 5) * 60) / BASE_BLOCK_SEC));
+  const logs = await base.getLogs({
+    address: vault as `0x${string}`,
+    event: PROPOSAL_POSTED,
+    fromBlock: head.number > span ? head.number - span : BigInt(0),
+    toBlock: head.number,
+  });
+  const last = logs[logs.length - 1];
+  if (!last || last.blockNumber === null) return agentHealth(null, Number(head.timestamp));
+  const block = await base.getBlock({ blockNumber: last.blockNumber });
+  return agentHealth({ cycleId: Number(last.args.cycleId), at: Number(block.timestamp) }, Number(head.timestamp));
+}
 
 function makeClient(rpcUrl: string): PublicClient {
   return createPublicClient({
@@ -221,7 +246,14 @@ export async function readChainState(deployment: Deployment): Promise<ChainSnaps
     errors.push(`enforcer on Lasna: ${(error as Error).message}`);
   }
 
-  return { fetchedAt: Date.now(), vault, reactive, errors };
+  let agent: AgentHealth | null = null;
+  try {
+    agent = await readAgentHealth(base, deployment.vault);
+  } catch (error) {
+    errors.push(`agent health on Base: ${(error as Error).message}`);
+  }
+
+  return { fetchedAt: Date.now(), vault, reactive, agent, errors };
 }
 
 /**
@@ -243,6 +275,7 @@ export async function readChainStateWithTimeout(
           fetchedAt: Date.now(),
           vault: null,
           reactive: null,
+          agent: null,
           errors: [`the chains did not answer within ${Math.round(timeoutMs / 1000)}s`],
         }),
       timeoutMs,
@@ -255,6 +288,7 @@ export async function readChainStateWithTimeout(
       fetchedAt: Date.now(),
       vault: null,
       reactive: null,
+      agent: null,
       errors: [(error as Error).message],
     };
   } finally {
