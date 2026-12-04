@@ -144,6 +144,12 @@ Unanswered cycles over the whole run, by cause: {summary['missedByKind']['host']
 
 def main() -> int:
     rows = [json.loads(line) for line in RECORD.read_text().splitlines() if line.strip()]
+    # With a committed ledger snapshot, count only the cycles up to its last one, so the
+    # shares describe the same moment as the snapshot the documents name.
+    snapshot = ROOT / "agent" / "ledger" / "snapshots" / "snapshot.json"
+    if snapshot.exists():
+        through = json.loads(snapshot.read_text())["cycles"]["to"]
+        rows = [r for r in rows if not isinstance(r.get("cycleId"), int) or r["cycleId"] <= through]
     fix = json.loads(FIX.read_text()) if FIX.exists() else None
     windows = json.loads(OUTAGES.read_text())["windows"]
     gaps = [json.loads(line) for line in HOST_GAPS.read_text().splitlines() if line.strip()] if HOST_GAPS.exists() else []

@@ -238,7 +238,11 @@ def test_the_ledger_snapshot_must_be_its_metadata_and_agree_with_the_chain(guard
     meta = {"takenAt": "2026-12-04T21:27:40Z", "rows": len(posted), "cycles": {"from": posted[0], "to": posted[-1]},
             "files": {"cycles-v2.snapshot.jsonl": hashlib.sha256(body.encode()).hexdigest()}}
     (snap / "snapshot.json").write_text(json.dumps(meta))
+    doc.write_text(f"Written from the ledger snapshot: cycles {posted[0]}–{posted[-1]}, taken 21:27 UTC on 4 December 2026.\n")
     assert module.main() == 0
+    doc.write_text(f"Written from the ledger snapshot: cycles {posted[0]}–{posted[-1]}, taken 21:28 UTC on 4 December 2026.\n")
+    assert module.main() == 1
+    assert "is not the committed snapshot's" in capsys.readouterr().err
     body = "".join(json.dumps({"cycleId": c}) + "\n" for c in posted[:-2] + [posted[-1]])  # one answered cycle dropped
     (snap / "cycles-v2.snapshot.jsonl").write_text(body)
     assert module.main() == 1

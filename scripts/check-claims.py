@@ -321,6 +321,30 @@ def main() -> int:
                 f"agent/ledger/snapshots/snapshot.json says {meta['rows']} rows, cycles {meta['cycles']['from']}–{meta['cycles']['to']}; "
                 f"the file has {len(rows)} rows, cycles {min(ids)}–{max(ids)}"
             )
+        # The documents name the snapshot they were written from; that label is the metadata's.
+        import time as _time
+
+        taken = _time.strptime(meta["takenAt"], "%Y-%m-%dT%H:%M:%SZ")
+        label = (
+            f"cycles {meta['cycles']['from']}–{meta['cycles']['to']}, taken {_time.strftime('%H:%M', taken)} UTC "
+            f"on {taken.tm_mday} {_time.strftime('%B %Y', taken)}"
+        )
+        label_rx = re.compile(r"cycles \d+–\d+, taken \d\d:\d\d UTC on \d{1,2} [A-Z][a-z]+ \d{4}")
+        for path in DOCS:
+            try:
+                text = path.read_text()
+            except FileNotFoundError:
+                continue
+            rel = str(path.relative_to(ROOT))
+            for number, line in enumerate(text.splitlines(), 1):
+                for match in label_rx.finditer(line):
+                    checked += 1
+                    if match.group(0) != label:
+                        failures.append(f"{rel}:{number}: {match.group(0)!r} is not the committed snapshot's {label!r}")
+            if path.name in ("README.md", "JUDGES.md", "SUBMISSION.md"):
+                checked += 1
+                if label not in text:
+                    failures.append(f"{rel}: does not name the ledger snapshot it was written from: {label!r}")
         chain_posted = {
             row["cycleId"]
             for row in (json.loads(line) for line in (ROOT / "agent" / "ledger" / "chain-events.jsonl").read_text().splitlines() if line.strip())
