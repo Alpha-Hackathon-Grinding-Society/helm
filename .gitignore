@@ -48,3 +48,6 @@ dashboard/data/
 dashboard/public/helm-demo.mp4
 .vercel
 .env*
+
+# the agent's liveness stamp for host-gap detection (agent/helm_agent/hostgap.py)
+agent/ledger/heartbeat

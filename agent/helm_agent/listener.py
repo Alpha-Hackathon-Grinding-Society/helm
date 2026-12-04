@@ -33,6 +33,7 @@ from helm_agent.data import (
     sync_history,
 )
 from helm_agent.features import FEATURE_NAMES, live_features
+from helm_agent import hostgap
 from helm_agent.llm import explain
 from helm_agent.model import AllocationModel
 from helm_agent.policy import Envelope, decide
@@ -431,8 +432,25 @@ class Agent:
                 flush=True,
             )
 
+        # A host gap (the laptop slept, the VM starved or was shut down) is labelled, not left to
+        # read like the agent deciding not to act. The gap is written once the next full pass has
+        # run, with the cycles that pass found already closed.
+        gaps_path = self.ledger_path.parent / "host-gaps.jsonl"
+        heartbeat = self.ledger_path.parent / "heartbeat"
+        pending_gap = hostgap.startup_gap(heartbeat, time.time())
+        if pending_gap:
+            print(f"host gap ({pending_gap.kind}) before this start: {pending_gap.seconds} s", flush=True)
+        detector = hostgap.GapDetector()
+        self._skipped_closed = []
+
         handled = 0
         while max_cycles == 0 or handled < max_cycles:
+            hostgap.beat(heartbeat, time.time())
+            gap = detector.tick()
+            if gap:
+                print(f"host gap ({gap.kind}) detected: {gap.seconds} s", flush=True)
+                pending_gap = gap if pending_gap is None else hostgap.Gap(pending_gap.kind, pending_gap.start, gap.end)
+                self._skipped_closed = []
             if sync_history_each_cycle:
                 self._maybe_start_sync()
 
@@ -463,10 +481,16 @@ class Agent:
                 llm_timeout_sec=llm_timeout_sec,
                 reconcile_wait=reconcile_wait,
             )
+            if completed and pending_gap:
+                pending_gap.skipped = sorted(set(self._skipped_closed))
+                hostgap.record(pending_gap, gaps_path)
+                print(pending_gap.line(), flush=True)
+                pending_gap = None
             if completed:
                 # Advance the cursor only after every request in this window has been
                 # answered or deliberately skipped. A failure leaves it where it was, so
                 # the same cycle is retried instead of disappearing behind the cursor.
+                self._skipped_closed = []
                 self.base_cursor = head + 1
                 handled += answered_now
             else:
@@ -493,6 +517,7 @@ class Agent:
                 # The contract will refuse a proposal that arrives after its freshness
                 # window closed. Posting one anyway would only burn gas to prove a rule
                 # the chain already proved when it wrote the cycle off.
+                getattr(self, "_skipped_closed", []).append(request.cycle_id)
                 print(
                     f"cycle {request.cycle_id}: skipped, the freshness window closed "
                     f"{(int(time.time()) - request.requested_at)}s ago",

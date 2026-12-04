@@ -32,6 +32,10 @@ WorkingDirectory=%h/helm
 ExecStart=/bin/bash scripts/run-agent.sh
 Restart=always
 RestartSec=30
+# On 4 December two ffmpeg renders on the same VM ran it out of memory twice (14:57-16:22 and
+# 16:28-17:03 UTC); the kernel thrashed until the OOM killer fired. The agent survived both, but
+# when the killer fires it should take anything other than the agent.
+OOMScoreAdjust=-800
 # The supervisor writes its own logs; this captures anything the supervisor prints
 # outside them (startup failures, the lock refusal).
 StandardOutput=append:%h/helm/agent/logs/supervisor.out
