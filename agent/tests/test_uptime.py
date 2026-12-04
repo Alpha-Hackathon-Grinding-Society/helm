@@ -40,3 +40,13 @@ def test_misses_are_counted_by_the_kind_of_their_window():
     rows = [row(1, 100, False), row(2, 200, False), row(3, 300, True), row(4, 400, False), row(5, 5_000, True)]
     windows = [{"from": 1, "to": 1, "kind": "host"}, {"from": 2, "to": 3, "kind": "error"}]
     assert m.analyse(rows, None, windows)["missedByKind"] == {"host": 1, "error": 1, "declined": 0, "undiagnosed": 1}
+
+
+def test_a_host_gap_is_closed_by_the_first_cycle_answered_after_it():
+    m = load()
+    rows = [row(535, 100, True), row(536, 900, True)]
+    rows[0]["posted"]["proposedAt"] = 150
+    rows[1]["posted"]["proposedAt"] = 1_000
+    gap = {"hostGap": {"kind": "down", "start": 200, "end": 950, "startUtc": "a", "endUtc": "b", "seconds": 750}, "cyclesSkipped": None}
+    [closed] = m.analyse(rows, None, [], [gap])["hostGaps"]
+    assert closed["firstAnsweredCycle"] == 536 and closed["kind"] == "down"

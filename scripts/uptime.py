@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "agent" / "ledger" / "chain-events.jsonl"
 FIX = ROOT / "deployments" / "uptime-fix.json"
 OUTAGES = ROOT / "deployments" / "outages.json"
+HOST_GAPS = ROOT / "agent" / "ledger" / "host-gaps.jsonl"
 OUT_JSON = ROOT / "docs" / "UPTIME.json"
 OUT_MD = ROOT / "docs" / "UPTIME.md"
 FRESHNESS_SEC = 600
@@ -56,7 +57,23 @@ def missed_by_kind(rows: list[dict], windows: list[dict]) -> dict:
     return out
 
 
-def analyse(rows: list[dict], fix: dict | None, windows: list[dict] | None = None) -> dict:
+def close_gaps(gaps: list[dict], rows: list[dict]) -> list[dict]:
+    """Each host gap the agent logged, closed by the first cycle it answered after the gap ended."""
+    answered = sorted((r["posted"]["proposedAt"], r["cycleId"]) for r in rows if r.get("posted") and r["posted"].get("proposedAt"))
+    out = []
+    for gap in gaps:
+        g = gap["hostGap"]
+        first = next(((at, cycle) for at, cycle in answered if at >= g["end"]), None)
+        out.append({
+            "kind": g["kind"], "startUtc": g["startUtc"], "endUtc": g["endUtc"], "seconds": g["seconds"],
+            "cyclesSkipped": gap.get("cyclesSkipped"),
+            "firstAnsweredCycle": None if first is None else first[1],
+            "firstAnsweredAt": None if first is None else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(first[0])),
+        })
+    return out
+
+
+def analyse(rows: list[dict], fix: dict | None, windows: list[dict] | None = None, gaps: list[dict] | None = None) -> dict:
     rows = sorted((r for r in rows if r.get("opened")), key=lambda r: r["cycleId"])
     collected = max(r["opened"]["openedAt"] for r in rows)
     # a cycle whose window had not closed when the record was collected is not counted yet
@@ -70,12 +87,25 @@ def analyse(rows: list[dict], fix: dict | None, windows: list[dict] | None = Non
         "sinceFix": summarise(since) if fix else None,
         "fix": fix,
         # cycle 8 is the autonomous exit: no proposal window was opened, so it is not a miss
+        "hostGaps": close_gaps(gaps or [], rows),
         "missedByKind": missed_by_kind([r for r in settled if not r.get("autonomousExit")], windows or []),
     }
 
 
 def pct(s: dict | None) -> str:
     return "—" if not s or s["share"] is None else f"{s['share']:.1%}"
+
+
+def gap_text(gaps: list[dict]) -> str:
+    if not gaps:
+        return "The agent has logged no host gap since it began labelling them (`agent/ledger/host-gaps.jsonl`)."
+    lines = ["Host gaps the agent logged itself (`agent/ledger/host-gaps.jsonl`), each closed by the first cycle it answered afterwards:", "",
+             "| Kind | From | To | Seconds | Cycles skipped | First answered after |", "| --- | --- | --- | --- | --- | --- |"]
+    for g in gaps:
+        skipped = "none" if not g["cyclesSkipped"] else f"{g['cyclesSkipped'][0]}–{g['cyclesSkipped'][1]}"
+        first = "not yet" if g["firstAnsweredCycle"] is None else f"cycle {g['firstAnsweredCycle']} at {g['firstAnsweredAt']}"
+        lines.append(f"| {g['kind']} | {g['startUtc']} | {g['endUtc']} | {g['seconds']} | {skipped} | {first} |")
+    return "\n".join(lines)
 
 
 def write(summary: dict) -> None:
@@ -105,6 +135,8 @@ A cycle is answered when the agent's `ProposalPosted` for it is on Base Sepolia.
 | --- | --- | --- | --- | --- |
 {chr(10).join(rows)}
 
+{gap_text(summary['hostGaps'])}
+
 Unanswered cycles over the whole run, by cause: {summary['missedByKind']['host']} host gap (agent suspended), {summary['missedByKind']['error']} agent error, {summary['missedByKind']['declined']} agent chose not to act, {summary['missedByKind']['undiagnosed']} undiagnosed.
 """)
 
@@ -113,7 +145,8 @@ def main() -> int:
     rows = [json.loads(line) for line in RECORD.read_text().splitlines() if line.strip()]
     fix = json.loads(FIX.read_text()) if FIX.exists() else None
     windows = json.loads(OUTAGES.read_text())["windows"]
-    summary = analyse(rows, fix, windows)
+    gaps = [json.loads(line) for line in HOST_GAPS.read_text().splitlines() if line.strip()] if HOST_GAPS.exists() else []
+    summary = analyse(rows, fix, windows, gaps)
     write(summary)
     for key in ("sinceFix", "last24h", "wholeRun", "missedByKind"):
         print(key, summary[key])
