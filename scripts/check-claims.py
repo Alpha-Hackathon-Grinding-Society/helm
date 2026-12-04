@@ -111,7 +111,7 @@ def main() -> int:
         (r"(?<!of )\b(\d+) cycles were written off", {"1": "unanswered"}),
         (r"(?<!of )\b(\d+) cycles written off", {"1": "unanswered"}),
         (r"\b(\d+) of (\d+) cycles were written off", {"1": "unanswered", "2": "cycles"}),
-        (r"answered \*\*(\d+) of (\d+)\*\* cycles(?! since the host fix| in the last 24 hours)", {"1": "answered", "2": "answered_open"}),
+        (r"answered \*\*(\d+) of (\d+)\*\* cycles(?! over the whole run| in the last 24 hours)", {"1": "answered", "2": "answered_open"}),
         (r"completion rate is \*\*(\d+) of (\d+)", {"1": "answered", "2": "cycles"}),
         (r"(\d+) Foundry tests", {"1": "foundry"}),
         (r"(\d+) Python tests", {"1": "python"}),
@@ -129,7 +129,7 @@ def main() -> int:
         # Phrasings that drifted past the guard on 3 December: "73 complete cycles out of
         # 322 opened", "248 of 322, in thirteen windows", "answered 73 of 74 cycles".
         (r"(\d+) (?:complete|full) cycles out of (\d+)", {"1": "full", "2": "cycles"}),
-        (r"answered \*{0,2}(\d+) of (\d+)\*{0,2} cycles(?! since the host fix| in the last 24 hours)", {"1": "answered", "2": "answered_open"}),
+        (r"answered \*{0,2}(\d+) of (\d+)\*{0,2} cycles(?! over the whole run| in the last 24 hours)", {"1": "answered", "2": "answered_open"}),
         (r"(\d+) cycles written off unanswered", {"1": "unanswered"}),
         (r"(\d+) tests across three suites", {"1": "tests_total"}),
         (r"badge/tests-(\d+)%20passing", {"1": "tests_total"}),
@@ -308,10 +308,15 @@ def main() -> int:
         r"|(?<!last )\b(?:24|twenty-four)[- ]hours?\b(?! answered)",
         re.IGNORECASE,
     )
+    # The post-fix share is never quoted alone: the headline states the whole-run share and the
+    # post-fix share, with the fix cycle, side by side, exactly as docs/UPTIME.json has them.
     headline = None
     if uptime and uptime.get("sinceFix") and uptime["sinceFix"]["cycles"]:
-        fix = uptime["sinceFix"]
-        headline = f"answered {fix['answered']} of {fix['cycles']} cycles since the host fix ({fix['share']:.0%})"
+        whole, fix = uptime["wholeRun"], uptime["sinceFix"]
+        headline = (
+            f"answered {whole['answered']} of {whole['cycles']} cycles over the whole run ({whole['share']:.0%}); "
+            f"{fix['answered']} of {fix['cycles']} since the host fix at cycle {uptime['fix']['fixCycle']} ({fix['share']:.0%})"
+        )
     for path in DOCS:
         try:
             text = path.read_text()
@@ -322,14 +327,16 @@ def main() -> int:
             for match in banned.finditer(line):
                 checked += 1
                 failures.append(f"{rel}:{number}: {match.group(0)!r}: uptime is stated from docs/UPTIME.json, never as continuous")
-            for match in re.finditer(r"answered (\d+) of (\d+) cycles since the host fix \((\d+)%\)", line):
+            if re.search(r"since the host fix", line):
                 checked += 1
-                if headline is None or match.group(0) != headline:
-                    failures.append(f"{rel}:{number}: {match.group(0)!r} is not docs/UPTIME.json's {headline!r}")
+                if headline is None or headline not in line:
+                    failures.append(
+                        f"{rel}:{number}: a post-fix figure must be stated as docs/UPTIME.json's whole-run and post-fix pair: {headline!r}"
+                    )
         if headline and path.name in ("README.md", "JUDGES.md", "SUBMISSION.md"):
             checked += 1
             if headline not in text:
-                failures.append(f"{rel}: does not state the post-fix headline {headline!r}")
+                failures.append(f"{rel}: does not state the uptime headline {headline!r}")
 
     # The live dashboard has one address, written once in the deployment record. A link to
     # any other *.vercel.app host is a link to a deployment that is no longer the entry.
