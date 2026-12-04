@@ -45,7 +45,18 @@ def summarise(rows: list[dict]) -> dict:
     }
 
 
-def analyse(rows: list[dict], fix: dict | None) -> dict:
+def missed_by_kind(rows: list[dict], windows: list[dict]) -> dict:
+    """Unanswered cycles by the kind of their recorded outage window; uncovered ones are undiagnosed."""
+    out = {"host": 0, "error": 0, "declined": 0, "undiagnosed": 0}
+    for r in rows:
+        if r.get("posted"):
+            continue
+        window = next((w for w in windows if w["from"] <= r["cycleId"] <= w["to"]), None)
+        out[window["kind"] if window else "undiagnosed"] += 1
+    return out
+
+
+def analyse(rows: list[dict], fix: dict | None, windows: list[dict] | None = None) -> dict:
     rows = sorted((r for r in rows if r.get("opened")), key=lambda r: r["cycleId"])
     collected = max(r["opened"]["openedAt"] for r in rows)
     # a cycle whose window had not closed when the record was collected is not counted yet
@@ -58,6 +69,8 @@ def analyse(rows: list[dict], fix: dict | None) -> dict:
         "last24h": summarise(day),
         "sinceFix": summarise(since) if fix else None,
         "fix": fix,
+        # cycle 8 is the autonomous exit: no proposal window was opened, so it is not a miss
+        "missedByKind": missed_by_kind([r for r in settled if not r.get("autonomousExit")], windows or []),
     }
 
 
@@ -91,15 +104,18 @@ A cycle is answered when the agent's `ProposalPosted` for it is on Base Sepolia.
 | Window | Cycles | Answered | Missed | Answered share |
 | --- | --- | --- | --- | --- |
 {chr(10).join(rows)}
+
+Unanswered cycles over the whole run, by cause: {summary['missedByKind']['host']} host gap (agent suspended), {summary['missedByKind']['error']} agent error, {summary['missedByKind']['declined']} agent chose not to act, {summary['missedByKind']['undiagnosed']} undiagnosed.
 """)
 
 
 def main() -> int:
     rows = [json.loads(line) for line in RECORD.read_text().splitlines() if line.strip()]
     fix = json.loads(FIX.read_text()) if FIX.exists() else None
-    summary = analyse(rows, fix)
+    windows = json.loads(OUTAGES.read_text())["windows"]
+    summary = analyse(rows, fix, windows)
     write(summary)
-    for key in ("sinceFix", "last24h", "wholeRun"):
+    for key in ("sinceFix", "last24h", "wholeRun", "missedByKind"):
         print(key, summary[key])
     return 0
 

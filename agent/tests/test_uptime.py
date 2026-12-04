@@ -33,3 +33,10 @@ def test_no_fix_recorded_means_no_post_fix_figure():
     m = load()
     s = m.analyse([row(1, 100, True)], None)
     assert s["sinceFix"] is None
+
+
+def test_misses_are_counted_by_the_kind_of_their_window():
+    m = load()
+    rows = [row(1, 100, False), row(2, 200, False), row(3, 300, True), row(4, 400, False), row(5, 5_000, True)]
+    windows = [{"from": 1, "to": 1, "kind": "host"}, {"from": 2, "to": 3, "kind": "error"}]
+    assert m.analyse(rows, None, windows)["missedByKind"] == {"host": 1, "error": 1, "declined": 0, "undiagnosed": 1}

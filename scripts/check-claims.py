@@ -327,6 +327,19 @@ def main() -> int:
             for match in banned.finditer(line):
                 checked += 1
                 failures.append(f"{rel}:{number}: {match.group(0)!r}: uptime is stated from docs/UPTIME.json, never as continuous")
+            if uptime and uptime.get("missedByKind"):
+                for phrase, kind in (
+                    (r"\b(\d+) host gaps?\b", "host"),
+                    (r"\b(\d+) agent errors?\b", "error"),
+                    (r"\b(\d+) agent chose not to act\b", "declined"),
+                    (r"\b(\d+) (?:cycles? )?undiagnosed\b", "undiagnosed"),
+                ):
+                    for match in re.finditer(phrase, line):
+                        checked += 1
+                        if int(match.group(1)) != uptime["missedByKind"][kind]:
+                            failures.append(
+                                f"{rel}:{number}: {match.group(0)!r} says {match.group(1)}, docs/UPTIME.json missedByKind.{kind} is {uptime['missedByKind'][kind]}"
+                            )
             if re.search(r"since the host fix", line):
                 checked += 1
                 if headline is None or headline not in line:

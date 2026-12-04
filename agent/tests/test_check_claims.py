@@ -206,10 +206,14 @@ def test_uptime_is_never_called_continuous_and_the_post_fix_share_never_stands_a
         "wholeRun": {"cycles": 572, "answered": 196, "share": 0.3427},
         "sinceFix": {"cycles": 40, "answered": 39, "share": 0.975},
         "fix": {"fixCycle": 537},
+        "missedByKind": {"host": 222, "error": 142, "declined": 7, "undiagnosed": 4},
     }))
     pair = "answered 196 of 572 cycles over the whole run (34%); 39 of 40 since the host fix at cycle 537 (98%)"
     doc.write_text(f"The agent {pair}.\n")
     assert module.main() == 0
+    doc.write_text("Missed: 222 host gap (agent suspended), 142 agent error, 7 agent chose not to act, 5 undiagnosed.\n")
+    assert module.main() == 1
+    assert "'5 undiagnosed' says 5, docs/UPTIME.json missedByKind.undiagnosed is 4" in capsys.readouterr().err
     doc.write_text("It answered 39 of 40 cycles since the host fix (98%).\n")
     assert module.main() == 1
     assert "whole-run and post-fix pair" in capsys.readouterr().err
