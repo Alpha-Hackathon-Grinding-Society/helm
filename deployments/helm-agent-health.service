@@ -1,0 +1,15 @@
+# Asks the chain whether the agent is answering cycles (scripts/agent-health.py). Run by
+# helm-agent-health.timer every 5 minutes. Writes agent/logs/health.json, appends a line to
+# agent/logs/health.log ("ok ..." or "ALERT agent not answering ..."), and exits 1 when the
+# agent is down, so `systemctl --user status helm-agent-health` shows the failure too.
+#
+# Install:
+#   cp deployments/helm-agent-health.service deployments/helm-agent-health.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now helm-agent-health.timer
+[Unit]
+Description=Helm agent health: is the agent answering cycles on chain?
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/helm
+ExecStart=%h/helm/agent/.venv/bin/python scripts/agent-health.py

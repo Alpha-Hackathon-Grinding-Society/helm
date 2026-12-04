@@ -117,19 +117,30 @@ const REACTIVE_ABI = [
 const PROPOSAL_POSTED = parseAbiItem(
   "event ProposalPosted(address indexed proposer, uint256 indexed cycleId, uint256 lpShareBps, uint256 rangeWidthBps, uint256 forecastVolBps, uint256 forecastYieldBps, uint256 proposedAt)",
 );
-// Base Sepolia makes a block every 2 seconds; the window reaches back past the threshold.
-const BASE_BLOCK_SEC = 2;
+// The public Base Sepolia node refuses log ranges over 50,000 blocks.
+const LOG_CHUNK = BigInt(45_000);
 
 /** The agent's last proposal on the vault inside the health window, read from the chain. */
 async function readAgentHealth(base: PublicClient, vault: string): Promise<AgentHealth> {
   const head = await base.getBlock({ blockTag: "latest" });
-  const span = BigInt(Math.ceil(((AGENT_DOWN_AFTER_MIN + 5) * 60) / BASE_BLOCK_SEC));
-  const logs = await base.getLogs({
-    address: vault as `0x${string}`,
-    event: PROPOSAL_POSTED,
-    fromBlock: head.number > span ? head.number - span : BigInt(0),
-    toBlock: head.number,
-  });
+  // The block time is measured, not assumed: Base Sepolia makes a block every 0.2 s today, and
+  // a window sized for 2 s blocks would cover five minutes instead of fifty.
+  const earlier = await base.getBlock({ blockNumber: head.number - BigInt(10_000) });
+  const blockSec = Math.max(0.05, Number(head.timestamp - earlier.timestamp) / 10_000);
+  const span = BigInt(Math.ceil(((AGENT_DOWN_AFTER_MIN + 5) * 60) / blockSec));
+  const from = head.number > span ? head.number - span : BigInt(0);
+  const ranges: [bigint, bigint][] = [];
+  for (let lo = from; lo <= head.number; lo += LOG_CHUNK) {
+    const hi = lo + LOG_CHUNK - BigInt(1);
+    ranges.push([lo, hi < head.number ? hi : head.number]);
+  }
+  const logs = (
+    await Promise.all(
+      ranges.map(([lo, hi]) =>
+        base.getLogs({ address: vault as `0x${string}`, event: PROPOSAL_POSTED, fromBlock: lo, toBlock: hi }),
+      ),
+    )
+  ).flat();
   const last = logs[logs.length - 1];
   if (!last || last.blockNumber === null) return agentHealth(null, Number(head.timestamp));
   const block = await base.getBlock({ blockNumber: last.blockNumber });
