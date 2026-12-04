@@ -561,6 +561,33 @@ def write_jsonl(records: list[dict], path: Path, meta: dict | None = None) -> No
             handle.write(json.dumps(record, sort_keys=True) + "\n")
 
 
+def segment_runs(runs: list[list[dict]], windows: list[dict]) -> list[tuple[list[dict], dict | None]]:
+    """Split each run of expired cycles by the recorded outage window each cycle falls in.
+
+    One run can have more than one cause (the laptop slept, then the first cycles after it
+    woke were missed for a reason the record does not show), so a run is cut wherever the
+    covering window changes; cycles no window covers form undiagnosed segments.
+    """
+
+    def window_of(cycle_id: int) -> dict | None:
+        for window in windows:
+            if window.get("from", 0) <= cycle_id <= window.get("to", -1):
+                return window
+        return None
+
+    segments: list[tuple[list[dict], dict | None]] = []
+    for run in runs:
+        current: tuple[list[dict], dict | None] | None = None
+        for row in run:
+            window = window_of(row["cycleId"])
+            if current is not None and current[1] is window:
+                current[0].append(row)
+            else:
+                current = ([row], window)
+                segments.append(current)
+    return segments
+
+
 def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict | None = None) -> None:
     lasna_url = deployment["reactive"]["explorer"].rstrip("/") + "/tx/"
     base_url = deployment["explorer"].rstrip("/") + "/tx/"
@@ -649,36 +676,29 @@ def write_markdown(records: list[dict], deployment: dict, path: Path, meta: dict
             outages = {}
         windows = outages.get("windows", [])
 
-        def cause_for(run: list[dict]) -> dict | None:
-            first, last = run[0]["cycleId"], run[-1]["cycleId"]
-            for window in windows:
-                if window.get("from") == first and window.get("to") == last:
-                    return window
-            return None
+        segments = segment_runs(runs, windows)
 
         add("Why each window expired, in the operator's own record (`deployments/outages.json`):")
         add("")
         add("| Cycles | Window | When | Cause | Fixed in |")
         add("| --- | --- | --- | --- | --- |")
-        for run in runs:
-            window = cause_for(run)
-            span = f"{run[0]['cycleId']}" if len(run) == 1 else f"{run[0]['cycleId']}–{run[-1]['cycleId']}"
-            when = f"{opened_utc(run[0])[5:]} → {opened_utc(run[-1])[5:]}"
+        for segment, window in segments:
+            span = f"{segment[0]['cycleId']}" if len(segment) == 1 else f"{segment[0]['cycleId']}–{segment[-1]['cycleId']}"
+            when = f"{opened_utc(segment[0])[5:]} → {opened_utc(segment[-1])[5:]}"
             cause = window["cause"] if window else "undiagnosed"
             fixed = f"`{window['fixedIn']}`" if window and window.get("fixedIn") else "—"
-            add(f"| {len(run)} | {span} | {when} | {cause} | {fixed} |")
+            add(f"| {len(segment)} | {span} | {when} | {cause} | {fixed} |")
         add("")
-        undiagnosed = [run for run in runs if cause_for(run) is None]
+        undiagnosed = [segment for segment, window in segments if window is None]
         if undiagnosed:
             add(
                 f"{len(undiagnosed)} window(s) have no recorded cause. They are listed as "
                 "undiagnosed rather than guessed."
             )
             add("")
-        for run in runs:
-            window = cause_for(run)
+        for segment, window in segments:
             if window:
-                add(f"- **Cycles {run[0]['cycleId']}–{run[-1]['cycleId']}:** {window['detail']}")
+                add(f"- **Cycles {segment[0]['cycleId']}–{segment[-1]['cycleId']}:** {window['detail']}")
         add("")
         add(
             "The expiry itself is the designed failure mode: the enforcer keeps opening cycles on "

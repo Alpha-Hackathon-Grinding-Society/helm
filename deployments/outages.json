@@ -58,6 +58,38 @@
       "kind": "host"
     },
     {
+      "from": 196,
+      "to": 206,
+      "cause": "the laptop slept: its lid was closed",
+      "detail": "Windows logged Kernel-Power event 42 (sleep, reason 'Button or Lid') at 13:42:10 UTC on 30 November; after three hours it hibernated ('Hibernate from Sleep - Fixed Timeout') and woke at 17:16:30 UTC (Power-Troubleshooter event 1). Every one of these cycles opened and closed inside that span. The same cause as 4 December, fixed on the host at 19:51 UTC on 4 December (lid on mains power: do nothing).",
+      "fixedIn": "host power plan (lid on AC: do nothing)",
+      "kind": "host"
+    },
+    {
+      "from": 208,
+      "to": 247,
+      "cause": "the laptop slept: its lid was closed",
+      "detail": "Windows logged Kernel-Power event 42 ('Button or Lid') at 17:24:43 UTC on 30 November, hibernated three hours later and woke at 05:18:40 UTC on 1 December. Every one of these cycles opened and closed inside that span. The same cause as 4 December, fixed on the host at 19:51 UTC on 4 December (lid on mains power: do nothing).",
+      "fixedIn": "host power plan (lid on AC: do nothing)",
+      "kind": "host"
+    },
+    {
+      "from": 258,
+      "to": 292,
+      "cause": "the laptop slept: its lid was closed",
+      "detail": "Windows logged Kernel-Power event 42 ('Button or Lid') at 08:35:20 UTC on 1 December, hibernated three hours later and woke at 21:07:43 UTC. Cycle 258 opened two minutes before the lid closed; the rest opened and closed while the laptop slept. The same cause as 4 December, fixed on the host at 19:51 UTC on 4 December (lid on mains power: do nothing).",
+      "fixedIn": "host power plan (lid on AC: do nothing)",
+      "kind": "host"
+    },
+    {
+      "from": 294,
+      "to": 299,
+      "cause": "the laptop slept: its lid was closed",
+      "detail": "The same sleep as cycles 258–292 (lid closed 08:35:20 UTC on 1 December, woke 21:07:43 UTC). Cycles 300–302 and 304 opened after the wake and are not explained by it; they stay undiagnosed. The same cause as 4 December, fixed on the host at 19:51 UTC on 4 December (lid on mains power: do nothing).",
+      "fixedIn": "host power plan (lid on AC: do nothing)",
+      "kind": "host"
+    },
+    {
       "from": 309,
       "to": 316,
       "cause": "the Base Sepolia RPC repeatedly timed out its TLS handshake",
