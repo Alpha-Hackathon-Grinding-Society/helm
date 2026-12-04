@@ -20,6 +20,8 @@ import { forecastSkillSentence } from "@/lib/forecast-skill";
 import { readSignificance } from "@/lib/forecast-skill-file";
 import { readHealthReport } from "@/lib/health-cache";
 import { AgentBanner } from "@/components/agent-banner";
+import { MISSED_LABEL, missedBreakdown } from "@/lib/missed-cycles";
+import { readOutageWindows } from "@/lib/missed-cycles-file";
 import {
   AddressLink,
   Badge,
@@ -123,6 +125,11 @@ export default async function OverviewPage() {
   const vault = snapshot.vault;
   const reactive = snapshot.reactive;
   const forecastSkill = forecastSkillSentence(readSignificance());
+  const missed = missedBreakdown(
+    chainCycles.filter((cycle) => cycle.expired && !cycle.posted).map((cycle) => cycle.cycleId),
+    readOutageWindows(),
+  );
+  const missedTotal = missed.host + missed.declined + missed.error + missed.undiagnosed;
   const modelStrategy = metrics?.strategies.model;
   const baseline = metrics?.strategies.best_rate_now;
 
@@ -444,6 +451,19 @@ export default async function OverviewPage() {
               </dd>
               <dt>Forecasts graded</dt>
               <dd>{count(reactive.gradedForecasts)}</dd>
+              {missedTotal ? (
+                <>
+                  <dt>Cycles missed</dt>
+                  <dd>
+                    {count(missedTotal)}: {count(missed.host)} {MISSED_LABEL.host} · {count(missed.error)}{" "}
+                    {MISSED_LABEL.error} · {count(missed.declined)} {MISSED_LABEL.declined} · {count(missed.undiagnosed)}{" "}
+                    {MISSED_LABEL.undiagnosed}{" "}
+                    <a href="https://github.com/Alpha-Hackathon-Grinding-Society/helm/blob/main/deployments/outages.json">
+                      windows ↗
+                    </a>
+                  </dd>
+                </>
+              ) : null}
               {forecastSkill ? (
                 <>
                   <dt>Forecast skill</dt>

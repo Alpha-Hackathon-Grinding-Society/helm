@@ -91,6 +91,10 @@ export const FORECAST_SIGNIFICANCE_PATH = firstExisting([
   path.join(REPO_ROOT, "docs", "FORECAST-SIGNIFICANCE.json"),
   path.join(APP_ROOT, "data", "FORECAST-SIGNIFICANCE.json"),
 ]);
+export const OUTAGES_PATH = firstExisting([
+  path.join(REPO_ROOT, "deployments", "outages.json"),
+  path.join(APP_ROOT, "data", "outages.json"),
+]);
 export const BENCHMARK_PATH = firstExisting([
   path.join(REPO_ROOT, "docs", "BENCHMARK.md"),
   path.join(APP_ROOT, "data", "BENCHMARK.md"),

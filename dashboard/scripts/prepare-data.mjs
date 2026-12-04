@@ -26,6 +26,7 @@ const files = [
   ["docs/BENCHMARK.md", "BENCHMARK.md"],
   ["docs/FORECAST-SIGNIFICANCE.json", "FORECAST-SIGNIFICANCE.json"],
   ["deployments/scenarios.json", "scenarios.json"],
+  ["deployments/outages.json", "outages.json"],
 ];
 
 await mkdir(outDir, { recursive: true });

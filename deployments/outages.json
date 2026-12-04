@@ -6,98 +6,165 @@
       "to": 18,
       "cause": "the agent was still reconciling the previous cycle",
       "detail": "Cycle 17 was answered, then the agent waited on its receipt and position sync. Cycle 18's 600 s freshness window closed before the loop came back around. One cycle, not a pattern.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "error"
     },
     {
       "from": 20,
       "to": 64,
       "cause": "the Base RPC hostname stopped resolving",
       "detail": "The agent logged 'Temporary failure in name resolution' and could not read the vault or sync history. The cache went 13 hours stale and the freshness gate refused to post. The gate behaved as designed: no stale forecast was published. No agent change fixes a DNS outage.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "error"
     },
     {
       "from": 67,
       "to": 134,
       "cause": "every history sync restarted the same rate-limited backlog",
       "detail": "Each attempt walked the backlog from the same block, hit the 120 s deadline at the same place and discarded the blocks it had read, so the cache never caught up. The fix persists the last block actually read and resumes after it.",
-      "fixedIn": "8565eb5"
+      "fixedIn": "8565eb5",
+      "kind": "error"
     },
     {
       "from": 138,
       "to": 142,
       "cause": "a second short stall while the cache caught up",
       "detail": "After the restart the history had to be brought current before the freshness gate opened again. Five cycles, about eighty minutes.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "declined"
     },
     {
       "from": 157,
       "to": 159,
       "cause": "the host was restarted and the agent was down",
       "detail": "The agent process did not start until 02:47 UTC (its process start time), after these three cycles had already opened. The supervisor brought it back; no cycle can be answered by a process that is not running.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "host"
     },
     {
       "from": 161,
       "to": 177,
       "cause": "the host lost DNS and RPC connectivity",
-      "detail": "The agent log records 39 name-resolution failures and 94 'could not read the vault' retries in this period. The history cache went 3.1 hours stale and the freshness gate refused to post. Same gate, same designed failure mode as cycles 20\u201364; the cause is the host network, not the agent.",
-      "fixedIn": null
+      "detail": "The agent log records 39 name-resolution failures and 94 'could not read the vault' retries in this period. The history cache went 3.1 hours stale and the freshness gate refused to post. Same gate, same designed failure mode as cycles 20–64; the cause is the host network, not the agent.",
+      "fixedIn": null,
+      "kind": "error"
     },
     {
       "from": 186,
       "to": 190,
       "cause": "the supervisor was killed with the terminal session that started it",
-      "detail": "The supervisor and the agent were started from an interactive shell, so they lived in that session's process group. When the session was torn down at about 10:38 UTC both processes died and nothing restarted them. These five cycles are not the freshness gate choosing not to publish: there was no process left to publish. The fix is deployments/helm-agent.service \u2014 systemd now owns the supervisor, restarts it if it dies, and starts it at boot (linger is enabled for this user), so no login session or terminal can take the run down with it. The agent was back at 12:17 UTC and answered the next cycle that opened.",
-      "fixedIn": "deployments/helm-agent.service"
+      "detail": "The supervisor and the agent were started from an interactive shell, so they lived in that session's process group. When the session was torn down at about 10:38 UTC both processes died and nothing restarted them. These five cycles are not the freshness gate choosing not to publish: there was no process left to publish. The fix is deployments/helm-agent.service — systemd now owns the supervisor, restarts it if it dies, and starts it at boot (linger is enabled for this user), so no login session or terminal can take the run down with it. The agent was back at 12:17 UTC and answered the next cycle that opened.",
+      "fixedIn": "deployments/helm-agent.service",
+      "kind": "host"
     },
     {
       "from": 309,
       "to": 316,
       "cause": "the Base Sepolia RPC repeatedly timed out its TLS handshake",
       "detail": "From 23:40 UTC on 1 December the agent logged repeated 'handshake operation timed out' errors reading the vault and syncing history, and its history cache went two hours stale. The freshness gate refused to post a stale forecast, so eight cycles expired with no proposal and no funds moved. The cache caught up at 02:28 UTC; no code change is involved.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "error"
     },
     {
       "from": 329,
       "to": 329,
       "cause": "the agent refused to answer on stale market history",
       "detail": "At 06:00 UTC on 2 December the Base mainnet history cache was 0.6 h old because the history sync was being rate-limited (HTTP 429 'request limit reached' in agent/logs/agent.log). The freshness gate refused to post a forecast from stale data, so the cycle expired with no proposal and no funds moved.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "declined"
     },
     {
       "from": 331,
       "to": 331,
       "cause": "the agent refused to answer on stale market history",
       "detail": "Same cause as cycle 329, at 06:36 UTC on 2 December: the history sync was rate-limited (HTTP 429), the cache was 0.6 h old, and the freshness gate held the proposal back.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "declined"
     },
     {
       "from": 343,
       "to": 343,
       "cause": "the agent was re-walking old verdicts after a restart",
       "detail": "The agent restarted at 10:04:30 UTC on 2 December. Its startup recovery rewound to a verdict older than the Lasna lookback and re-walked about 200 old cycles; cycle 343 opened at 10:13:18 and expired during that walk (it is the last line of the walk in agent/logs/agent.log). The recovery now skips verdicts older than the lookback.",
-      "fixedIn": "1fe58fd"
+      "fixedIn": "1fe58fd",
+      "kind": "error"
     },
     {
       "from": 353,
       "to": 396,
       "cause": "the host was suspended",
       "detail": "The WSL host was suspended: on 3 December the kernel's monotonic uptime was 6.1 h against 20 h of wall time, and the agent's ledger has no answers between cycle 352 (proposed 12:56:46 UTC on 2 December) and cycle 397 (opened 02:30:46 UTC on 3 December). On resume the agent skipped every cycle whose freshness window had closed; no proposal was posted and no funds moved.",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "host"
     },
     {
       "from": 406,
       "to": 406,
       "cause": "the host lost DNS",
       "detail": "At 05:13 UTC on 3 December the agent's eth_getTransactionCount failed four times with 'Temporary failure in name resolution' and the window closed before the retry. The agent now reuses the last good address when a lookup fails (netcache).",
-      "fixedIn": "05560d3"
+      "fixedIn": "05560d3",
+      "kind": "error"
     },
     {
       "from": 413,
       "to": 416,
       "cause": "the host was suspended",
       "detail": "Between about 07:16 and 08:40 UTC on 3 December the host suspended: wall-clock time advanced 11,565 s while kernel uptime advanced 6,529 s. On resume the agent skipped the four cycles whose freshness windows had closed (log: 'cycle 413: skipped, the freshness window closed 4792s ago').",
-      "fixedIn": null
+      "fixedIn": null,
+      "kind": "host"
+    },
+    {
+      "from": 450,
+      "to": 501,
+      "cause": "the laptop slept: its lid was closed",
+      "detail": "Windows logged Kernel-Power event 42 (sleep, reason 'Button or Lid') at 18:30:40 UTC on 3 December and woke at 10:11:22 UTC on 4 December. The VM's journal is silent across the same span and resumes with 'Clock change detected' and chronyd's 'Forward time jump detected!'. On wake the same agent process (pid 368, no restart) skipped the 52 cycles whose windows had closed (log: 'cycle 450: skipped, the freshness window closed 56559s ago') and answered cycle 502. Fixed on the host at 19:51 UTC on 4 December: closing the lid on mains power now does nothing (Windows power plan, LIDACTION AC = 0).",
+      "fixedIn": "host power plan (lid on AC: do nothing)",
+      "kind": "host"
+    },
+    {
+      "from": 503,
+      "to": 503,
+      "cause": "the RPC dropped the connection",
+      "detail": "At about 10:34 UTC on 4 December the agent's eth_estimateGas on Base Sepolia failed four times with '[Errno 32] Broken pipe'; the retry came after the 600 s freshness window had closed (log: 'cycle 503: failed (eth_estimateGas failed after 4 attempts: [Errno 32] Broken pipe); will retry', then 'skipped').",
+      "fixedIn": null,
+      "kind": "error"
+    },
+    {
+      "from": 506,
+      "to": 516,
+      "cause": "the laptop slept: its lid was closed",
+      "detail": "Windows logged Kernel-Power event 42 (sleep, reason 'Button or Lid') at 11:21:27 UTC on 4 December and woke at 14:29:53 UTC. The journal resumes with 'Forward time jump detected!'. On wake the cached market history was 3.3 hours old, the stale-history guard refused to post until a sync landed, the eleven closed cycles were skipped, and the same process answered cycle 517. Fixed on the host at 19:51 UTC on 4 December: closing the lid on mains power now does nothing (Windows power plan, LIDACTION AC = 0).",
+      "fixedIn": "host power plan (lid on AC: do nothing)",
+      "kind": "host"
+    },
+    {
+      "from": 518,
+      "to": 521,
+      "cause": "the VM ran out of memory",
+      "detail": "Two ffmpeg renders of this entry's demo film, run by the operator on the same VM, held about 1.0 GB and 0.9 GB. The journal logs 'Under memory pressure' from 14:50 UTC on 4 December and is silent from 14:58 to 16:22 UTC (85 minutes) while the kernel thrashed with swap exhausted ('Free swap = 0kB'). There was no clock jump and no Windows sleep event: the VM was running but starved. At 16:22:32 the OOM killer ended it by killing an unrelated service; the same agent process (pid 368, no restart) skipped the four closed cycles ('cycle 518: skipped, the freshness window closed 4697s ago') and answered cycle 522. Fixed by giving the agent OOMScoreAdjust=-800 (cd0c69f) and running renders under a memory cap.",
+      "fixedIn": "cd0c69f",
+      "kind": "host"
+    },
+    {
+      "from": 523,
+      "to": 527,
+      "cause": "the VM ran out of memory, then WSL shut the VM down",
+      "detail": "Memory exhaustion again from the same renders (ffmpeg at 0.9 GB and 0.8 GB): the journal is silent from 16:28 to 17:03 UTC on 4 December, when the OOM killer fired. The stale-history guard then refused to post on a cache 0.8 to 1.0 hours old. At 17:20:49 UTC WSL stopped the VM (no .wslconfig, so the default idle shutdown applied) and Windows recreated it at 18:01:07 UTC; systemd restarted the agent at 18:01:19 and it answered cycle 528. Fixed by OOMScoreAdjust (cd0c69f) and, on the host, vmIdleTimeout=-1 in .wslconfig.",
+      "fixedIn": "cd0c69f; host .wslconfig (vmIdleTimeout=-1)",
+      "kind": "host"
+    },
+    {
+      "from": 529,
+      "to": 530,
+      "cause": "the laptop slept: its lid was closed",
+      "detail": "Windows logged Kernel-Power event 42 (sleep, reason 'Button or Lid') at 18:12:35 UTC on 4 December and woke at 19:02:44 UTC. The journal resumes with 'Forward time jump detected!'. The same agent process (pid 438, no restart) answered cycle 531 two minutes after wake. Fixed on the host at 19:51 UTC on 4 December: closing the lid on mains power now does nothing (Windows power plan, LIDACTION AC = 0).",
+      "fixedIn": "host power plan (lid on AC: do nothing)",
+      "kind": "host"
     }
-  ]
+  ],
+  "kinds": {
+    "host": "host gap (agent suspended): the laptop slept, the VM starved or was shut down, or the agent process was not running",
+    "declined": "agent chose not to act: the stale-history guard refused to post on market data older than two bars",
+    "error": "agent error: the agent's own bug, or an RPC or DNS failure it could not get past inside the 600 s window"
+  }
 }

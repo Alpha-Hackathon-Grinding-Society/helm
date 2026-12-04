@@ -12,12 +12,21 @@ import { resolveVerdict, verdictOutcome } from "@/lib/verdict";
 import { SplitBar } from "@/components/split-bar";
 import { ReplayTarget } from "@/components/replay-target";
 import { Badge, EmptyState, Panel, TxLink, bpsLabel, bpsPct, timeLabel } from "@/components/bits";
+import { missedReason, type OutageWindow } from "@/lib/missed-cycles";
+import { readOutageWindows } from "@/lib/missed-cycles-file";
+
+/** An unanswered cycle says which kind of miss it was: host gap, the agent's choice, or its error. */
+function missedText(cycleId: number, waitedSec: number, windows: OutageWindow[]): string {
+  const why = missedReason(cycleId, windows);
+  return `expired after ${waitedSec}s: ${why.label}${why.cause ? ` (${why.cause})` : ""}`;
+}
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function CyclesPage() {
   const deployment = await loadDeployment();
+  const outages = readOutageWindows();
   const [cycles, chainCycles, scenarios] = await Promise.all([
     loadCycles(deployment),
     loadChainCycles(),
@@ -310,7 +319,9 @@ export default async function CyclesPage() {
                         : evaluated
                           ? evaluated.clampNames.join(", ") || "none — the model was inside the envelope"
                           : cycle.expired
-                            ? `expired after ${cycle.expired.waitedSec}s without an answer`
+                            ? cycle.posted
+                              ? `expired after ${cycle.expired.waitedSec}s: the proposal arrived after the window closed`
+                              : missedText(cycle.cycleId, cycle.expired.waitedSec, outages)
                             : "open";
                     return (
                       <tr key={cycle.cycleId}>
