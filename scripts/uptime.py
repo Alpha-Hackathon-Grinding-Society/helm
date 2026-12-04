@@ -27,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "agent" / "ledger" / "chain-events.jsonl"
 FIX = ROOT / "deployments" / "uptime-fix.json"
 OUTAGES = ROOT / "deployments" / "outages.json"
-HOST_GAPS = ROOT / "agent" / "ledger" / "host-gaps.jsonl"
+# the committed snapshot, taken with the chain record; the live file is the agent's own
+HOST_GAPS = ROOT / "agent" / "ledger" / "snapshots" / "host-gaps.snapshot.jsonl"
 OUT_JSON = ROOT / "docs" / "UPTIME.json"
 OUT_MD = ROOT / "docs" / "UPTIME.md"
 FRESHNESS_SEC = 600
@@ -98,8 +99,8 @@ def pct(s: dict | None) -> str:
 
 def gap_text(gaps: list[dict]) -> str:
     if not gaps:
-        return "The agent has logged no host gap since it began labelling them (`agent/ledger/host-gaps.jsonl`)."
-    lines = ["Host gaps the agent logged itself (`agent/ledger/host-gaps.jsonl`), each closed by the first cycle it answered afterwards:", "",
+        return "The agent has logged no host gap since it began labelling them (`agent/ledger/snapshots/host-gaps.snapshot.jsonl`)."
+    lines = ["Host gaps the agent logged itself (`agent/ledger/snapshots/host-gaps.snapshot.jsonl`), each closed by the first cycle it answered afterwards:", "",
              "| Kind | From | To | Seconds | Cycles skipped | First answered after |", "| --- | --- | --- | --- | --- | --- |"]
     for g in gaps:
         skipped = "none" if not g["cyclesSkipped"] else f"{g['cyclesSkipped'][0]}–{g['cyclesSkipped'][1]}"

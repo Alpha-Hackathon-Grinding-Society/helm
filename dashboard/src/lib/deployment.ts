@@ -18,6 +18,8 @@ export type Deployment = {
   deployer: string;
   agent: string;
   ledger: string;
+  /** The committed snapshot of the ledger the dashboard and the docs read; the live file is never staged. */
+  ledgerSnapshot?: string;
   token: string;
   lpPool: string;
   lendingPool: string;
@@ -115,9 +117,27 @@ export function ledgerPathFor(deployment: Deployment): string {
     );
   }
   return firstExisting([
-    path.join(REPO_ROOT, deployment.ledger),
+    path.join(REPO_ROOT, deployment.ledgerSnapshot ?? deployment.ledger),
     path.join(APP_ROOT, "data", "cycles.jsonl"),
   ]);
+}
+
+export type LedgerSnapshotMeta = { takenAt: string; cycles: { from: number; to: number }; rows: number };
+
+/** When and over which cycles the committed ledger snapshot was taken, or null without one. */
+export async function loadLedgerSnapshotMeta(): Promise<LedgerSnapshotMeta | null> {
+  try {
+    const raw = await readFile(
+      firstExisting([
+        path.join(REPO_ROOT, "agent", "ledger", "snapshots", "snapshot.json"),
+        path.join(APP_ROOT, "data", "ledger-snapshot.json"),
+      ]),
+      "utf8",
+    );
+    return JSON.parse(raw) as LedgerSnapshotMeta;
+  } catch {
+    return null;
+  }
 }
 
 export async function loadDeployment(): Promise<Deployment> {

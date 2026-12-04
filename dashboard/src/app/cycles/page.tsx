@@ -3,6 +3,7 @@ import {
   loadChainCycles,
   loadCycles,
   loadDeployment,
+  loadLedgerSnapshotMeta,
   loadScenarios,
   scenarioForChainCycle,
   scenarioLabel,
@@ -14,6 +15,7 @@ import { ReplayTarget } from "@/components/replay-target";
 import { Badge, EmptyState, Panel, TxLink, bpsLabel, bpsPct, timeLabel } from "@/components/bits";
 import { missedReason, type OutageWindow } from "@/lib/missed-cycles";
 import { readOutageWindows } from "@/lib/missed-cycles-file";
+import { ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
 
 /** An unanswered cycle says which kind of miss it was: host gap, the agent's choice, or its error. */
 function missedText(cycleId: number, waitedSec: number, windows: OutageWindow[]): string {
@@ -27,6 +29,7 @@ export const revalidate = 0;
 export default async function CyclesPage() {
   const deployment = await loadDeployment();
   const outages = readOutageWindows();
+  const ledgerSnapshot = await loadLedgerSnapshotMeta();
   const [cycles, chainCycles, scenarios] = await Promise.all([
     loadCycles(deployment),
     loadChainCycles(),
@@ -60,7 +63,12 @@ export default async function CyclesPage() {
       <ReplayTarget />
       <div className="section-head">
         <div>
-          <div className="eyebrow">agent ledger · {deployment.ledger}</div>
+          <div className="eyebrow">
+            agent ledger ·{" "}
+            {ledgerSnapshot
+              ? `committed snapshot ${deployment.ledgerSnapshot}: ${ledgerSnapshotLabel(ledgerSnapshot)}`
+              : deployment.ledger}
+          </div>
           <h1 style={{ marginTop: 4 }}>Cycle log</h1>
         </div>
         <div className="row">

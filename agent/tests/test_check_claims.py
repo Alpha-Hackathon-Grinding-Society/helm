@@ -38,7 +38,7 @@ def registry(name: str) -> int:
 
 @pytest.fixture()
 def guard(tmp_path, monkeypatch):
-    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json", "docs/FORECAST-GRADING.json", "docs/FORECAST-SIGNIFICANCE.json"):
+    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json", "docs/FORECAST-GRADING.json", "docs/FORECAST-SIGNIFICANCE.json", "agent/ledger/chain-events.jsonl"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / rel, tmp_path / rel)
     module = load_guard()
@@ -222,3 +222,25 @@ def test_uptime_is_never_called_continuous_and_the_post_fix_share_never_stands_a
     module.DOCS[:] = [readme]
     module.main()
     assert "does not state the uptime headline" in capsys.readouterr().err
+
+
+def test_the_ledger_snapshot_must_be_its_metadata_and_agree_with_the_chain(guard, capsys):
+    import hashlib
+
+    module, doc = guard
+    doc.write_text("Nothing to count.\n")
+    chain = [json.loads(line) for line in (module.ROOT / "agent" / "ledger" / "chain-events.jsonl").read_text().splitlines() if line.strip()]
+    posted = sorted(r["cycleId"] for r in chain if isinstance(r.get("cycleId"), int) and r.get("posted"))
+    snap = module.ROOT / "agent" / "ledger" / "snapshots"
+    snap.mkdir(parents=True)
+    body = "".join(json.dumps({"cycleId": c}) + "\n" for c in posted)
+    (snap / "cycles-v2.snapshot.jsonl").write_text(body)
+    meta = {"takenAt": "2026-12-04T21:27:40Z", "rows": len(posted), "cycles": {"from": posted[0], "to": posted[-1]},
+            "files": {"cycles-v2.snapshot.jsonl": hashlib.sha256(body.encode()).hexdigest()}}
+    (snap / "snapshot.json").write_text(json.dumps(meta))
+    assert module.main() == 0
+    body = "".join(json.dumps({"cycleId": c}) + "\n" for c in posted[:-2] + [posted[-1]])  # one answered cycle dropped
+    (snap / "cycles-v2.snapshot.jsonl").write_text(body)
+    assert module.main() == 1
+    err = capsys.readouterr().err
+    assert "digest" in err and "ledger snapshot and chain record disagree" in err

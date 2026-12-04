@@ -227,6 +227,15 @@ def resolve_ledger(deployment: dict, root: Path = ROOT) -> Path:
     relative = deployment.get("ledger")
     if not relative:
         raise ValueError("the deployment record does not name its ledger")
+    # The live ledger keeps growing under the running agent and is never staged; the
+    # documents are checked against the committed snapshot of it, taken by hand at the same
+    # moment as the chain record (agent/ledger/snapshots/snapshot.json). A named snapshot
+    # that is missing is an error, not a fallback to the live file.
+    snapshot = deployment.get("ledgerSnapshot")
+    if snapshot:
+        if not (root / snapshot).exists():
+            raise ValueError(f"the deployment record names a ledger snapshot that is missing: {snapshot}")
+        return root / snapshot
     return root / relative
 
 
@@ -372,6 +381,12 @@ def main(argv: list[str] | None = None) -> int:
     add("| | |")
     add("| --- | --- |")
     add(f"| Chain record digest (`agent/ledger/chain-events.jsonl`) | `{file_digest(ROOT / 'agent' / 'ledger' / 'chain-events.jsonl')}` |")
+    snapshot_meta = read_json(AGENT / "ledger" / "snapshots" / "snapshot.json")
+    if snapshot_meta:
+        add(
+            f"| Agent ledger snapshot (`{deployment.get('ledgerSnapshot')}`) | cycles {snapshot_meta['cycles']['from']}–{snapshot_meta['cycles']['to']}, "
+            f"{snapshot_meta['rows']} rows, taken {snapshot_meta['takenAt']} |"
+        )
     add(f"| Backtest metrics digest (`agent/models/metrics.json`) | `{file_digest(AGENT / 'models' / 'metrics.json')}` |")
     add(f"| Deployment record digest (`deployments/base-sepolia.json`) | `{file_digest(ROOT / 'deployments' / 'base-sepolia.json')}` |")
     add(f"| Foundry | {versions['forge']} |")

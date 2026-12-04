@@ -9,6 +9,7 @@ import {
   evidenceFreshness,
   answeredInRecord,
   loadChainSnapshotMeta,
+  loadLedgerSnapshotMeta,
   scenarioForChainCycle,
   scenarioLabel,
   type Scenario,
@@ -22,6 +23,7 @@ import { readHealthReport } from "@/lib/health-cache";
 import { AgentBanner } from "@/components/agent-banner";
 import { MISSED_LABEL, missedBreakdown } from "@/lib/missed-cycles";
 import { readOutageWindows } from "@/lib/missed-cycles-file";
+import { ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
 import {
   AddressLink,
   Badge,
@@ -85,6 +87,7 @@ export default async function OverviewPage() {
     loadChainSnapshotMeta(),
     readHealthReport().catch(() => null),
   ]);
+  const ledgerSnapshot = await loadLedgerSnapshotMeta();
 
   const nowMs = snapshot.fetchedAt;
   const freshness = ledgerFreshness(cycles, nowMs);
@@ -193,6 +196,7 @@ export default async function OverviewPage() {
             <span>
               Committed record: {count(answered.answered)} of {count(answered.opened)} cycles
               answered, {count(clampedOnChain)} clamped
+              {ledgerSnapshot ? ` · agent ledger snapshot: ${ledgerSnapshotLabel(ledgerSnapshot)}` : ""}
             </span>
           </div>
         </div>

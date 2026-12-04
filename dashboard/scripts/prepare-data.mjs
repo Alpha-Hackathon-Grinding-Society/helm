@@ -27,6 +27,7 @@ const files = [
   ["docs/FORECAST-SIGNIFICANCE.json", "FORECAST-SIGNIFICANCE.json"],
   ["deployments/scenarios.json", "scenarios.json"],
   ["deployments/outages.json", "outages.json"],
+  ["agent/ledger/snapshots/snapshot.json", "ledger-snapshot.json"],
 ];
 
 await mkdir(outDir, { recursive: true });
@@ -70,13 +71,15 @@ try {
       .filter((record) => typeof record.cycleId === "number")
       .map((record) => record.cycleId),
   );
-  const ledgerLines = (await readFile(path.join(repoRoot, deployment.ledger), "utf8"))
+  // The committed snapshot, when the record names one: the live ledger is never staged.
+  const ledgerFile = deployment.ledgerSnapshot ?? deployment.ledger;
+  const ledgerLines = (await readFile(path.join(repoRoot, ledgerFile), "utf8"))
     .split("\n")
     .filter((line) => line.trim());
   const covered = ledgerLines.filter((line) => chainIds.has(JSON.parse(line).cycleId));
   await writeFile(path.join(outDir, "cycles.jsonl"), covered.join("\n") + "\n");
   console.log(
-    `copied ${deployment.ledger} -> data/cycles.jsonl (${covered.length} of ${ledgerLines.length} rows, the rest are newer than the chain snapshot)`,
+    `copied ${ledgerFile} -> data/cycles.jsonl (${covered.length} of ${ledgerLines.length} rows, the rest are newer than the chain snapshot)`,
   );
 } catch (error) {
   console.error(`cannot copy ${deployment.ledger}: ${error.message}`);

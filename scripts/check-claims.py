@@ -297,6 +297,41 @@ def main() -> int:
                 if (round(float(match.group(1)), 2), round(float(match.group(2)), 2)) != (round(min(p_values), 2), round(max(p_values), 2)):
                     failures.append(f"{rel}:{number}: {match.group(0)!r} is not the tested range {min(p_values):.2f}–{max(p_values):.2f}")
 
+    # The committed ledger snapshot is what the docs and the dashboard read, so it must be the
+    # file its metadata describes (rows, cycle range, digest) and it must agree with the chain
+    # record cycle for cycle: every cycle with a ProposalPosted on chain up to the snapshot's
+    # last cycle is in the snapshot, and nothing else is.
+    snap_dir = ROOT / "agent" / "ledger" / "snapshots"
+    snap_meta_path = snap_dir / "snapshot.json"
+    if snap_meta_path.exists():
+        import hashlib
+
+        meta = json.loads(snap_meta_path.read_text())
+        for name, digest in meta.get("files", {}).items():
+            checked += 1
+            target = snap_dir / name
+            actual = hashlib.sha256(target.read_bytes()).hexdigest() if target.exists() else "missing"
+            if actual != digest:
+                failures.append(f"agent/ledger/snapshots/{name}: digest {actual[:12]} is not snapshot.json's {digest[:12]}")
+        rows = [json.loads(line) for line in (snap_dir / "cycles-v2.snapshot.jsonl").read_text().splitlines() if line.strip()]
+        ids = {row["cycleId"] for row in rows}
+        checked += 1
+        if len(rows) != meta["rows"] or min(ids) != meta["cycles"]["from"] or max(ids) != meta["cycles"]["to"]:
+            failures.append(
+                f"agent/ledger/snapshots/snapshot.json says {meta['rows']} rows, cycles {meta['cycles']['from']}–{meta['cycles']['to']}; "
+                f"the file has {len(rows)} rows, cycles {min(ids)}–{max(ids)}"
+            )
+        chain_posted = {
+            row["cycleId"]
+            for row in (json.loads(line) for line in (ROOT / "agent" / "ledger" / "chain-events.jsonl").read_text().splitlines() if line.strip())
+            if isinstance(row.get("cycleId"), int) and row.get("posted") and row["cycleId"] <= meta["cycles"]["to"]
+        }
+        checked += 1
+        if chain_posted != ids:
+            failures.append(
+                f"ledger snapshot and chain record disagree: on chain only {sorted(chain_posted - ids)[:10]}, in snapshot only {sorted(ids - chain_posted)[:10]}"
+            )
+
     # Uptime is stated from the chain or not at all. The agent runs on a laptop with documented
     # host gaps, so no document may call the run continuous or claim a 24-hour run; "the last 24
     # hours" names a window and is allowed. Once the host fix is recorded, the post-fix answered

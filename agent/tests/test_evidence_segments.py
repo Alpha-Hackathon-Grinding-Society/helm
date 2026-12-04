@@ -27,3 +27,18 @@ def test_two_runs_without_a_window_are_not_merged():
     m = load()
     segments = m.segment_runs([[{"cycleId": 1}], [{"cycleId": 3}]], [])
     assert [len(seg) for seg, _ in segments] == [1, 1]
+
+
+def test_the_registry_reads_the_named_snapshot_and_never_falls_back_to_the_live_file(tmp_path):
+    import pytest
+
+    spec = importlib.util.spec_from_file_location("helm_claims", REPO_ROOT / "scripts" / "claims.py")
+    claims = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(claims)
+    (tmp_path / "live.jsonl").write_text("")
+    record = {"ledger": "live.jsonl", "ledgerSnapshot": "snap.jsonl"}
+    with pytest.raises(ValueError, match="snapshot that is missing"):
+        claims.resolve_ledger(record, tmp_path)
+    (tmp_path / "snap.jsonl").write_text("")
+    assert claims.resolve_ledger(record, tmp_path) == tmp_path / "snap.jsonl"
+    assert claims.resolve_ledger({"ledger": "live.jsonl"}, tmp_path) == tmp_path / "live.jsonl"
