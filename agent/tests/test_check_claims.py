@@ -92,7 +92,7 @@ def test_the_same_sentences_with_current_numbers_pass(guard):
                 f"The current run has {n['full']} complete cycles out of {n['cycles']} opened.",
                 f"Outside those windows the loop answered {n['answered']} of {n['open']} cycles.",
                 f"The measured economic veto fired {n['measured']} times, on fee samples.",
-                f"the record also shows the {n['unanswered']} cycles it did not, in {words[n['windows']]} windows,",
+                f"the record also shows the {n['unanswered']} cycles it did not, in {words[n['windows']] if n['windows'] < len(words) else n['windows']} windows,",
             ]
         )
         + "\n"
@@ -190,3 +190,27 @@ def test_the_frozen_v1_file_is_derived_from_the_v1_record():
         [sys.executable, str(REPO_ROOT / "scripts" / "freeze-v1.py"), "--check"], capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_uptime_is_never_called_continuous_and_the_post_fix_share_is_the_headline(guard, capsys):
+    """'Continuous' and a '24-hour run' are rejected; 'the last 24 hours' is a window and passes."""
+    module, doc = guard
+    doc.write_text("The agent answered 10 of 79 cycles in the last 24 hours.\n")
+    assert module.main() == 0
+    doc.write_text("The agent ran continuously for 24 hours.\n")
+    assert module.main() == 1
+    err = capsys.readouterr().err
+    assert "'continuously'" in err and "'24 hours'" in err
+    (module.ROOT / "docs" / "UPTIME.json").write_text(
+        json.dumps({"sinceFix": {"cycles": 40, "answered": 39, "missed": 1, "share": 0.975, "from": 536, "to": 575}})
+    )
+    readme = doc.parent / "README.md"
+    readme.write_text("It answered 39 of 40 cycles since the host fix (98%).\n")
+    module.DOCS[:] = [readme]
+    assert module.main() == 1  # README.md must carry the skill sentence too; only the uptime part is asserted here
+    assert "post-fix headline" not in capsys.readouterr().err
+    readme.write_text("It answered 39 of 41 cycles since the host fix (95%).\n")
+    module.main()
+    err = capsys.readouterr().err
+    assert "is not docs/UPTIME.json's 'answered 39 of 40 cycles since the host fix (98%)'" in err
+    assert "does not state the post-fix headline" in err

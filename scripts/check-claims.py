@@ -111,7 +111,7 @@ def main() -> int:
         (r"(?<!of )\b(\d+) cycles were written off", {"1": "unanswered"}),
         (r"(?<!of )\b(\d+) cycles written off", {"1": "unanswered"}),
         (r"\b(\d+) of (\d+) cycles were written off", {"1": "unanswered", "2": "cycles"}),
-        (r"answered \*\*(\d+) of (\d+)\*\* cycles", {"1": "answered", "2": "answered_open"}),
+        (r"answered \*\*(\d+) of (\d+)\*\* cycles(?! since the host fix| in the last 24 hours)", {"1": "answered", "2": "answered_open"}),
         (r"completion rate is \*\*(\d+) of (\d+)", {"1": "answered", "2": "cycles"}),
         (r"(\d+) Foundry tests", {"1": "foundry"}),
         (r"(\d+) Python tests", {"1": "python"}),
@@ -129,7 +129,7 @@ def main() -> int:
         # Phrasings that drifted past the guard on 3 December: "73 complete cycles out of
         # 322 opened", "248 of 322, in thirteen windows", "answered 73 of 74 cycles".
         (r"(\d+) (?:complete|full) cycles out of (\d+)", {"1": "full", "2": "cycles"}),
-        (r"answered \*{0,2}(\d+) of (\d+)\*{0,2} cycles", {"1": "answered", "2": "answered_open"}),
+        (r"answered \*{0,2}(\d+) of (\d+)\*{0,2} cycles(?! since the host fix| in the last 24 hours)", {"1": "answered", "2": "answered_open"}),
         (r"(\d+) cycles written off unanswered", {"1": "unanswered"}),
         (r"(\d+) tests across three suites", {"1": "tests_total"}),
         (r"badge/tests-(\d+)%20passing", {"1": "tests_total"}),
@@ -296,6 +296,40 @@ def main() -> int:
                 checked += 1
                 if (round(float(match.group(1)), 2), round(float(match.group(2)), 2)) != (round(min(p_values), 2), round(max(p_values), 2)):
                     failures.append(f"{rel}:{number}: {match.group(0)!r} is not the tested range {min(p_values):.2f}–{max(p_values):.2f}")
+
+    # Uptime is stated from the chain or not at all. The agent runs on a laptop with documented
+    # host gaps, so no document may call the run continuous or claim a 24-hour run; "the last 24
+    # hours" names a window and is allowed. Once the host fix is recorded, the post-fix answered
+    # share is the headline: README, JUDGES and SUBMISSION must state it as docs/UPTIME.json has it.
+    uptime_path = ROOT / "docs" / "UPTIME.json"
+    uptime = json.loads(uptime_path.read_text()) if uptime_path.exists() else None
+    banned = re.compile(
+        r"\bcontinuous(?:ly)?\b|\b24/7\b|\baround the clock\b|\bwithout (?:a )?(?:break|interruption)\b"
+        r"|(?<!last )\b(?:24|twenty-four)[- ]hours?\b(?! answered)",
+        re.IGNORECASE,
+    )
+    headline = None
+    if uptime and uptime.get("sinceFix") and uptime["sinceFix"]["cycles"]:
+        fix = uptime["sinceFix"]
+        headline = f"answered {fix['answered']} of {fix['cycles']} cycles since the host fix ({fix['share']:.0%})"
+    for path in DOCS:
+        try:
+            text = path.read_text()
+        except FileNotFoundError:
+            continue
+        rel = str(path.relative_to(ROOT))
+        for number, line in enumerate(text.splitlines(), 1):
+            for match in banned.finditer(line):
+                checked += 1
+                failures.append(f"{rel}:{number}: {match.group(0)!r}: uptime is stated from docs/UPTIME.json, never as continuous")
+            for match in re.finditer(r"answered (\d+) of (\d+) cycles since the host fix \((\d+)%\)", line):
+                checked += 1
+                if headline is None or match.group(0) != headline:
+                    failures.append(f"{rel}:{number}: {match.group(0)!r} is not docs/UPTIME.json's {headline!r}")
+        if headline and path.name in ("README.md", "JUDGES.md", "SUBMISSION.md"):
+            checked += 1
+            if headline not in text:
+                failures.append(f"{rel}: does not state the post-fix headline {headline!r}")
 
     # The live dashboard has one address, written once in the deployment record. A link to
     # any other *.vercel.app host is a link to a deployment that is no longer the entry.
