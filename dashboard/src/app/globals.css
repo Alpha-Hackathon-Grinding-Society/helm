@@ -1454,3 +1454,19 @@ button.button[disabled] {
     grid-template-columns: 1fr;
   }
 }
+
+/* The agent's health line on the overview: quiet when it is answering, a plain alert when not. */
+.agent-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid rgba(246, 243, 236, 0.09);
+  border-radius: 10px;
+  font-size: 14px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.agent-banner.down {
+  border-color: rgba(226, 110, 92, 0.55);
+  background: rgba(226, 110, 92, 0.08);
+  color: var(--ink);
+}

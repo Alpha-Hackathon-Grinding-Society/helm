@@ -120,6 +120,52 @@ const PROPOSAL_POSTED = parseAbiItem(
 // The public Base Sepolia node refuses log ranges over 50,000 blocks.
 const LOG_CHUNK = BigInt(45_000);
 
+const DECISION_REQUESTED = parseAbiItem(
+  "event DecisionRequested(uint256 indexed cycleId, uint256 priceE18, uint256 rateBps, uint256 volBps, uint256 currentLpShareBps, uint256 totalValueUsd, uint256 requestedAt)",
+);
+
+/** Read one event over [from, to] in slices the public node accepts. */
+async function sliceLogs(base: PublicClient, vault: string, event: typeof PROPOSAL_POSTED | typeof DECISION_REQUESTED, from: bigint, to: bigint) {
+  const ranges: [bigint, bigint][] = [];
+  for (let lo = from; lo <= to; lo += LOG_CHUNK) {
+    const hi = lo + LOG_CHUNK - BigInt(1);
+    ranges.push([lo, hi < to ? hi : to]);
+  }
+  return (
+    await Promise.all(ranges.map(([lo, hi]) => base.getLogs({ address: vault as `0x${string}`, event, fromBlock: lo, toBlock: hi })))
+  ).flat();
+}
+
+export type AnsweredShare = { asked: number; answered: number; share: number | null; hours: number; readAt: number };
+
+/**
+ * Of the cycles the vault was asked about in the last `hours`, how many did the agent answer?
+ * Counted from Base Sepolia events only (DecisionRequested and ProposalPosted, by cycle id).
+ */
+export async function readAnsweredShare(deployment: Deployment, hours = 24): Promise<AnsweredShare> {
+  const base = makeClient(deployment.rpc);
+  const head = await base.getBlock({ blockTag: "latest" });
+  const earlier = await base.getBlock({ blockNumber: head.number - BigInt(10_000) });
+  const blockSec = Math.max(0.05, Number(head.timestamp - earlier.timestamp) / 10_000);
+  const span = BigInt(Math.ceil((hours * 3600) / blockSec));
+  const from = head.number > span ? head.number - span : BigInt(0);
+  const [posted, requested] = await Promise.all([
+    sliceLogs(base, deployment.vault, PROPOSAL_POSTED, from, head.number),
+    sliceLogs(base, deployment.vault, DECISION_REQUESTED, from, head.number),
+  ]);
+  const asked = new Set(requested.map((log) => Number((log.args as { cycleId: bigint }).cycleId)));
+  const answered = new Set(
+    posted.map((log) => Number((log.args as { cycleId: bigint }).cycleId)).filter((id) => asked.has(id)),
+  );
+  return {
+    asked: asked.size,
+    answered: answered.size,
+    share: asked.size ? answered.size / asked.size : null,
+    hours,
+    readAt: Number(head.timestamp),
+  };
+}
+
 /** The agent's last proposal on the vault inside the health window, read from the chain. */
 async function readAgentHealth(base: PublicClient, vault: string): Promise<AgentHealth> {
   const head = await base.getBlock({ blockTag: "latest" });
@@ -129,18 +175,7 @@ async function readAgentHealth(base: PublicClient, vault: string): Promise<Agent
   const blockSec = Math.max(0.05, Number(head.timestamp - earlier.timestamp) / 10_000);
   const span = BigInt(Math.ceil(((AGENT_DOWN_AFTER_MIN + 5) * 60) / blockSec));
   const from = head.number > span ? head.number - span : BigInt(0);
-  const ranges: [bigint, bigint][] = [];
-  for (let lo = from; lo <= head.number; lo += LOG_CHUNK) {
-    const hi = lo + LOG_CHUNK - BigInt(1);
-    ranges.push([lo, hi < head.number ? hi : head.number]);
-  }
-  const logs = (
-    await Promise.all(
-      ranges.map(([lo, hi]) =>
-        base.getLogs({ address: vault as `0x${string}`, event: PROPOSAL_POSTED, fromBlock: lo, toBlock: hi }),
-      ),
-    )
-  ).flat();
+  const logs = await sliceLogs(base, vault, PROPOSAL_POSTED, from, head.number);
   const last = logs[logs.length - 1];
   if (!last || last.blockNumber === null) return agentHealth(null, Number(head.timestamp));
   const block = await base.getBlock({ blockNumber: last.blockNumber });

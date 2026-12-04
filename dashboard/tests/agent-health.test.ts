@@ -23,3 +23,14 @@ test("no proposal anywhere in the window is down, not unknown", () => {
   assert.equal(h.status, "down");
   assert.equal(agentHealthText(h), `down · no answer in ${AGENT_DOWN_AFTER_MIN} min`);
 });
+
+test("the overview banner says 'not answering' in words and what the contract does meanwhile", async () => {
+  const { readFileSync } = await import("node:fs");
+  const banner = readFileSync(new URL("../src/components/agent-banner.tsx", import.meta.url), "utf8");
+  assert.match(banner, /Agent not answering/);
+  assert.match(banner, /role="alert"/);
+  assert.match(banner, /last answered cycle \$\{agent.lastCycleId\} at \$\{at\} UTC/);
+  assert.match(banner, /cycles answered in the last 24 hours/);
+  const page = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+  assert.match(page, /<AgentBanner report=\{health\} \/>/);
+});

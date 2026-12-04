@@ -18,6 +18,8 @@ import { resolveVerdict, verdictOutcome } from "@/lib/verdict";
 import { SplitBar } from "@/components/split-bar";
 import { forecastSkillSentence } from "@/lib/forecast-skill";
 import { readSignificance } from "@/lib/forecast-skill-file";
+import { readHealthReport } from "@/lib/health-cache";
+import { AgentBanner } from "@/components/agent-banner";
 import {
   AddressLink,
   Badge,
@@ -72,13 +74,14 @@ const CLAMP_PLAIN_ENGLISH: Record<string, string> = {  LP_ABOVE_MAX:
 
 export default async function OverviewPage() {
   const deployment = await loadDeployment();
-  const [cycles, chainCycles, metrics, scenarios, snapshot, snapshotMeta] = await Promise.all([
+  const [cycles, chainCycles, metrics, scenarios, snapshot, snapshotMeta, health] = await Promise.all([
     loadCycles(deployment),
     loadChainCycles(),
     loadMetrics(),
     loadScenarios(),
     readChainStateWithTimeout(deployment),
     loadChainSnapshotMeta(),
+    readHealthReport().catch(() => null),
   ]);
 
   const nowMs = snapshot.fetchedAt;
@@ -145,6 +148,7 @@ export default async function OverviewPage() {
 
   return (
     <>
+      {health ? <AgentBanner report={health} /> : null}
       <section className="hero">
         <div>
           <div className="pill">
