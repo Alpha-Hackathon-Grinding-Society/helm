@@ -35,6 +35,9 @@ DOCS = [
     ROOT / "docs" / "ARCHITECTURE.md",
     ROOT / "docs" / "SECURITY.md",
     ROOT / "docs" / "DEPLOYMENTS.md",
+    # Generated, but read like any other document: their counts and label must be the registry's.
+    ROOT / "docs" / "FORECAST-GRADING.md",
+    ROOT / "docs" / "FORECAST-SIGNIFICANCE.md",
 ] + [Path(extra) for extra in os.environ.get("HELM_CLAIMS_EXTRA", "").split(":") if extra]
 # The documents that must state the headline facts in full (uptime pair, snapshot label,
 # forecast-skill sentence). SUBMISSION.md qualifies only when it is passed in HELM_CLAIMS_EXTRA.
@@ -107,6 +110,8 @@ def main() -> int:
         "foundry": registry_value(registry, "Foundry tests passing"),
         "python": registry_value(registry, "Python tests passing"),
         "dashboard": registry_value(registry, "Dashboard tests passing"),
+        "graded": registry_value(registry, "Forecasts graded on chain"),
+        "regraded": registry_value(registry, "Forecasts re-graded off chain"),
     }
 
     # (pattern, {group name: canonical key}). Group names keep "248 of 317" unambiguous.
@@ -152,6 +157,17 @@ def main() -> int:
         (r"\b(\d+)\*{0,2} Foundry\b(?! tests)", {"1": "foundry"}),
         (r"\b(\d+)\*{0,2} Python\b(?! tests)", {"1": "python"}),
         (r"\b(\d+)\*{0,2} dashboard\b(?! tests)", {"1": "dashboard"}),
+        # Graded forecasts. "141 forecasts graded on chain" stood in the README on 5 December
+        # while the chain record held 185: the count was checked only against the grading file,
+        # and nothing regenerated that file. Every phrasing is now held to the registry, which
+        # counts the ForecastGraded events in the committed chain record.
+        (r"(\d+) forecasts? graded", {"1": "graded"}),
+        (r"(\d+) graded forecasts?", {"1": "graded"}),
+        (r"graded (\d+) forecasts", {"1": "graded"}),
+        (r"(\d+) `?ForecastGraded`? events", {"1": "graded"}),
+        (r"(\d+) (?:forecasts )?re-graded", {"1": "regraded"}),
+        (r"re-grades? (?:the )?(\d+)", {"1": "regraded"}),
+        (r"on (\d+) live forecasts", {"1": "regraded"}),
     ]
     canonical["answered_open"] = canonical["cycles"] - canonical["unanswered"]
     canonical["tests_total"] = canonical["foundry"] + canonical["python"] + canonical["dashboard"]
@@ -265,11 +281,12 @@ def main() -> int:
     # Forecast skill is the off-chain re-grade on the forecast's own scale
     # (scripts/grade-forecasts.py), never the on-chain running error, whose scales differ.
     grading = json.loads((ROOT / "docs" / "FORECAST-GRADING.json").read_text())
-    grading_counts = [
-        (r"(\d+) forecasts graded on chain", grading["gradedOnChain"]),
-        (r"(\d+) (?:forecasts )?re-graded", grading["gradedHere"]),
-        (r"re-grades? (?:the )?(\d+)", grading["gradedHere"]),
-    ]
+    # The grading file must describe the registry's chain record, not an older one.
+    for field, key in (("gradedOnChain", "graded"), ("gradedHere", "regraded")):
+        checked += 1
+        if grading.get(field) != canonical[key]:
+            failures.append(f"docs/FORECAST-GRADING.json: {field} is {grading.get(field)}, registry {key} is {canonical[key]}")
+    grading_counts: list = []
     grading_rows = [
         (r"[Vv]olatility, annualised \| \*{0,2}([\d,.]+)\*{0,2} \| ([\d,.]+) \| ([\d,.]+)", grading["volMaeBps"]),
         (r"[Ff]ee yield, annualised \| \*{0,2}([\d,.]+)\*{0,2} \| ([\d,.]+) \| ([\d,.]+)", grading["yieldMaeBps"]),
@@ -303,6 +320,9 @@ def main() -> int:
     significance = json.loads((ROOT / "docs" / "FORECAST-SIGNIFICANCE.json").read_text())
     comparisons = list(significance["results"].values())
     n_forecasts = comparisons[0]["n"]
+    checked += 1
+    if any(c["n"] != canonical["regraded"] for c in comparisons):
+        failures.append(f"docs/FORECAST-SIGNIFICANCE.json: n is {n_forecasts}, registry regraded is {canonical['regraded']}")
     if any(c["verdict"] == "higher" for c in comparisons):
         skill = f"higher error than a simple baseline on {n_forecasts} live forecasts"
     elif significance["allLower"]:
@@ -326,10 +346,6 @@ def main() -> int:
             for match in re.finditer(r"\bbeats? (?:both baselines|the (?:last-value|EWMA) baseline)", line, re.IGNORECASE):
                 checked += 1
                 failures.append(f"{rel}:{number}: {match.group(0)!r}: forecast skill is stated only as {skill!r}")
-            for match in re.finditer(r"on (\d+) live forecasts", line):
-                checked += 1
-                if int(match.group(1)) != n_forecasts:
-                    failures.append(f"{rel}:{number}: {match.group(0)!r}, the test has n={n_forecasts}")
             for match in re.finditer(r"Diebold-Mariano p (?:runs )?(?:from )?([\d.]+) ?(?:to|–) ?([\d.]+)", line):
                 checked += 1
                 if (round(float(match.group(1)), 2), round(float(match.group(2)), 2)) != (round(min(p_values), 2), round(max(p_values), 2)):
@@ -383,6 +399,21 @@ def main() -> int:
                 checked += 1
                 if label not in text:
                     failures.append(f"{rel}: does not name the ledger snapshot it was written from: {label!r}")
+        # The forecast figures come from the same refresh: both files carry the snapshot's label.
+        for name in ("FORECAST-GRADING.json", "FORECAST-SIGNIFICANCE.json"):
+            checked += 1
+            found = json.loads((ROOT / "docs" / name).read_text()).get("snapshot")
+            if found != label:
+                failures.append(f"docs/{name}: snapshot {found!r} is not the committed snapshot's {label!r}")
+        # The README and VERIFY state the graded count, on a line that names the snapshot.
+        graded_rx = re.compile(r"(\d+) forecasts graded on chain")
+        for path in DOCS:
+            if path.name not in ("README.md", "VERIFY.md"):
+                continue
+            checked += 1
+            lines = [l for l in path.read_text().splitlines() if graded_rx.search(l)]
+            if not any(label in l for l in lines):
+                failures.append(f"{relname(path)}: does not state the graded-forecast count with the snapshot label {label!r}")
         chain_posted = {
             row["cycleId"]
             for row in (json.loads(line) for line in (ROOT / "agent" / "ledger" / "chain-events.jsonl").read_text().splitlines() if line.strip())

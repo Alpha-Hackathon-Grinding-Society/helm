@@ -48,7 +48,7 @@ The test suites are three commands:
 
 ```bash
 cd contracts && forge test          # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 184 tests
+cd agent && .venv/bin/python -m pytest tests   # 186 tests
 cd dashboard && npm test                        # 70 tests
 ```
 
@@ -137,10 +137,12 @@ None of the twenty-seven is a return, and none is counted as one.
   `docs/UPTIME.md`); the live figure is on the dashboard's banner and from `scripts/uptime.py`. The expiry is the designed failure mode:
   the contract writes the cycle off and stays safe. A production deployment would run the
   agent on a hosted VM.
-- **Forecast skill: comparable to simple baselines on 139 live forecasts; the difference is not statistically significant.**
+- **Forecast skill: comparable to simple baselines on 185 live forecasts; the difference is not statistically significant.**
   The contract grades every forecast on chain (`ForecastGraded`), but its running error compares an annualised
   forecast for the real pool with a per-step measure on the scripted pool, so the skill measure is the off-chain
-  re-grade (`docs/FORECAST-GRADING.md`) tested in `docs/FORECAST-SIGNIFICANCE.md` (Diebold-Mariano p 0.09–0.32).
+  re-grade (`docs/FORECAST-GRADING.md`) tested in `docs/FORECAST-SIGNIFICANCE.md` (Diebold-Mariano p 0.16–0.95).
+  The committed record holds 185 forecasts graded on chain (cycles 1–567, taken 06:00 UTC on 5 December 2026);
+  the re-grade and the test read the same record.
 - **The contract's veto cost 0.86 points** on the backtest window. It cut average LP
   exposure from 37.6% to 17.0% and doubled the trade count. The safety rule is not free and
   the number is published rather than buried.

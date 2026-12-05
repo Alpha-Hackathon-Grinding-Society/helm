@@ -168,8 +168,9 @@ def test_a_stale_test_badge_fails(guard, capsys):
 def test_forecast_skill_must_be_stated_as_the_test_decides(guard, capsys):
     """'Beats' is rejected; the README and VERIFY.md must carry the tested sentence."""
     module, doc = guard
-    sentence = "comparable to simple baselines on 139 live forecasts; the difference is not statistically significant"
     significance = json.loads((REPO_ROOT / "docs" / "FORECAST-SIGNIFICANCE.json").read_text())
+    n = next(iter(significance["results"].values()))["n"]
+    sentence = f"comparable to simple baselines on {n} live forecasts; the difference is not statistically significant"
     assert not significance["allLower"], "this test is written for the committed, non-significant result"
     doc.write_text(f"Forecast skill: {sentence}.\n")
     assert module.main() == 0
@@ -235,12 +236,15 @@ def test_the_ledger_snapshot_must_be_its_metadata_and_agree_with_the_chain(guard
     snap.mkdir(parents=True)
     body = "".join(json.dumps({"cycleId": c}) + "\n" for c in posted)
     (snap / "cycles-v2.snapshot.jsonl").write_text(body)
-    meta = {"takenAt": "2026-12-04T21:27:40Z", "rows": len(posted), "cycles": {"from": posted[0], "to": posted[-1]},
+    # The committed snapshot's moment: the forecast files carry its label, and must match it.
+    taken = json.loads((REPO_ROOT / "agent" / "ledger" / "snapshots" / "snapshot.json").read_text())["takenAt"]
+    meta = {"takenAt": taken, "rows": len(posted), "cycles": {"from": posted[0], "to": posted[-1]},
             "files": {"cycles-v2.snapshot.jsonl": hashlib.sha256(body.encode()).hexdigest()}}
     (snap / "snapshot.json").write_text(json.dumps(meta))
-    doc.write_text(f"Written from the ledger snapshot: cycles {posted[0]}–{posted[-1]}, taken 21:27 UTC on 4 December 2026.\n")
+    hhmm, day = taken[11:16], int(taken[8:10])
+    doc.write_text(f"Written from the ledger snapshot: cycles {posted[0]}–{posted[-1]}, taken {hhmm} UTC on {day} December 2026.\n")
     assert module.main() == 0
-    doc.write_text(f"Written from the ledger snapshot: cycles {posted[0]}–{posted[-1]}, taken 21:28 UTC on 4 December 2026.\n")
+    doc.write_text(f"Written from the ledger snapshot: cycles {posted[0]}–{posted[-1]}, taken 23:59 UTC on {day} December 2026.\n")
     assert module.main() == 1
     assert "is not the committed snapshot's" in capsys.readouterr().err
     body = "".join(json.dumps({"cycleId": c}) + "\n" for c in posted[:-2] + [posted[-1]])  # one answered cycle dropped
@@ -260,3 +264,35 @@ def test_a_registry_table_row_with_a_stale_value_fails(guard, capsys):
     assert "Cycles opened on chain" in capsys.readouterr().err
     doc.write_text(f"| Cycles opened on chain | **{cycles}** |\n")
     assert module.main() == 0
+
+
+def test_a_stale_graded_forecast_count_fails(guard, capsys):
+    """On 5 December the README said '141 forecasts graded on chain' while the committed chain
+    record held 185: the count was checked only against a grading file nothing regenerated.
+    Every phrasing is now held to the registry row, which counts the record's ForecastGraded events."""
+    module, doc = guard
+    graded, regraded = registry("Forecasts graded on chain"), registry("Forecasts re-graded off chain")
+    for stale in (
+        "The record holds 141 forecasts graded on chain.",
+        "141 graded forecasts.",
+        "The enforcer graded 141 forecasts on chain.",
+        "(141 `ForecastGraded` events)",
+        f"It re-grades the {regraded - 46} cycles whose next hour is known.",
+    ):
+        doc.write_text(stale + "\n")
+        assert module.main() == 1, stale
+        assert "registry" in capsys.readouterr().err
+    doc.write_text(f"The record holds {graded} forecasts graded on chain; it re-grades the {regraded} cycles.\n")
+    assert module.main() == 0
+
+
+def test_a_grading_file_from_an_older_record_fails(guard, capsys):
+    """The grading file must describe the registry's chain record, with the snapshot's label."""
+    module, doc = guard
+    doc.write_text("Nothing to count.\n")
+    path = module.ROOT / "docs" / "FORECAST-GRADING.json"
+    grading = json.loads(path.read_text())
+    grading["gradedOnChain"] = 141
+    path.write_text(json.dumps(grading))
+    assert module.main() == 1
+    assert "docs/FORECAST-GRADING.json: gradedOnChain is 141" in capsys.readouterr().err

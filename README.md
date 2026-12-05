@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-310%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-312%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 
@@ -200,19 +200,20 @@ The pool's flow comes from labelled operator swaps, because the testnet pool has
 traders; [`docs/VETOES.md`](docs/VETOES.md) lists every measured veto with the readings at the
 block before it.
 
-**Forecasts, graded.** The enforcer grades every forecast on chain (`ForecastGraded`); the
-snapshot in [`docs/FORECAST-GRADING.md`](docs/FORECAST-GRADING.md) holds 141 forecasts graded on chain.
+**Forecasts, graded.** The enforcer grades every forecast on chain (`ForecastGraded`).
+The committed record holds 185 forecasts graded on chain (cycles 1–567, taken 06:00 UTC on 5 December 2026).
 Its running error compares two scales and two markets, so `scripts/grade-forecasts.py`
-re-grades the 139 cycles whose next hour is known against the real pool, beside two baselines.
+re-grades the 185 cycles whose next hour is known against the real pool, from the same record,
+beside two baselines ([`docs/FORECAST-GRADING.md`](docs/FORECAST-GRADING.md)).
 Mean absolute error in basis points, lower is better:
 
 | Forecast | Model | Last value | EWMA (λ 0.94) |
 | --- | --- | --- | --- |
-| Next-hour volatility, annualised | 5993.0 | 7538.5 | 7546.3 |
-| Next-hour fee yield, annualised | 2112.3 | 2645.7 | 2957.6 |
+| Next-hour volatility, annualised | 9213.0 | 9281.4 | 9312.4 |
+| Next-hour fee yield, annualised | 4654.4 | 4291.2 | 5898.2 |
 
-**Forecast skill: comparable to simple baselines on 139 live forecasts; the difference is not statistically significant.**
-Block-bootstrap intervals cross zero and Diebold-Mariano p runs from 0.09 to 0.32
+**Forecast skill: comparable to simple baselines on 185 live forecasts; the difference is not statistically significant.**
+Block-bootstrap intervals cross zero and Diebold-Mariano p runs from 0.16 to 0.95
 ([`docs/FORECAST-SIGNIFICANCE.md`](docs/FORECAST-SIGNIFICANCE.md)).
 
 **The backtest.** Real history from the Uniswap v3 ETH/USDC pool on Base mainnet
@@ -316,7 +317,7 @@ If a step is skipped, the gate stops before checking anything, names what is mis
 
 ```bash
 cd contracts && forge test                      # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 184 tests
+cd agent && .venv/bin/python -m pytest tests   # 186 tests
 cd dashboard && npm test                        # 70 tests
 ```
 

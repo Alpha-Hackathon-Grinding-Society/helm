@@ -493,6 +493,12 @@ def main(argv: list[str] | None = None) -> int:
     add(f"| Rebalances that opened a liquidity position | **{len(moved_lp)}** |")
     add(f"| Autonomous exits (contract acted with no proposal) | **{len(exits)}** |")
     add(f"| Cycles written off unanswered | **{len(expired)}** |")
+    # The enforcer's ForecastGraded events, as the committed chain record holds them; and how many
+    # of those scripts/grade-forecasts.py re-graded off chain from the same record and snapshot.
+    add(f"| Forecasts graded on chain | **{sum(1 for row in chain_rows if row.get('forecastGraded'))}** |")
+    grading = read_json(ROOT / "docs" / "FORECAST-GRADING.json") or {}
+    if "gradedHere" in grading:
+        add(f"| Forecasts re-graded off chain | **{grading['gradedHere']}** |")
     if longest_run:
         add(
             f"| Longest unanswered run | **{len(longest_run)} cycles** "
