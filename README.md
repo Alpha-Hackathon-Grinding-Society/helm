@@ -60,6 +60,7 @@ limit between the model and the money:
 
 ## Demo video
 
+On YouTube: <https://youtu.be/iD4Schnb8AQ>. The same film is served at
 <https://helmtheta.vercel.app/helm-demo.mp4> (the committed file is
 [`docs/helm-demo.mp4`](docs/helm-demo.mp4), sha256 `c40b8078…e52c`). A narrated 2:15 film: what
 stops the agent on its worst day, one cycle across both chains, cycle 7 clamped on both explorers,
