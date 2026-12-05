@@ -1,0 +1,6 @@
+{
+  "fixCycle": 537,
+  "fixAt": "2026-12-04T20:37:13Z",
+  "what": "lid close on mains power does nothing; WSL keeps the VM (vmIdleTimeout=-1, 8 GB swap) and a Windows logon task keeps the distro running; the agent is shielded from the OOM killer",
+  "verified": "VM booted 20:18:16 UTC; with every terminal closed for 5 minutes (about 20:39-20:44 UTC) the distro, the agent process (pid 302, service start 20:35:06 UTC) and the kernel boot time were unchanged"
+}

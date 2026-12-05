@@ -41,13 +41,13 @@ trigger on-chain. Entries without them aren't scored further."*
 | A running loop, not a recording | The agent process answers live cycles: `agent/logs/agent.log`, `agent/ledger/cycles-v2.jsonl`. The most recent answered cycle is in the ledger. |
 | Reactive transactions on chain | `docs/EVIDENCE.md` lists every cycle with the Lasna transaction that opened it and the Lasna transaction that judged it. `agent/ledger/chain-events.jsonl` is the machine-readable copy. |
 | Callbacks they trigger | Every judged proposal carries the Base Sepolia transaction the callback produced: the vault's `Rebalanced` or `NoTrade`. `docs/EVIDENCE.md`, result column. |
-| Well past the ten-cycle floor | The current run has 121 complete cycles out of 422 opened and is still going, more than ten times the event's minimum; the previous deployment is kept as v1 history in `docs/DEPLOYMENTS.md`. |
+| Well past the ten-cycle floor | The current run has 174 complete cycles out of 550 opened and is still going, more than ten times the event's minimum; the previous deployment is kept as v1 history in `docs/DEPLOYMENTS.md`. |
 | Proof that the deployed code is the committed code | `scripts/verify-bytecode.py` compares the deployed runtime against `contracts/out/…` byte by byte outside the immutable sites, and checks each site holds the expected address. `bash scripts/verify-deployment.sh` runs it with 30 other checks and exits non-zero on any mismatch. |
 | A single hash a judge can open | Cycle 7: the model asks for 9669 bps, the contract allows 4000, and the vault moves $40,000 of test funds. Lasna [`0x0ed24a17…`](https://lasna.reactscan.net/tx/0x0ed24a17a6f20cecf751913755d6aa5b9f0cb0a37c3fb66c3c86f7aaa625cd5f) → Base Sepolia [`0xca088015…`](https://sepolia.basescan.org/tx/0xca0880155d019e507a8839536fa67535c0541db91cfab603b71a787a3b46d0ff). |
 
 **Why not 5.** The gate is exercised, not merely satisfied: the record contains clamps, a
 refusal, an economic veto, a measured economic veto and an autonomous exit, each on chain
-with a hash. The missing point is coverage: 300 of 422 cycles were written off unanswered,
+with a hash. The missing point is coverage: 375 of 550 cycles were written off unanswered,
 mostly while the host was suspended or offline, or while the history cache was catching up
 and the agent correctly refused to post a stale forecast. The contract stayed safe in every one of them, but a user would have seen
 long stretches with no new decision.
@@ -123,14 +123,15 @@ the dashboard, in the submission and here.
 | Readable code | Contracts are split into `HelmTypes`, `HelmReactive`, `HelmVault`, the mock pools and the token; the Python agent is split by concern (`model`, `features`, `policy`, `listener`, `chain`, `backtest`, `train`); the dashboard is two pages of components. |
 | A working demo | [The live dashboard](https://helmtheta.vercel.app) reads the chain on every request (`dynamic = "force-dynamic"`, no fixtures, no cache), and the video is a screen recording of it: [`helm-demo.mp4`](helm-demo.mp4), 2 min 08 s, under the three-minute limit. |
 | Documentation someone else could follow | `README.md` follows the PRD's order; `docs/ARCHITECTURE.md`, `docs/DEPLOYMENTS.md`, `docs/BENCHMARK.md`, `docs/CLAIMS.md`, `docs/EVIDENCE.md`, `docs/SUBMISSION.md`, `docs/DEMO-SCRIPT.md`, `docs/BRIEF.md` and this file. |
-| Tests | 56 Foundry tests (36 on the reactive rules, 20 on the vault's money paths, including a fuzz test over the clamp), 168 Python tests over the model, the policy mirror, the chain decoders, the features, the backtest and the documentation drift guards, the gate's fresh-clone preflight, the explanation layer's failure paths, the restart walk-back, the history replay, the DNS fallback, and 62 dashboard tests (data, integration join, verdict labels, freshness, the answered ratio). |
+| Tests | 56 Foundry tests (36 on the reactive rules, 20 on the vault's money paths, including a fuzz test over the clamp), 185 Python tests over the model, the policy mirror, the chain decoders, the features, the backtest and the documentation drift guards, the gate's fresh-clone preflight, the explanation layer's failure paths, the restart walk-back, the history replay, the DNS fallback, and 70 dashboard tests (data, integration join, verdict labels, freshness, the answered ratio). |
 | Reproducibility | `python -m helm_agent.train` regenerates the backtest; `scripts/collect-evidence.py` regenerates the on-chain record; `scripts/claims.py` regenerates every number; `bash scripts/verify-deployment.sh` checks the live deployment. |
 | Licence | MIT, `LICENSE`. |
 
 **Why not 5.** The video is silent and has no narration, so a judge has to read it; the
-dashboard's operational envelope is set by a script rather than in the interface; and five
-of the nineteen outage windows have no recorded cause, so the record says "undiagnosed"
-rather than inventing one. The code, the tests and the generated evidence do carry the
+dashboard's operational envelope is set by a script rather than in the interface; and two
+of the twenty-six outage windows (four cycles) have no recorded cause, so the record says
+"undiagnosed" rather than inventing one; and the agent runs on a personal laptop with
+documented host gaps. The code, the tests and the generated evidence do carry the
 build. The independent judge scored Craft 3/5, lower than this self-score; its specific
 objections are in the report.
 
@@ -147,7 +148,7 @@ Weights: Impact on the user 30 · Technical execution 20 · Innovation 15 · Dem
 | Dimension | Weight | Score | Basis (citation) |
 | --- | --- | --- | --- |
 | Impact on the user | 30 | **20** | The problem is real and the mechanism is enforced (`docs/BRIEF.md`, "the weakest part first"). The measured economics are negative against doing nothing: −4.96% against +0.19% (`docs/CLAIMS.md`). No user research, no payer, no demand test; the independent judge scored this criterion 2/5. |
-| Technical execution | 20 | **17** | Two chains, 121 complete cycles out of 422 opened in the live v2 run plus the documented v1 run, bytecode identity proven for both contracts (`scripts/verify-bytecode.py`), 31 live checks (`scripts/verify-deployment.sh`), 286 tests across three suites, and CI that runs all three on every push (`.github/workflows/ci.yml`). Three points off for the 300 cycles written off unanswered, a manual restart history before systemd, and no reorg-awareness. |
+| Technical execution | 20 | **17** | Two chains, 174 complete cycles out of 550 opened in the live v2 run plus the documented v1 run, bytecode identity proven for both contracts (`scripts/verify-bytecode.py`), 31 live checks (`scripts/verify-deployment.sh`), 311 tests across three suites, and CI that runs all three on every push (`.github/workflows/ci.yml`). Three points off for the 375 cycles written off unanswered, a manual restart history before systemd, and no reorg-awareness. |
 | Innovation | 15 | **12** | The split — a network proposes, a contract disposes, and the contract can act with no proposal at all — is a real structural idea, and the field has mostly built circuit breakers instead (`docs/COMPETITIVE-SCAN.md`). It is not a new primitive: clamps and kill-switches exist. |
 | Demo and evidence | 15 | **13** | 2 min 08 s video of the live system, per-cycle hashes, a generated evidence file, a dashboard that reads the chain. Two points off: the video is silent, and the market data in the demo is replayed rather than live. |
 | Product and UX | 10 | **8** | The dashboard is an instrument panel with real loading, empty and error states, and it works on a phone. Two points off: the envelope is set with `scripts/set-limits.sh`, not in the interface, and there is no deposit or withdraw flow. |

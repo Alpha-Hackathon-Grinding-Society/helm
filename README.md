@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-286%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-311%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 ![stack](https://img.shields.io/badge/Solidity%20·%20Python%20·%20Next.js-3c332e)
@@ -237,15 +237,16 @@ The agent's own proposal for cycle 5 was judged normally.
 
 | | |
 | --- | --- |
-| Cycles opened on chain | **422** |
-| Complete cycles (opened → asked → proposed → judged → result) | **121**: 113 no-trade, 5 refused by rule, 3 rebalanced. A sixth rejection event is a second proposal for the already-spent cycle 5, so it is not a sixth complete cycle |
-| Proposals clamped by the contract | **116** |
-| Proposals stopped by the economic veto | **58** (51 on an edge the contract had measured, 7 before it had measured one; [`docs/VETOES.md`](docs/VETOES.md)) |
+| Cycles opened on chain | **536** |
+| Complete cycles (opened → asked → proposed → judged → result) | **160**: 152 no-trade, 5 refused by rule, 3 rebalanced. A sixth rejection event is a second proposal for the already-spent cycle 5, so it is not a sixth complete cycle |
+| Proposals clamped by the contract | **155** |
+| Proposals stopped by the economic veto | **97** (90 on an edge the contract had measured, 7 before it had measured one; [`docs/VETOES.md`](docs/VETOES.md)) |
 | Proposals refused before execution | **6** |
 | Rebalances that moved funds | **4** (2 of them opened a liquidity position: cycles 7 and 412) |
 | Autonomous exits, with no proposal involved | **1** |
-| Cycles written off unanswered | **300**, in nineteen windows (fourteen with a recorded cause, five not yet diagnosed) |
-| Open → proposal, median | **53 s** |
+| Cycles written off unanswered | **375**: 222 host gap (agent suspended), 142 agent error, 7 agent chose not to act, 4 undiagnosed ([`docs/UPTIME.md`](docs/UPTIME.md)) |
+| Cycles answered | The agent answered 174 of 549 cycles over the whole run (32%); 14 of 14 since the host fix at cycle 537 (100%) |
+| Open → proposal, median | **51 s** |
 | Open → enforced, median / worst | **50 s** / **516 s** |
 
 The complete table, every cycle with every hash, is in
@@ -254,28 +255,46 @@ is in [`agent/ledger/chain-events.jsonl`](agent/ledger/chain-events.jsonl). The 
 record names the agent's ledger, so the generator and the agent cannot disagree about which
 file is the run's record.
 
-The 300 written-off cycles are not hidden and they are not one number: nineteen windows.
-Fourteen have their cause recorded in [`deployments/outages.json`](deployments/outages.json)
-and all nineteen are rendered into [`docs/EVIDENCE.md`](docs/EVIDENCE.md). Three of the
-diagnosed windows are this build's own bugs (a history-sync backlog and its catch-up, fixed
-in `8565eb5`; a restart that re-walked old verdicts, fixed in `1fe58fd`); three are host DNS
-outages; two are the host being suspended (the largest is cycles 353–396, overnight on
-2–3 December); one is a host restart, one the agent still reconciling the previous cycle,
-one a supervisor killed with its starting terminal (fixed by the systemd unit), one a run of
-Base Sepolia RPC TLS handshake timeouts, and two the agent declining to answer on market
-history that a rate-limited sync had left stale. The other five windows are listed as
-undiagnosed rather than guessed. Outside those windows the loop answered **121 of 122** cycles (the windows are drawn around those failures, so this measures the loop while the host and RPC were up, not its reliability). Counted against
-every cycle the enforcer opened, expiries included, the completion rate is **121 of 422 (29%)**
-— that is the operational number, and it is the honest one. A testnet agent on one laptop is
-the weakest part of this entry, and the record says so. The expiry itself is designed
-behaviour: the enforcer keeps opening cycles and writes each one off when the freshness
-window closes, with no proposal and no callback that moves funds. The model is an input,
-not a dependency.
+The 375 written-off cycles are not hidden and they are not one number. Each one sits in a
+window classified in [`deployments/outages.json`](deployments/outages.json), rendered with its
+evidence in [`docs/EVIDENCE.md`](docs/EVIDENCE.md) and counted in [`docs/UPTIME.md`](docs/UPTIME.md):
+222 host gap (agent suspended), 142 agent error, 7 agent chose not to act, 4 undiagnosed.
+
+- **Host gap (agent suspended).** The agent runs on a personal Windows laptop under WSL.
+  Closing its lid put it to sleep on 30 November and 1 December (cycles 196–206, 208–247,
+  258–292, 294–299), on 2–3 December (353–396, 413–416) and on 3–4 December (450–501,
+  506–516, 529–530); Windows' own power log (Kernel-Power 42, "Button or Lid") and the VM's
+  journal are the evidence. On 4 December two ffmpeg renders of the demo film ran the VM out
+  of memory (518–521, 523–527). Earlier, a host restart (157–159) and a supervisor killed with
+  its starting terminal (186–190, fixed by the systemd unit).
+- **Agent error.** This build's own bugs: a history-sync backlog (67–134, fixed in `8565eb5`)
+  and a restart that re-walked old verdicts (343, fixed in `1fe58fd`); DNS failures on the
+  laptop it could not get past (20–64, 161–177, 406; partly mitigated in `05560d3`); Base
+  Sepolia RPC failures (309–316, 503); and one cycle missed while it waited on the previous
+  one (18).
+- **Agent chose not to act.** The stale-history guard refused to post on market data older
+  than two bars (138–142, 329, 331).
+- **Undiagnosed.** Cycles 300–302 and 304, after the laptop woke on 1 December. Listed, not
+  guessed.
+
+The host causes were fixed at 20:37 UTC on 4 December, so **cycle 537 is the first cycle of
+the fixed setup**: closing the lid on mains power does nothing, WSL keeps the VM and the
+distro running with no terminal open, swap is 8 GB, and the agent is shielded from the OOM
+killer. A Windows restart still pauses the agent until someone logs in. The agent now writes
+every gap it lives through to `agent/ledger/host-gaps.jsonl`, and the dashboard opens with a
+banner that says when it last answered and turns into an alert after 45 minutes of silence.
+
+Counted against every settled cycle the enforcer opened, the agent answered 174 of 549 cycles over the whole run (32%); 14 of 14 since the host fix at cycle 537 (100%), in the committed ledger snapshot (cycles 1–550, taken 00:46 UTC on 5 December 2026). The live figure is on the dashboard's banner and from `scripts/uptime.py` ([re-run it](#re-run-the-uptime-count-against-the-chain)). The
+post-fix share measures the setup the entry now runs on, so it is stated beside the whole-run
+share, never alone. A testnet agent on one laptop is the weakest part of this entry, and the
+record says so. The expiry itself is designed behaviour: the enforcer keeps opening cycles
+and writes each one off when the freshness window closes, with no proposal and no callback
+that moves funds. The model is an input, not a dependency.
 
 ### The measured veto, on chain
 
 The economic veto has two paths. 7 vetoes came before the contract had measured any fee edge (cycles 1–6 at the start of the run, and cycle 411, just as the replay reset the observation window), and an unmeasured edge is not a positive edge.
-The measured path fired 51 times, each on the enforcer's own fee samples — samples taken from operator-made swaps
+The measured path fired 104 times, each on the enforcer's own fee samples — samples taken from operator-made swaps
 (the labelled market-maker swaps and the history replay below), because the mock pool has
 no organic traders. [`docs/VETOES.md`](docs/VETOES.md), generated by
 `scripts/measured-vetoes.py`, lists all 58 with `feeEdgeMeasured()`, the fee APR and the edge
@@ -616,7 +635,7 @@ section above — everything after the market event (triggers, proposals, checks
 rebalances, the exit) is live on testnet. The LLM explanation layer is paid per call
 through Kite Passport; when a call fails or the allowance runs out, the agent writes a
 deterministic template instead, and the ledger records which source wrote each one. In the
-committed evidence snapshot, 14 of 121 answered cycles had an explanation from the language model.
+committed evidence snapshot, 52 of 174 answered cycles had an explanation from the language model.
 
 ---
 
@@ -631,7 +650,7 @@ committed evidence snapshot, 14 of 121 answered cycles had an explanation from t
 | The model | A NumPy network trained on real Base mainnet ETH/USDC history, running in the agent every cycle | Small; loses to plain lending on the one falling-market window we could backtest |
 | On-chain forecast grading | `ForecastGraded` runs live on every cycle | Its running error compares two scales and two markets, so the skill measure is the off-chain re-grade ([`docs/FORECAST-GRADING.md`](docs/FORECAST-GRADING.md)) |
 | Plain-English explanations | Claude, paid per call through Kite Passport | Falls back to a deterministic template when the paid call fails or the allowance runs out; the ledger records which |
-| Answer rate | Every cycle the agent answers is on chain | Cycles the agent missed are written off by the contract without moving funds, and counted in [`docs/CLAIMS.md`](docs/CLAIMS.md) |
+| Where the agent runs | A personal Windows laptop under WSL, as a systemd service; every cycle it answers is on chain | A host restart pauses it until someone logs in, and it has documented host gaps, mostly in the spans of cycles 196–299, 353–396, 413–416 and 450–530 ([`docs/UPTIME.md`](docs/UPTIME.md)). It answered 174 of 549 cycles over the whole run (32%); 14 of 14 since the host fix at cycle 537 (100%). Missed cycles are written off by the contract without moving funds. A production deployment would run the agent on a hosted VM |
 | Setting the limits | Enforced by the contract | Set with `scripts/set-limits.sh`; there is no wallet flow in the dashboard |
 
 ## Tech stack
@@ -694,7 +713,7 @@ status and block checked. It exits non-zero if any of that is untrue.
 
 ```bash
 cd contracts && forge test     # 56 tests — the reactive rules and the vault's money paths
-cd agent && .venv/bin/python -m pytest tests   # 168 tests — the model and the decoding
+cd agent && .venv/bin/python -m pytest tests   # 185 tests — the model and the decoding
 ```
 
 ### Run the backtest
@@ -719,6 +738,25 @@ The agent polls for `DecisionRequested`, answers with a raw split and reconciles
 verdict by reading the reactive contract back. `--no-llm` uses the deterministic
 explanation only; `--llm-timeout` bounds how long the paid explanation may take before
 the template is used instead.
+
+### Re-run the uptime count against the chain
+
+The answered shares in this README are from the committed ledger snapshot named next to them.
+The live figure is on the dashboard's top banner, and anyone can recount it from the two
+chains:
+
+```bash
+cd agent && uv sync --extra dev && cd ..
+agent/.venv/bin/python scripts/collect-evidence.py   # reads Lasna and Base Sepolia from the deployment blocks; rewrites agent/ledger/chain-events.jsonl and docs/EVIDENCE.md
+agent/.venv/bin/python scripts/uptime.py             # whole run, last 24 hours and post-fix shares; writes docs/UPTIME.json and docs/UPTIME.md
+```
+
+A cycle counts as answered only when the agent's `ProposalPosted` for it is on Base
+Sepolia. With a committed snapshot present, `uptime.py` counts up to the snapshot's last
+cycle so the figures match it; delete `agent/ledger/snapshots/snapshot.json` in your clone
+to count up to the chain head. The operator's full refresh (snapshot, scan, collector,
+uptime, registry, guard, tests, gate) is one command, run by hand:
+`bash scripts/refresh-evidence.sh`.
 
 ### Run the dashboard
 

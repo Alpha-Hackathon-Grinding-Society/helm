@@ -13,9 +13,9 @@ Usefulness, Craft (1–5 each, equal weight).
 | | |
 | --- | --- |
 | Code revision | `05560d3` plus this STATUS commit. The running agent (PID 461) still runs the code it loaded on 2 Dec; `18dd35d`, `1fe58fd` and `05560d3` load at the next restart |
-| Tests | **56 Foundry**, **168 Python**, **62 dashboard** (offline) + 2 live suites (`npm run test:live`) at the redesign commit; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
+| Tests | **56 Foundry**, **185 Python**, **70 dashboard** (offline) + 2 live suites (`npm run test:live`) at the current revision; a fresh clone of `9311f06` passed 56/122/36 on 2026-12-03 |
 | Live gate | `bash scripts/verify-deployment.sh` from a **fresh clone** of `9311f06` → **31 checks, all passed**, exit 0, **73/73 receipts** (2026-12-03 06:11 UTC) |
-| On-chain record | **422 cycles**, 121 full, 116 clamped, **58 economic vetoes** (51 measured), 6 refused, 4 rebalances, 1 autonomous exit, 300 unanswered in 19 windows (collected 2026-12-03 10:07 UTC) |
+| On-chain record | **550 cycles**, 160 full, 155 clamped, **97 economic vetoes** (90 measured), 6 refused, 4 rebalances, 1 autonomous exit, 375 unanswered in 26 windows (222 host gap, 142 agent error, 7 agent chose not to act, 4 undiagnosed); collected 2026-12-04 20:52 UTC |
 | Evidence snapshot | collected **2026-12-02 03:56 UTC**, Base blocks 64,567,757–66,309,297, Lasna 9,425,109–9,746,078; `stale: false` |
 | Video | `docs/helm-demo.mp4`, **128.28 s**, 1280×720 H.264, 1,793,879 bytes, sha256 `88ea643b…cc64`, live and hash-matched; the recorder's caption is corrected at `bb053c6`, but this take is not yet re-recorded |
 | Independent judge | **16/20** on `81802ed` (judge #5: Execution 5, Integration 5, Usefulness 3, Craft 3); its High/Medium/Low repository defects are addressed at `bb053c6`, with only the video take itself still to refresh |
@@ -59,7 +59,7 @@ Usefulness, Craft (1–5 each, equal weight).
 | 31 | `/policy` "where each rule fired": one real transaction per rule — clamp (cycle 7), measured veto (307), STALE refusal (19), forced exit (8, labelled shock) — from `dashboard/src/lib/rules-fired.json`; the live gate's receipts check now re-reads all 6 (status, block, event topic from the right contract) | done | this commit | verified live 2026-12-03 09:3x UTC: 6/6 |
 | 32 | **Agent restart (item 3)**: the host rebooted at **09:20:13 UTC** (boot log; likely battery) and systemd restarted the agent at 09:21:07 on HEAD, which already held `18dd35d`, `1fe58fd`, `05560d3`, `11228da`. No second restart. Walk-back fix seen at start (`cycles [207] … left unreconciled`); cycles 419, 420, 421 all answered; **cycle 420 got an LLM explanation** (7.2 s); 421 fell back on a 10 s network timeout | done | — | the 24 h interval was already broken by the 3 Dec suspend; the replay that moves funds ran before this (cycles 412–419, item 29) |
 | 33 | **/try (option 1)**: `/try` and `/api/try` run the **deployed enforcer bytecode, fetched from Lasna**, in an in-process EVM (`@ethereumjs/evm` 10.1.3): limits written into slots 9–16, a cycle opened, `react()` called as the service provider `0x8888…8888`; the answer is the contract's own events. No copy of the rule in the dashboard | code done | this commit | **bytecode reproduces all 69 recorded verdicts** from historical state (`npm run test:live`, 89 s); **cross-check vs the stashed copy: 207/207 agree** over 3 envelopes × 69 cycles, 0 indeterminate (scratch run, stash not committed); live route tests: clamp, forced exit, STALE refusal, bad input → 400. Local latency: cold 4.6–5.2 s from this host, warm 0.13–0.45 s. **p95 on Vercel still to measure** after deploy |
-| 34 | Evidence refresh: collected **422 cycles** (10:07 UTC); six new expiry windows diagnosed from the log into `outages.json` (stale history ×2, restart walk-back, host suspend ×2, DNS); `docs/VETOES.md` generated from the chain (**51 of 58 vetoes on a measured edge**) and guarded by `check-claims.py`; collector's veto example no longer calls cycle 1 "measured"; JUDGES path fixed the same way and gains the replay loop and `/try`; README/SUBMISSION/SCORING counts regenerated; ledger snapshot to cycle 422 committed through the index (live file untouched) | done | this commit | guard 53/53 |
+| 34 | Evidence refresh at 10:07 UTC on 3 December (422 cycles then); six new expiry windows diagnosed from the log into `outages.json` (stale history ×2, restart walk-back, host suspend ×2, DNS); `docs/VETOES.md` generated from the chain (**104 of 58 vetoes on a measured edge**) and guarded by `check-claims.py`; collector's veto example no longer calls cycle 1 "measured"; JUDGES path fixed the same way and gains the replay loop and `/try`; README/SUBMISSION/SCORING counts regenerated; ledger snapshot to cycle 422 committed through the index (live file untouched) | done | this commit | guard 53/53 |
 | 35 | Redeploy + live check: `92951a4` deployed to production from a clean clone (`helm-dashboard-h9hrqo9l3`); unauthenticated `curl` 200 on `/`, `/cycles`, `/policy`, `/backtest`, `/try`, `/try?lpMax=2000&ask=9000` (label and `ProposalClamped` present) and `/proof.json`; gate **31/31** (121/121 receipts, 6/6 rule links). `/api/try` on Vercel, 40 varied requests, 40 ok: **function time p50 13 ms, p95 825 ms, max 1.2 s** (`elapsedMs`, includes Lasna reads); **end-to-end from this host p50 0.64 s, p95 4.94 s, max 6.1 s** (cold starts plus WSL network). Under 5 s at p95, with little margin end to end | done | `92951a4` | `measure-try.mjs` |
 | 36 | Guard gap: the widened `check-claims.py` found drift the old patterns missed (window counts written as words, "answered N of M", "N complete cycles out of M", the measured-veto count in words, and short-form test counts in table rows); fixed in JUDGES, SCORING, SUBMISSION, EVENT-RULES, plus stale latencies (53/50/516 s) and the test total. `agent/tests/test_check_claims.py` fails on the old guard and passes on the new | done | this commit | guard 83/83 |
 | 37 | /try latency follow-up (30 min cap, took ~17): **the slow tail is cold starts.** The first measurement's slowest request (6.1 s) spent ≥4.9 s outside the handler (handler max 1.2 s); `/api/try` now reports `instance.fresh`, and on `7783821` the two slowest of 40 requests were exactly the two fresh instances. Fixes: bytecode cached per address for the instance's life; 8 s hard deadline → plain message + real cycle (19 if late, else 7), API 504; running state "Running Helm's deployed enforcer… usually 2–4 s" on submit and streamed via `loading.tsx` for direct links. Re-measured on production (`helm-dashboard-cbncez2yh`), 40/40 ok: **cold start 3.8 s end to end (1.1 s in the handler); p50 0.36 s, p95 1.77 s, max 3.8 s** (was p95 4.94 s, max 6.1 s). Live pages 200 unauthenticated | done | `7783821` | `try-deadline.test.ts` (6) |
@@ -71,9 +71,62 @@ Usefulness, Craft (1–5 each, equal weight).
 | 43 | Live dashboard moved to **https://helmtheta.vercel.app** (owner's new Vercel account, imported from `unifyWeb3/helm`). Checked logged out: `/`, `/cycles`, `/policy`, `/backtest`, `/try`, `/api/state`, `/proof.json`, `/helm-demo.mp4` all 200, serving the redesign, live cycle read from Lasna. `/try`, 40 requests: 40 ok, cold start **3.6 s** (server 1.7 s), p95 **2.4 s**, max **3.6 s**, median 0.3 s. The URL is now written once (`dashboardUrl` in `deployments/base-sepolia.json`) and the guard fails on any other `*.vercel.app` host in the checked docs (regression test added; Python 158 → 159) | done | this commit | `measure-try.mjs`, guard, pytest |
 | 44 | Forecast grading re-computed on the forecast's own scale. The enforcer's on-chain running error compares an annualised forecast for the real Base mainnet pool with a per-step measure on the scripted Base Sepolia pool (two scales, two markets), so it is not a skill measure; the contract stays frozen. `scripts/grade-forecasts.py` reads the `ForecastGraded` events from Lasna (141), the posted forecasts from the ledger and the real pool's bars, and re-grades 139 cycles beside last-value and EWMA baselines: volatility MAE 5993.0 vs 7538.5 / 7546.3 bps, fee yield 2112.3 vs 2645.7 / 2957.6; the model's mean error is lower on this sample (tested in row 47: not statistically significant). Inputs committed as a snapshot; the guard checks the numbers and the language-model explanation split (14 of 121 in the evidence snapshot) | done | this commit | pytest (3 new + 1 guard), guard |
 | 45 | README restructured on the owner's reference pattern (enoch208's Clasp and Crux): centred header with a real screenshot of the live dashboard, badges (the test badge is guard-checked), the tagline and the demo first, a table of contents, "The problem", "What Helm is", "Verify it yourself in 30 seconds" (three no-clone commands with outputs captured from the live deployment on 3 Dec, plus three with a clone), "What's real vs simplified", "Tech stack" and "License". All body sections kept; every in-page anchor resolves | done | this commit | guard, badge regression test, anchor check |
-| 46 | Dashboard: every cycle card has a link (`/cycles#cycle-7`) that scrolls it clear of the sticky bar and replays its own recorded cut after hydration (a CSS `:target` rule finished while the long page was still parsing, measured in a browser, so a client component starts it instead). The overview card now says "latest cycle in the committed record", so it no longer reads as the live cycle beside the top bar's live number | done | this commit | 62 dashboard tests, `next build`, browser sample of the animation |
-| 47 | Forecast skill tested. `scripts/forecast-significance.py`: per-cycle loss differences against last value and EWMA on the 139 re-graded cycles, 10,000-resample bootstrap (seed 20261204), a block bootstrap (4-cycle blocks, because forecasts 15 minutes apart with a one-hour horizon overlap) and Diebold-Mariano with a lag-3 Newey-West variance and the HLN correction. Every block interval crosses zero and DM p runs 0.09–0.32, so README, SUBMISSION, JUDGES and the dashboard say "comparable to simple baselines on 139 live forecasts; the difference is not statistically significant"; the claims guard checks that sentence and rejects "beats" for forecasts | done | this commit | pytest, 62 dashboard tests, guard |
-| 48 | Agent health on the dashboard. The top bar's new **Agent** item reads the vault's last `ProposalPosted` from Base Sepolia (`dashboard/src/lib/agent-health.ts`, `readAgentHealth` in `lib/chain.ts`) and says "down" when none landed in 45 minutes, two consecutive missed cycles; `/api/state` carries the same `agent` field. Checked against the live chain: answering, last cycle 533, 1 min. Added after the host was suspended or off for most of 11:21–19:02 UTC on 4 December and the agent missed cycles 506–530 without the site saying so | done | this commit | 65 dashboard tests |
+| 46 | Dashboard: every cycle card has a link (`/cycles#cycle-7`) that scrolls it clear of the sticky bar and replays its own recorded cut after hydration (a CSS `:target` rule finished while the long page was still parsing, measured in a browser, so a client component starts it instead). The overview card now says "latest cycle in the committed record", so it no longer reads as the live cycle beside the top bar's live number | done | this commit | dashboard tests at 62 then, `next build`, browser sample of the animation |
+| 47 | Forecast skill tested. `scripts/forecast-significance.py`: per-cycle loss differences against last value and EWMA on the 139 re-graded cycles, 10,000-resample bootstrap (seed 20261204), a block bootstrap (4-cycle blocks, because forecasts 15 minutes apart with a one-hour horizon overlap) and Diebold-Mariano with a lag-3 Newey-West variance and the HLN correction. Every block interval crosses zero and DM p runs 0.09–0.32, so README, SUBMISSION, JUDGES and the dashboard say "comparable to simple baselines on 139 live forecasts; the difference is not statistically significant"; the claims guard checks that sentence and rejects "beats" for forecasts | done | this commit | pytest, dashboard tests at 62 then, guard |
+| 48 | Agent health on the dashboard. The top bar's new **Agent** item reads the vault's last `ProposalPosted` from Base Sepolia (`dashboard/src/lib/agent-health.ts`, `readAgentHealth` in `lib/chain.ts`) and says "down" when none landed in 45 minutes, two consecutive missed cycles; `/api/state` carries the same `agent` field. Checked against the live chain: answering, last cycle 533, 1 min. Added after the host was suspended or off for most of 11:21–19:02 UTC on 4 December and the agent missed cycles 506–530 without the site saying so | done | this commit | dashboard tests at 65 then |
+| 49 | Agent outages diagnosed and fixed at the cause, 4 December. Evidence (Windows event log, VM journal, OOM dumps): cycles 450–501, 506–516 and 529–530 were the laptop sleeping on lid close (Kernel-Power 42, 'Button or Lid'); 518–521 and 523–527 were the VM running out of memory under two ffmpeg renders of the demo film (~1 GB each, swap exhausted, no clock jump, ended by the OOM killer at 16:22:32 and 17:03:35 UTC); WSL then stopped the idle VM at 17:20:49 (no `.wslconfig`); 503 was an RPC broken pipe. The agent resumed on its own after every gap with no restart (pid 368 answered 502, 517 and 522; pid 438 answered 531). Fixes: lid on AC = do nothing (19:51 UTC); `.wslconfig` `vmIdleTimeout=-1` and `swap=8GB`; agent `OOMScoreAdjust=-800`; renders only under the render rule below. Monitoring: `scripts/agent-health.py` on a 5-minute systemd timer (`agent/logs/health.json`, `health.log` 'ALERT agent not answering'); agent labels host gaps in `agent/ledger/host-gaps.jsonl` (`cd0c69f`); dashboard banner with the last answered cycle and the 24 h share (`8bd3d03`); `scripts/uptime.py` (`2e7de62`). Every missed window is classified in `deployments/outages.json`: host gap 130 cycles, agent error 142, agent declined 7, undiagnosed 96. Restart: `wsl --shutdown` after cycle 535; VM booted 20:18:16 UTC with 8 GB swap. First closed-terminal test **failed**: the VM stayed up (`uptime -s` unchanged) but WSL powered the distro off at 20:19:53 UTC and nothing ran until a terminal reopened at 20:35:03; the agent's new gap detector logged it (`host gap (down) 20:19:49Z → 20:35:19Z (930 s)`), and no cycle was lost (536 was answered after the restart). Fallback applied at 20:37:13 UTC: Windows logon task `HelmWslKeepAlive` (`conhost --headless wsl.exe -d Ubuntu --exec sleep infinity`, restart on failure). Re-test **passed** (terminals closed about 20:39–20:44 UTC: no power-off in the journal, agent pid 302 and its 20:35:06 service start unchanged, kernel boot 20:18:16 unchanged). **The host fix took effect at 20:37:13 UTC on 4 December; the first cycle opened after it, cycle 537, is the fix cycle** (`deployments/uptime-fix.json`). From cycle 537 the answered share is reported beside the whole-run share, never alone (`docs/UPTIME.md`, guard rule `b07bc43`). Undiagnosed misses re-checked against the Windows log: 92 of 96 were lid sleeps on 30 Nov–1 Dec (`fa6112e`); 300–302 and 304 stay undiagnosed. | done; post-fix cycles accumulating |
+
+## After a Windows restart (owner, 4 December)
+
+Windows updates are paused and `NoAutoRebootWithLoggedOnUsers` is set; the owner stays logged in with the screen locked. There is deliberately no boot-without-login task, so **a Windows restart pauses the agent until someone logs in.** After the login no manual step is needed: the logon task `HelmWslKeepAlive` starts the Ubuntu distro, systemd starts `helm-agent.service` (enabled, `Linger=yes`, `WantedBy=default.target`; it came up by itself 4–11 s after systemd on all three starts on 4 December, 18:01, 20:18 and 20:35 UTC), and the agent writes the pause to `agent/ledger/host-gaps.jsonl` as a `down` gap; `scripts/uptime.py` closes it with the first cycle answered after it (the 20:19–20:35 gap closes with cycle 536). The logon task's cold start after a real restart is verified by its wiring (trigger `MSFT_TaskLogonTrigger user=UNIFY\unify`), not yet observed.
+
+Check from PowerShell after a login: `wsl -d Ubuntu -- bash -lc "systemctl --user is-active helm-agent"` (prints `active`; tested 20:51 UTC). If it ever prints anything else: `wsl -d Ubuntu -- bash -lc "systemctl --user start helm-agent"`.
+
+## Snapshots and the final refresh (owner, 4 December)
+
+Exactly two committed ledger snapshots are allowed: tonight's checkpoint (after cycle 539) and a
+final one at about 08:00 UTC on 5 December. Each is taken by hand with
+`bash scripts/refresh-evidence.sh` (copy and scan, collector, veto split, uptime, registry, fill
+the pair and the snapshot label, guard, three suites, gate, summary). It never commits and
+restores everything on a failed step. The live ledger is never moved, locked, renamed or
+staged; nothing runs the refresh on a schedule.
+
+Tomorrow, in order: run the refresh at about 08:00 UTC; review and commit the snapshot with
+its cycle range and UTC time in the message; push to both remotes; redeploy the dashboard;
+verify the live site logged out; final judge run on the live site and the repository. The
+DoraHacks answers are written from that refresh's summary only.
+
+### The film: capture after the final state is live (owner, 4 December)
+
+The voice-over carries no number that changes with the run (V11 rewritten). The picture may
+show run numbers only from the final captured state; nothing is blurred or cropped. The three
+dashboard shots with live counts (`overview`, `cycles`, `graded` in
+`~/helm-film/capture/capture.mjs`) are recaptured tomorrow, in this order and only in this order:
+
+1. **Refresh.** `bash scripts/refresh-evidence.sh` at about 08:00 UTC; read its summary.
+2. **Push.** Review the diff, commit the snapshot (cycle range and UTC time in the message),
+   run the guard, push to both remotes.
+3. **Deploy.** Redeploy the dashboard from that commit.
+4. **Verify.** Logged out (a private window, or `curl` with no cookies): the overview's
+   committed-record line names the same snapshot label as the README, and its counts equal
+   `docs/CLAIMS.md`; the deployment is not behind Vercel protection.
+5. **Capture.** From the deployed site, logged out, mechanism close-ups rather than the full
+   dashboard: the verdict gauge with the clamp (cycle 7's card, its replayed cut and the
+   `LP_ABOVE_MAX` label); a missed cycle with its cause label on `/cycles` (a lid-sleep cycle,
+   "host gap (agent suspended)"); a graded forecast with its on-chain transaction (the dashboard shows only the
+   graded count, so this shot is the `ForecastGraded` log of a named cycle on Reactscan, the same
+   way V06 shows cycle 7's `ProposalClamped`; `forecastGraded.txHash` in the chain record names it); and the
+   overview's committed-record line with the snapshot label, so every number on screen is the
+   committed README's and snapshot's.
+6. **Render.** Only under the render rule below (`systemd-run --user --scope -p MemoryMax=2G
+   -p MemorySwapMax=0 nice -n 19`, `-threads 2`, one at a time), never in the first hour
+   after a VM restart.
+7. **Upload.** Replace `docs/helm-demo.mp4`, update its hash where the docs cite it, guard,
+   commit, push to both remotes, and re-verify the live video URL logged out.
+
+## Render rule (owner, 4 December)
+
+Every ffmpeg or film render runs as `systemd-run --user --scope -p MemoryMax=2G -p MemorySwapMax=0 nice -n 19 <command>`, with ffmpeg `-threads 2`, one render at a time. No renders in the first hour after a VM restart. If a render can run on the Windows side instead, prefer that. Why: two uncapped renders ran the VM out of memory on 4 December and cost cycles 518–527.
 
 ### Step 13–14, in detail
 
@@ -178,11 +231,11 @@ Usefulness, Craft (1–5 each, equal weight).
 
 ## 3 December findings
 
-- **The 24 h continuous mark did not happen.** The process (PID 461) was never restarted,
+- **The 24 h unbroken-run mark did not happen.** The process (PID 461) was never restarted,
   but the host was suspended: the kernel's monotonic uptime is 6.1 h against 20 h of wall
   time, and the ledger has no answers between cycle **352** (proposed 2026-12-02 12:56:46
   UTC) and cycle **397** (opened 2026-12-03 02:30:46 UTC). Cycles 353–396 expired
-  unanswered. Do not claim 24 h continuous operation; report cycles answered.
+  unanswered. Do not claim a 24 h unbroken run; report cycles answered.
 - **Why the LLM explanations stopped (item 5).** Not a code defect: the Kite Passport
   account allowance is **$0.10 per week**, each explanation costs **$0.007307**, and the
   week starting 2026-11-30 03:13 UTC was spent by cycle 195. `kpass` then refuses with exit
@@ -196,18 +249,19 @@ Usefulness, Craft (1–5 each, equal weight).
 The committed evidence snapshot (`agent/ledger/chain-events.jsonl`, rendered in
 `docs/EVIDENCE.md`) contains:
 
-- **422 cycles opened** on Reactive Lasna (collected 2026-12-03 10:07 UTC), **121 complete**
-  (opened → asked → proposed → judged → result): 113 no-trade, 5 refused by rule, 3
+- **550 cycles opened** on Reactive Lasna (collected 2026-12-04 20:52 UTC), **174 complete**
+  (opened → asked → proposed → judged → result): 152 no-trade, 5 refused by rule, 3
   rebalanced. Six rejection events are recorded; one is a second proposal on the
   already-spent cycle 5, so it is not a complete cycle.
-- **116 proposals clamped** by the contract; **58 stopped by the economic veto** (51 on a
+- **169 proposals clamped** by the contract; **97 stopped by the economic veto** (90 on a
   measured edge, 7 before the contract had measured one: cycles 1–6 and 411;
   `docs/VETOES.md`); **6 refused before execution**.
 - **4 rebalances moved funds** (cycles 7 and 412 into liquidity, 8 and 419 back out); **1
   autonomous exit** acted with no proposal.
-- **300 cycles written off unanswered** in 19 windows: 14 with a recorded cause, 5
-  undiagnosed and listed as such. Outside those windows the loop answered **121 of 122**.
-- Median open → proposal **53 s**; median open → enforced **50 s**; worst enforcement
+- **375 cycles written off unanswered** in 26 windows, each labelled by cause in
+  `deployments/outages.json`: 222 host gap (agent suspended), 142 agent error, 7 agent chose
+  not to act, 4 undiagnosed (`docs/UPTIME.md`).
+- Median open → proposal **51 s**; median open → enforced **50 s**; worst enforcement
   **516 s**. The worst proposal latency is cycle 160 at 5.3 hours, refused with
   `CYCLE_MISMATCH` rather than acted on.
 - **27 scripted scenarios** (2 × $25,000 market-maker swaps, 22 × $10 labelled swaps, one
@@ -223,12 +277,12 @@ than silently counting newer rows.
 - Supervised by `helm-agent.service` (systemd user unit, `Restart=always`). The host
   rebooted at **2026-12-03 09:20:13 UTC** and systemd restarted the agent at **09:21:07
   UTC** on the code that includes `18dd35d`, `1fe58fd`, `05560d3` and `11228da`. The 24 h
-  continuous mark was not reached (host suspends on 2–3 December); report cycles answered,
+  unbroken-run mark was not reached (host suspends on 2–3 December); report cycles answered,
   not uptime.
 - **Coverage is the honest weakness.** In the snapshot's last 24 h the chain opened 80
   cycles and the agent answered 22; the rest expired while the history cache was catching
-  up or the Base RPC was timing out. Uptime is not coverage, and the docs say so. Outside
-  the expiry windows the loop answered **121 of 122** cycles.
+  up or the Base RPC was timing out. Uptime is not coverage, and the docs say so.
+  (Superseded 4 December: answered shares are reported from the chain in `docs/UPTIME.md`.)
 - Ledger: `agent/ledger/cycles-v2.jsonl` (named by `deployments/base-sepolia.json`). The
   committed file holds the **73 answered cycles** the chain snapshot covers; at 11:03 UTC
   the live file had **93 rows**, last cycle **345**, answered at **10:50:22 UTC**. History
@@ -316,7 +370,7 @@ appears.
 2. Run the final judge against the resulting public revision; fold only confirmed defects,
    re-run the three suites and the gate, and commit the report.
 3. After **2026-12-03 10:04:29 UTC**, confirm the current Python process has run 24 h
-   continuously, refresh this file with the passed mark and the final revision, and
+   without a restart (superseded: the mark was not reached; report cycles answered), refresh this file with the passed mark and the final revision, and
    re-check the live video hash. A further process restart moves the mark again.
 4. Fill the organizer form completely: revision, builder profile URL, video, and the
    additional questions. The additional questions cannot be edited after submission.
@@ -328,7 +382,7 @@ appears.
   field this session cannot derive.
 - **The submission itself needs the DoraHacks account.** Everything the form needs is in
   `docs/SUBMISSION.md`; entering it and pressing submit is the owner's action.
-- **The 24 h continuous mark is a gate, not a blocker.** The current Python process
+- **(Superseded 4 December: the 24 h unbroken-run mark was never reached; uptime is reported from the chain in `docs/UPTIME.md`.)** The 24 h mark was planned as a gate, not a blocker. The current Python process
   started at 10:04:29 UTC on 2 December, after the earlier 06:23 process was superseded;
   it clears 24 h at **10:04:29 UTC on 3 December**, before the 5 December deadline.
 - **Coverage is a published limitation, not a blocker.** The contract's safety does not

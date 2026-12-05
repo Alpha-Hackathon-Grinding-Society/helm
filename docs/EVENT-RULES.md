@@ -100,7 +100,7 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | On-chain runtime keccak-256 and byte length | `docs/CLAIMS.md`, "Artifact identity" (generated) |
 | Comparison result | byte-identical outside the immutable sites for both contracts — `scripts/verify-bytecode.py`, run inside `scripts/verify-deployment.sh` (31 checks, exit 0, 2026-12-02) |
 | Deployment transaction and block | the explorers linked from `docs/DEPLOYMENTS.md`; the vault's creation block is 64,567,757 on Base Sepolia |
-| Test suite re-run against this configuration | 2026-12-04: 56 Foundry tests, 168 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
+| Test suite re-run against this configuration | 2026-12-04: 56 Foundry tests, 185 Python tests, counts written by `scripts/claims.py` into `docs/CLAIMS.md` |
 | Verification script and its exit status against the live deployment | `bash scripts/verify-deployment.sh` → exit 0, 31 checks, 2026-12-02 |
 
 ## Headline claim enforcement
@@ -109,7 +109,7 @@ Filled from the artifact and the chain, never from memory. Regenerated with `scr
 | --- | --- | --- |
 | "Helm keeps your stablecoins earning" | `HelmVault.rebalance()` moves the vault's balance between the lending pool and the LP position to the target split; the vault holds no strategy of its own | ☑ |
 | "under limits you set once" | `HelmVault.setLimits()` stores the envelope; the owner approves it with one signature; `HelmReactive` mirrors the envelope from the vault's `LimitsUpdated` event and cannot widen it | ☑ |
-| "a neural network proposes the split every cycle" | `agent/helm_agent/model.py` produces the forecast; `agent/helm_agent/policy.py` turns it into the split; the agent posts `ProposalPosted` on Base Sepolia. Every cycle the agent can answer inside the 600 s freshness window is answered; the record also shows the 300 cycles it did not, in nineteen windows, and the contract's behaviour then (below) | ☑ |
+| "a neural network proposes the split every cycle" | `agent/helm_agent/model.py` produces the forecast; `agent/helm_agent/policy.py` turns it into the split; the agent posts `ProposalPosted` on Base Sepolia. Every cycle the agent can answer inside the 600 s freshness window is answered; the record also shows the 375 cycles it did not, in twenty-six windows, each labelled by cause (host gap, agent error, agent chose not to act, undiagnosed), and the contract's behaviour then (below) | ☑ |
 | "every cycle" | `HelmReactive` opens a cycle on its cron subscription (1,000 Lasna blocks, ~17 min), on a rate move, or on a volatility move, and increments `cycleId`. A cycle with no proposal inside the 600 s freshness window is written off; no funds move | ☑ |
 | "a reactive contract clamps every proposal to your limits on-chain" | `HelmReactive._evaluate()` clamps `lpShareBps` and `rangeWidthBps` into the stored bounds, applies the economic veto, and emits the clamp mask with the evaluated proposal | ☑ |
 | "the contract enforces" | `HelmReactive` rejects a proposal whose `cycleId` does not match an open request, whose timestamp is outside the freshness window, or whose sender is not the registered agent; the vault rejects a repeated `cycleId` and refuses to act without a callback from the proxy | ☑ |
@@ -198,7 +198,7 @@ Status is one of: `testnet only` (exercised on Base Sepolia / Lasna), `unit test
 | A1 on-chain runtime equals committed artifact | **pass** | `scripts/verify-bytecode.py` for both `HelmReactive` and `HelmVault`: identical at every byte outside the immutable sites, and every site holds the expected address (2026-12-01) |
 | A2 verification script exits zero against live deployment | **pass** | `bash scripts/verify-deployment.sh` → 31 checks, all passed, exit 0 (2026-12-02) |
 | A3 one toolchain and configuration for test, build, deploy | **pass** | one `contracts/foundry.toml` (solc pinned by `svm`/Foundry, optimizer 200, cancun, no viaIR) used by `forge test`, `forge build` and `scripts/deploy.sh` |
-| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 168 Python tests + 62 dashboard tests re-run 2026-12-04; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
+| A4 suite re-run against the deployed configuration | **pass** | 56 Foundry tests + 185 Python tests + 70 dashboard tests re-run 2026-12-04; the counts are written into `docs/CLAIMS.md` by `scripts/claims.py` |
 | A5 no required form field empty | **blocked on the owner** | two fields remain: the DoraHacks builder profile URL and the submitted revision (filled at submission time) |
 | A6 video public and shows the required build and transaction | **pass** | `https://helmtheta.vercel.app/helm-demo.mp4`, 128.28 s, unauthenticated 200, sha256 `88ea643b…` matches the committed `docs/helm-demo.mp4`; it shows the live dashboard, Cycle 7 clamped and executed, Cycle 19 refused as `STALE`, the `ProposalClamped` topic0 and the confirmed Base Sepolia callback |
 | A7 every headline claim enforced | **pass** | see the headline-claim table above; the agent-offline week is stated, not hidden |

@@ -1,0 +1,50 @@
+{
+ "collectedAt": 1796431535,
+ "wholeRun": {
+  "cycles": 549,
+  "answered": 174,
+  "missed": 375,
+  "share": 0.3169,
+  "from": 1,
+  "to": 550
+ },
+ "last24h": {
+  "cycles": 80,
+  "answered": 26,
+  "missed": 54,
+  "share": 0.325,
+  "from": 471,
+  "to": 550
+ },
+ "sinceFix": {
+  "cycles": 14,
+  "answered": 14,
+  "missed": 0,
+  "share": 1.0,
+  "from": 537,
+  "to": 550
+ },
+ "fix": {
+  "fixCycle": 537,
+  "fixAt": "2026-12-04T20:37:13Z",
+  "what": "lid close on mains power does nothing; WSL keeps the VM (vmIdleTimeout=-1, 8 GB swap) and a Windows logon task keeps the distro running; the agent is shielded from the OOM killer",
+  "verified": "VM booted 20:18:16 UTC; with every terminal closed for 5 minutes (about 20:39-20:44 UTC) the distro, the agent process (pid 302, service start 20:35:06 UTC) and the kernel boot time were unchanged"
+ },
+ "hostGaps": [
+  {
+   "kind": "down",
+   "startUtc": "2026-12-04T20:19:49Z",
+   "endUtc": "2026-12-04T20:35:19Z",
+   "seconds": 930,
+   "cyclesSkipped": null,
+   "firstAnsweredCycle": 536,
+   "firstAnsweredAt": "2026-12-04T20:35:59Z"
+  }
+ ],
+ "missedByKind": {
+  "host": 222,
+  "error": 142,
+  "declined": 7,
+  "undiagnosed": 4
+ }
+}
