@@ -230,7 +230,7 @@ export default async function BacktestPage() {
               {model && lending && lendingGap > 0 ? (
                 <div className="note warn" style={{ marginTop: "var(--space-3)" }}>
                   <strong>
-                    And Helm loses to doing nothing by {pct(lendingGap)} over the same
+                    And Helm loses to doing nothing by {points(lendingGap)} over the same
                     window.
                   </strong>{" "}
                   Leaving the money in the lending pool returned{" "}
