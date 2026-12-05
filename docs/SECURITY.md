@@ -11,8 +11,8 @@ change before any of it touched a real balance.
 | --- | --- | --- |
 | Only the Reactive system contract can call `react()` | `HelmReactive.react` (`onlySystem`) | A stranger cannot make the enforcer open a cycle, judge a proposal or move the vault. |
 | Only the registered agent can post a proposal | `HelmVault.postProposal` (`msg.sender != agent`) | The model's input channel is authenticated. A stranger cannot propose. |
-| A callback reaches the vault only through the pinned proxy, which injects the enforcer's address | `HelmVault.onlyReactive` | A direct call from any other address is rejected. |
-| The vault accepts a decision only for a cycle newer than the last one it requested | `HelmVault.requestDecision` / `executeDecision` (`StaleCycle`) | A replayed or out-of-order callback cannot move the position twice. |
+| A callback reaches the vault through the pinned proxy only when the proxy injects the enforcer's address; the only other caller accepted is the enforcer's own address, called directly | `HelmVault.onlyReactive` | Any other caller is rejected. On Base Sepolia the enforcer's address holds the superseded v2a vault (`deployments/base-sepolia-v2a.json`), so the direct path is the Reactive library's same-address case, not a second operator. |
+| The vault accepts a decision only for a cycle newer than the last one it requested | `HelmVault.requestDecision` / `rebalance` (`StaleCycle`) | A replayed or out-of-order callback cannot move the position twice. |
 | The enforcer judges a proposal only while that cycle is the pending one | `HelmReactive._rejectReason` (`CYCLE_MISMATCH`) | A proposal for an old or future cycle is refused. |
 | The enforcer refuses replays, stale proposals and out-of-range input | `_rejectReason` (`REPLAY`, `STALE`, `BAD_INPUT`) | A proposal cannot be re-used, and the freshness window bounds how old a forecast may be. |
 | The envelope is enforced on chain, not by the agent | `HelmReactive` layers 1–3 | LP share and range are clamped to the owner's limits; volatility forces LP to zero; a fee edge below the threshold vetoes LP. |
