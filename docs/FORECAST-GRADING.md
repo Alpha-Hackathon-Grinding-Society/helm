@@ -23,8 +23,8 @@ Mean absolute error, in basis points (lower is better):
 
 | Forecast | Model | Last value | EWMA (λ 0.94) |
 | --- | --- | --- | --- |
-| Next-hour volatility, annualised | 9213.0 | 9281.4 | 9312.4 |
-| Next-hour fee yield, annualised | 4654.4 | 4291.2 | 5898.2 |
+| Next-hour volatility, annualised | 9214.5 | 9279.9 | 9310.9 |
+| Next-hour fee yield, annualised | 4655.0 | 4290.6 | 5897.6 |
 
 Volatility: the model has the lowest mean error on this sample. Fee yield: the last-value baseline has the lowest mean error on this sample.
 Whether a difference is larger than chance is tested in `docs/FORECAST-SIGNIFICANCE.md`

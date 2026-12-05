@@ -12,7 +12,7 @@ A pair is "lower" only when both intervals exclude zero on the model's side and 
 
 | Comparison | n | Mean difference (bps) | 95% CI | 95% CI, block | DM | p | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Next-hour volatility vs last value | 185 | -68.5 | [-1749.1, 1568.8] | [-2268.3, 1869.1] | -0.06 | 0.9496 | not significant |
-| Next-hour volatility vs EWMA | 185 | -99.4 | [-1457.5, 1251.7] | [-2425.1, 2213.5] | -0.08 | 0.9339 | not significant |
-| Next-hour fee yield vs last value | 185 | 363.3 | [-579.6, 1272.4] | [-812.2, 1483.9] | 0.62 | 0.5346 | not significant |
-| Next-hour fee yield vs EWMA | 185 | -1243.7 | [-2207.7, -237.7] | [-2916.8, 502.2] | -1.39 | 0.1632 | not significant |
+| Next-hour volatility vs last value | 185 | -65.4 | [-1744.7, 1571.8] | [-2268.3, 1869.1] | -0.06 | 0.9519 | not significant |
+| Next-hour volatility vs EWMA | 185 | -96.3 | [-1454.3, 1256.2] | [-2425.1, 2214.2] | -0.08 | 0.9360 | not significant |
+| Next-hour fee yield vs last value | 185 | 364.4 | [-577.2, 1272.4] | [-812.2, 1484.6] | 0.62 | 0.5333 | not significant |
+| Next-hour fee yield vs EWMA | 185 | -1242.6 | [-2206.8, -237.7] | [-2916.6, 502.2] | -1.39 | 0.1635 | not significant |

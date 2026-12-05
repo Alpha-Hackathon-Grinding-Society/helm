@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-321%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-323%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 
@@ -209,8 +209,8 @@ Mean absolute error in basis points, lower is better:
 
 | Forecast | Model | Last value | EWMA (λ 0.94) |
 | --- | --- | --- | --- |
-| Next-hour volatility, annualised | 9213.0 | 9281.4 | 9312.4 |
-| Next-hour fee yield, annualised | 4654.4 | 4291.2 | 5898.2 |
+| Next-hour volatility, annualised | 9214.5 | 9279.9 | 9310.9 |
+| Next-hour fee yield, annualised | 4655.0 | 4290.6 | 5897.6 |
 
 **Forecast skill: comparable to simple baselines on 185 live forecasts; the difference is not statistically significant.**
 Block-bootstrap intervals cross zero and Diebold-Mariano p runs from 0.16 to 0.95
@@ -317,7 +317,7 @@ If a step is skipped, the gate stops before checking anything, names what is mis
 
 ```bash
 cd contracts && forge test                      # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 193 tests
+cd agent && .venv/bin/python -m pytest tests   # 195 tests
 cd dashboard && npm test                        # 72 tests
 ```
 
