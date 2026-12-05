@@ -1,28 +1,28 @@
 {
- "collectedAt": 1796431535,
+ "collectedAt": 1796450027,
  "wholeRun": {
-  "cycles": 549,
-  "answered": 174,
+  "cycles": 566,
+  "answered": 191,
   "missed": 375,
-  "share": 0.3169,
+  "share": 0.3375,
   "from": 1,
-  "to": 550
+  "to": 567
  },
  "last24h": {
   "cycles": 80,
-  "answered": 26,
-  "missed": 54,
-  "share": 0.325,
-  "from": 471,
-  "to": 550
+  "answered": 43,
+  "missed": 37,
+  "share": 0.5375,
+  "from": 488,
+  "to": 567
  },
  "sinceFix": {
-  "cycles": 14,
-  "answered": 14,
+  "cycles": 31,
+  "answered": 31,
   "missed": 0,
   "share": 1.0,
   "from": 537,
-  "to": 550
+  "to": 567
  },
  "fix": {
   "fixCycle": 537,

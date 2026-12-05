@@ -1,16 +1,16 @@
 {
- "takenAt": "2026-12-05T00:46:35Z",
+ "takenAt": "2026-12-05T06:00:50Z",
  "cycles": {
   "from": 1,
-  "to": 550
+  "to": 567
  },
- "rows": 174,
+ "rows": 191,
  "source": {
   "cycles-v2.snapshot.jsonl": "agent/ledger/cycles-v2.jsonl",
   "host-gaps.snapshot.jsonl": "agent/ledger/host-gaps.jsonl"
  },
  "files": {
-  "cycles-v2.snapshot.jsonl": "047f22910110c1afe763c89e4c50101035cb26e38c2527b2f08fe6d4f407bef1",
+  "cycles-v2.snapshot.jsonl": "6352aa8e6e9802134e06869b89d18f62d26057ec3c67d9f606f226a5b5833721",
   "host-gaps.snapshot.jsonl": "45098fe80e23a736c82a6a028af1a26393f8220f0d399c314b346aa400dac743"
  },
  "note": "A read-only copy of the live agent ledger, taken by hand with scripts/refresh-evidence.sh. The live file is never staged."

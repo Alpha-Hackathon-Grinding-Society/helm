@@ -48,7 +48,7 @@ The test suites are three commands:
 
 ```bash
 cd contracts && forge test          # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 185 tests
+cd agent && .venv/bin/python -m pytest tests   # 183 tests
 cd dashboard && npm test                        # 70 tests
 ```
 
@@ -133,7 +133,7 @@ None of the twenty-seven is a return, and none is counted as one.
   stopped), 142 agent error (this build's own bugs, fixed in `8565eb5` and `1fe58fd`, and DNS
   or RPC failures), 7 agent chose not to act (the stale-history guard), 4 undiagnosed. The host
   causes were fixed at 20:37 UTC on 4 December; cycle 537 is the first cycle after the fix.
-  The agent answered 174 of 549 cycles over the whole run (32%); 14 of 14 since the host fix at cycle 537 (100%) in the committed ledger snapshot (cycles 1–550, taken 00:46 UTC on 5 December 2026;
+  The agent answered 191 of 566 cycles over the whole run (34%); 31 of 31 since the host fix at cycle 537 (100%) in the committed ledger snapshot (cycles 1–567, taken 06:00 UTC on 5 December 2026;
   `docs/UPTIME.md`); the live figure is on the dashboard's banner and from `scripts/uptime.py`. The expiry is the designed failure mode:
   the contract writes the cycle off and stays safe. A production deployment would run the
   agent on a hosted VM.
