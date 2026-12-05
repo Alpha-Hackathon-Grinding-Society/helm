@@ -326,6 +326,9 @@ def main() -> int:
     grading_rows = [
         (r"[Vv]olatility, annualised \| \*{0,2}([\d,.]+)\*{0,2} \| ([\d,.]+) \| ([\d,.]+)", grading["volMaeBps"]),
         (r"[Ff]ee yield, annualised \| \*{0,2}([\d,.]+)\*{0,2} \| ([\d,.]+) \| ([\d,.]+)", grading["yieldMaeBps"]),
+        # The prose form in "What's real vs simplified".
+        (r"volatility (\d+(?:,\d{3})*(?:\.\d+)?) bps against last value (\d+(?:,\d{3})*(?:\.\d+)?) and EWMA (\d+(?:,\d{3})*(?:\.\d+)?)", grading["volMaeBps"]),
+        (r"fee yield (\d+(?:,\d{3})*(?:\.\d+)?) bps against last value (\d+(?:,\d{3})*(?:\.\d+)?) and EWMA (\d+(?:,\d{3})*(?:\.\d+)?)", grading["yieldMaeBps"]),
     ]
     for path in DOCS:
         try:

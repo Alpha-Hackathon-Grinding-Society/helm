@@ -32,6 +32,11 @@ ROWS = {
     "volMaeBps": re.compile(r"([Vv]olatility, annualised \| )\*{0,2}[\d,.]+\*{0,2} \| [\d,.]+ \| [\d,.]+( \|)"),
     "yieldMaeBps": re.compile(r"([Ff]ee yield, annualised \| )\*{0,2}[\d,.]+\*{0,2} \| [\d,.]+ \| [\d,.]+( \|)"),
 }
+# The prose form in "What's real vs simplified": "volatility A bps against last value B and EWMA C".
+PROSE = {
+    "volMaeBps": re.compile(r"(volatility )\d+(?:,\d{3})*(?:\.\d+)?( bps against last value )\d+(?:,\d{3})*(?:\.\d+)?( and EWMA )\d+(?:,\d{3})*(?:\.\d+)?"),
+    "yieldMaeBps": re.compile(r"(fee yield )\d+(?:,\d{3})*(?:\.\d+)?( bps against last value )\d+(?:,\d{3})*(?:\.\d+)?( and EWMA )\d+(?:,\d{3})*(?:\.\d+)?"),
+}
 P_RANGE = [
     re.compile(r"(Diebold-Mariano p (?:runs )?from )[\d.]+( to )[\d.]+"),
     re.compile(r"(Diebold-Mariano p )[\d.]+(–)[\d.]+"),
@@ -53,6 +58,9 @@ def main() -> int:
         for key, rx in ROWS.items():
             m = grading[key]
             text = rx.sub(lambda g: f"{g.group(1)}{m['model']:.1f} | {m['last']:.1f} | {m['ewma']:.1f}{g.group(2)}", text)
+        for key, rx in PROSE.items():
+            m = grading[key]
+            text = rx.sub(lambda g: f"{g.group(1)}{m['model']:.1f}{g.group(2)}{m['last']:.1f}{g.group(3)}{m['ewma']:.1f}", text)
         for rx in P_RANGE:
             text = rx.sub(lambda g: f"{g.group(1)}{low:.2f}{g.group(2)}{high:.2f}", text)
         if text != original:

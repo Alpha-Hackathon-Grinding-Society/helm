@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-323%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-324%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 
@@ -278,6 +278,8 @@ closed: no proposal, no callback that moved funds, no manual intervention.
 | Where the agent runs | A personal Windows laptop under WSL, as a systemd service; every cycle it answers is on chain | A host restart pauses it until someone logs in, and it has documented host gaps, mostly in cycles 196–299, 353–396, 413–416 and 450–530 ([`docs/UPTIME.md`](docs/UPTIME.md)). It answered 191 of 566 cycles over the whole run (34%); 31 of 31 since the host fix at cycle 537 (100%). Missed cycles are written off by the contract without moving funds. A production deployment would run the agent on a hosted VM |
 | Setting the limits | Enforced by the contract | Set with `scripts/set-limits.sh`; there is no wallet flow in the dashboard |
 
+Forecasts have a large absolute error at this one-hour horizon for every method: mean absolute error volatility 9214.5 bps against last value 9279.9 and EWMA 9310.9, fee yield 4655.0 bps against last value 4290.6 and EWMA 5897.6; the model is not significantly better than either baseline, and the contract's limits, not the forecast, protect the funds.
+
 ## Repository layout
 
 | Path | What is in it |
@@ -317,7 +319,7 @@ If a step is skipped, the gate stops before checking anything, names what is mis
 
 ```bash
 cd contracts && forge test                      # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 195 tests
+cd agent && .venv/bin/python -m pytest tests   # 196 tests
 cd dashboard && npm test                        # 72 tests
 ```
 

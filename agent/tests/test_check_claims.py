@@ -160,6 +160,13 @@ def test_a_forecast_error_that_disagrees_with_the_regrade_fails(guard, capsys):
     assert "model error" in capsys.readouterr().err
     doc.write_text(f"{grading['gradedOnChain'] + 1} forecasts graded on chain\n")
     assert module.main() == 1
+    # The prose form in "What's real vs simplified" is held to the same figures.
+    y = grading["yieldMaeBps"]
+    doc.write_text(f"fee yield {y['model']:.1f} bps against last value {y['last']:.1f} and EWMA {y['ewma']:.1f}\n")
+    assert module.main() == 0
+    doc.write_text(f"fee yield {y['model']:.1f} bps against last value {y['last'] + 300:.1f} and EWMA {y['ewma']:.1f}\n")
+    assert module.main() == 1
+    assert "last error" in capsys.readouterr().err
 
 
 def test_a_stale_test_badge_fails(guard, capsys):
