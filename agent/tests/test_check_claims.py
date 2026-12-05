@@ -311,3 +311,19 @@ def test_a_grading_file_from_an_older_record_fails(guard, capsys):
     path.write_text(json.dumps(grading))
     assert module.main() == 1
     assert "docs/FORECAST-GRADING.json: gradedOnChain is 141" in capsys.readouterr().err
+
+
+def test_the_late_answers_are_stated_as_the_uptime_report_has_them(guard, capsys):
+    """The answered count includes proposals refused after their cycle expired; any document
+    that mentions them, and README and VERIFY always, quotes docs/UPTIME.md's sentence."""
+    module, doc = guard
+    for name in ("UPTIME.json", "UPTIME.md"):
+        shutil.copy(REPO_ROOT / "docs" / name, module.ROOT / "docs" / name)
+    uptime = json.loads((module.ROOT / "docs" / "UPTIME.json").read_text())
+    sentence = next(l for l in (module.ROOT / "docs" / "UPTIME.md").read_text().splitlines() if "reached the contract" in l)
+    assert len(uptime["lateAnswers"]) == int(sentence.split()[0])
+    doc.write_text(f"Answered cycles. {sentence}\n")
+    assert module.main() == 0
+    doc.write_text(sentence.replace(f"{len(uptime['lateAnswers'])} of the", "3 of the", 1) + "\n")
+    assert module.main() == 1
+    assert "must state the late answers as docs/UPTIME.md does" in capsys.readouterr().err

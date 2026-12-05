@@ -50,3 +50,13 @@ def test_a_host_gap_is_closed_by_the_first_cycle_answered_after_it():
     gap = {"hostGap": {"kind": "down", "start": 200, "end": 950, "startUtc": "a", "endUtc": "b", "seconds": 750}, "cyclesSkipped": None}
     [closed] = m.analyse(rows, None, [], [gap])["hostGaps"]
     assert closed["firstAnsweredCycle"] == 536 and closed["kind"] == "down"
+
+
+def test_an_answer_refused_after_its_cycle_expired_is_late_and_one_refused_in_time_is_not():
+    m = load()
+    t = 2_000_000_000
+    late = row(1, t - 5_000, True) | {"expired": {"blockNumber": 100}, "rejected": {"blockNumber": 150, "reasonNames": ["CYCLE_MISMATCH"]}}
+    in_time = row(2, t - 4_000, True) | {"rejected": {"blockNumber": 200, "reasonNames": ["STALE"]}, "expired": {"blockNumber": 250}}
+    s = m.analyse([late, in_time, row(3, t - 3_000, True)], None)
+    assert s["lateAnswers"] == [1]
+    assert "1 of the 3 answers (cycle 1) reached the contract after their cycle had expired" in m.late_text(s)

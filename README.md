@@ -167,7 +167,7 @@ and every transaction hash from [`docs/EVIDENCE.md`](docs/EVIDENCE.md), generate
 | Open → enforced, median | **47 s** |
 
 **Uptime, stated from the chain.** The agent answered 191 of 566 cycles over the whole run (34%); 31 of 31 since the host fix at cycle 537 (100%), in the committed ledger snapshot (cycles 1–567, taken 06:00 UTC on 5 December 2026). The live figure is on the dashboard's banner and from `scripts/uptime.py` ([re-run it](#re-run-the-uptime-count-against-the-chain)).
-A cycle counts as answered only when the agent's `ProposalPosted` for it is on Base Sepolia.
+A cycle counts as answered only when the agent's `ProposalPosted` for it is on Base Sepolia. 4 of the 191 answers (cycles 160, 178, 293 and 330) reached the contract after their cycle had expired and were refused as `CYCLE_MISMATCH`; 187 arrived while their cycle was open. Cycle 8, the contract's autonomous exit, opened no proposal window, so the whole run counts 566 of the 567 cycles opened.
 
 **The gaps, by cause.** Every written-off cycle sits in a window classified in
 [`deployments/outages.json`](deployments/outages.json) and counted in [`docs/UPTIME.md`](docs/UPTIME.md):

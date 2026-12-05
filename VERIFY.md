@@ -134,7 +134,7 @@ None of the twenty-seven is a return, and none is counted as one.
   or RPC failures), 7 agent chose not to act (the stale-history guard), 4 undiagnosed. The host
   causes were fixed at 20:37 UTC on 4 December; cycle 537 is the first cycle after the fix.
   The agent answered 191 of 566 cycles over the whole run (34%); 31 of 31 since the host fix at cycle 537 (100%) in the committed ledger snapshot (cycles 1–567, taken 06:00 UTC on 5 December 2026;
-  `docs/UPTIME.md`); the live figure is on the dashboard's banner and from `scripts/uptime.py`. The expiry is the designed failure mode:
+  `docs/UPTIME.md`); the live figure is on the dashboard's banner and from `scripts/uptime.py`. 4 of the 191 answers (cycles 160, 178, 293 and 330) reached the contract after their cycle had expired and were refused as `CYCLE_MISMATCH`; 187 arrived while their cycle was open. The expiry is the designed failure mode:
   the contract writes the cycle off and stays safe. A production deployment would run the
   agent on a hosted VM.
 - **Forecast skill: comparable to simple baselines on 185 live forecasts; the difference is not statistically significant.**

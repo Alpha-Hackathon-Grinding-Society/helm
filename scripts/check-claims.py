@@ -513,6 +513,15 @@ def main() -> int:
                     failures.append(
                         f"{rel}:{number}: a post-fix figure must be stated as docs/UPTIME.json's whole-run and post-fix pair: {headline!r}"
                     )
+        # The answered count includes proposals that reached the contract after their cycle had
+        # expired; the documents say how many, exactly as docs/UPTIME.md generates the sentence.
+        if uptime and "lateAnswers" in uptime:
+            uptime_md = ROOT / "docs" / "UPTIME.md"
+            late_sentence = next((l for l in (uptime_md.read_text() if uptime_md.exists() else "").splitlines() if "reached the contract" in l), None)
+            if path.name in HEADLINE_DOCS or "reached the contract after" in text:
+                checked += 1
+                if not late_sentence or late_sentence not in text:
+                    failures.append(f"{rel}: must state the late answers as docs/UPTIME.md does: {late_sentence!r}")
         if headline and path.name in HEADLINE_DOCS:
             checked += 1
             if headline not in text:
