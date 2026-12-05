@@ -49,3 +49,16 @@ def test_every_cited_hash_is_the_committed_video():
 def test_the_video_is_under_three_minutes():
     seconds = mp4_duration_seconds(VIDEO.read_bytes())
     assert 60 < seconds < 180, seconds
+
+
+def test_the_v1_outage_the_film_narrates_is_in_the_readme():
+    """The film says the first run wrote off 586 cycles while its agent was down for a week.
+
+    That record lived in the README's run section; a rewrite once dropped it, which left the
+    film's claim with no source in the repository. The row, its range and the sentence that
+    explains it must stay, next to the v1 deployment record they come from.
+    """
+    readme = (REPO_ROOT / "README.md").read_text()
+    assert "| Longest unanswered run | 586 cycles (182–767, 17–24 Nov) (v1) |" in readme
+    assert "The 586-cycle run (v1) is the week the v1 agent process was down." in readme
+    assert (REPO_ROOT / "deployments" / "base-sepolia-v1.json").exists()

@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-309%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-310%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 
@@ -248,6 +248,21 @@ contract's reactions are real transactions; none of the moves is a return. The v
 value rose after the shock because the exit redeemed the position at the shocked price; that is
 an artefact, not yield.
 
+**The first run (v1), kept as history.** The first deployment was retired for the current one;
+its record is in `deployments/base-sepolia-v1.json` and
+[`docs/DEPLOYMENTS.md`](docs/DEPLOYMENTS.md).
+
+| v1 metric | Value |
+|---|---|
+| Cycles opened on chain | 807 (v1) |
+| Full cycles | 171 (v1) |
+| Cycles written off unanswered | 634 (v1) |
+| Longest unanswered run | 586 cycles (182–767, 17–24 Nov) (v1) |
+
+The 586-cycle run (v1) is the week the v1 agent process was down. The enforcer kept opening
+cycles on its cron subscription and wrote each one off when its freshness window (600 s) (v1)
+closed: no proposal, no callback that moved funds, no manual intervention.
+
 ## What's real vs simplified
 
 | Part | Real | Simplified, and why |
@@ -301,7 +316,7 @@ If a step is skipped, the gate stops before checking anything, names what is mis
 
 ```bash
 cd contracts && forge test                      # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 183 tests
+cd agent && .venv/bin/python -m pytest tests   # 184 tests
 cd dashboard && npm test                        # 70 tests
 ```
 
