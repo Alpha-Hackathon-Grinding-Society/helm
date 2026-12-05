@@ -38,7 +38,7 @@ def registry(name: str) -> int:
 
 @pytest.fixture()
 def guard(tmp_path, monkeypatch):
-    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json", "docs/FORECAST-GRADING.json", "docs/FORECAST-SIGNIFICANCE.json", "agent/ledger/chain-events.jsonl"):
+    for rel in ("docs/CLAIMS.md", "docs/VETOES.md", "docs/EVIDENCE.md", "deployments/outages.json", "deployments/v1-frozen.json", "deployments/base-sepolia.json", "deployments/scenarios.json", "docs/FORECAST-GRADING.json", "docs/FORECAST-SIGNIFICANCE.json", "agent/ledger/chain-events.jsonl"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(REPO_ROOT / rel, tmp_path / rel)
     module = load_guard()
@@ -71,6 +71,14 @@ STALE = [
     "Outside those windows the loop answered 73 of 74 cycles.",
     "The measured economic veto fired eight times, on fee samples.",
     "the record also shows the 248 cycles it did not, in thirteen windows,",
+    # Found in the submission text by the 5 December sweep; no rule read these forms.
+    "the record contains 567 cycles opened on chain, 160 of them complete cycles.",
+    "567 cycles opened on Reactive Lasna, of which 160 are complete cycles.",
+    "The veto is exercised on both paths: 121 of 97 vetoes on a measured edge.",
+    "The median open-to-proposal latency is 51 s.",
+    "There are 4 rebalances that moved test funds, of which 3 opened a liquidity position.",
+    "Twenty-five moves were made by the operator.",
+    "two 25,000 USD and 21 labelled 10 USD market-maker swaps",
 ]
 
 

@@ -111,6 +111,8 @@ def main() -> int:
         "python": registry_value(registry, "Python tests passing"),
         "dashboard": registry_value(registry, "Dashboard tests passing"),
         "graded": registry_value(registry, "Forecasts graded on chain"),
+        "moved_lp": registry_value(registry, "Rebalances that opened a liquidity position"),
+        "scenarios": registry_value(registry, "Scripted scenarios recorded"),
         "regraded": registry_value(registry, "Forecasts re-graded off chain"),
     }
 
@@ -169,6 +171,34 @@ def main() -> int:
         (r"re-grades? (?:the )?(\d+)", {"1": "regraded"}),
         (r"on (\d+) live forecasts", {"1": "regraded"}),
     ]
+    # Latencies are registry rows written "**48 s**".
+    for key, label in (("lat_proposal_median", "Open → proposal, median"), ("lat_enforced_median", "Open → enforced, median"),
+                       ("lat_proposal_worst", "Open → proposal, worst"), ("lat_enforced_worst", "Open → enforced, worst")):
+        match = re.search(r"^\| " + re.escape(label) + r" \| \*\*(\d+) s\*\*", registry, re.MULTILINE)
+        if match:
+            canonical[key] = int(match.group(1))
+    # The labelled 10 USD market-maker swaps, counted in the scenario record.
+    scenario_record = json.loads((ROOT / "deployments" / "scenarios.json").read_text())
+    scenario_record = scenario_record.get("scenarios", scenario_record) if isinstance(scenario_record, dict) else scenario_record
+    canonical["swaps_10usd"] = sum(1 for x in scenario_record if x.get("kind") == "market_maker_swap" and x.get("amountUsd") == 10)
+    # Phrasings found by the 5 December sweep, in the submission text, that no rule read: "567 cycles
+    # opened on chain, 160 of them complete cycles", "of which 160 are complete cycles", "121 of 97
+    # vetoes on a measured edge" (only the first number was checked), "the median open-to-proposal
+    # latency is 51 s", "of which 2 opened a liquidity position", "22 labelled 10 USD swaps".
+    patterns += [
+        (r"(\d+) of them (?:complete|full) cycles", {"1": "full"}),
+        (r"of which (\d+) (?:are|were) (?:complete|full) cycles", {"1": "full"}),
+        (r"\d+ of (\d+) (?:economic )?vetoes? (?:were )?(?:made )?on a measured edge", {"1": "veto"}),
+        (r"(\d+) opened a liquidity position", {"1": "moved_lp"}),
+        (r"(\d+) labelled 10 USD", {"1": "swaps_10usd"}),
+        (r"(\d+) scripted scenarios", {"1": "scenarios"}),
+    ]
+    for phrase, key in ((r"median open-to-proposal latency (?:is|was) (\d+) s", "lat_proposal_median"),
+                        (r"median open-to-enforced latency (?:is|was) (\d+) s", "lat_enforced_median"),
+                        (r"worst observed (?:enforcement|open-to-enforced latency) took (\d+) s", "lat_enforced_worst"),
+                        (r"worst observed (?:proposal|open-to-proposal latency) took (\d+) s", "lat_proposal_worst")):
+        if key in canonical:
+            patterns.append((phrase, {"1": key}))
     canonical["answered_open"] = canonical["cycles"] - canonical["unanswered"]
     canonical["tests_total"] = canonical["foundry"] + canonical["python"] + canonical["dashboard"]
     # The measured/unmeasured split of the vetoes is generated from the chain by
@@ -209,7 +239,11 @@ def main() -> int:
                     failures.append(
                         f"{relname(path)}:{number}: '{match.group(0)}' says {found}, registry {label!r} is {registry_rows[label]}"
                     )
-    words = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+    words = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+    for tens, value in (("twenty", 20), ("thirty", 30), ("forty", 40), ("fifty", 50)):
+        words[tens] = value
+        for unit, n in list(words.items())[1:10]:
+            words[f"{tens}-{unit}"] = value + n
     outages = json.loads((ROOT / "deployments" / "outages.json").read_text())
     evidence = (ROOT / "docs" / "EVIDENCE.md").read_text()
     undiagnosed = int(re.search(r"(\d+) window\(s\) have no recorded cause", evidence).group(1))
@@ -220,6 +254,8 @@ def main() -> int:
         (r"of the (\w+) outage windows", "windows"),
         (r"all (\w+) are rendered", "windows"),
         (r"measured (?:economic )?veto fired (?:on chain )?(\w+) times", "veto_measured"),
+        (r"\b([\w-]+) moves were made by the operator", "scenarios"),
+        (r"\b([\w-]+) scripted moves", "scenarios"),
     ]
     for path in DOCS:
         try:
