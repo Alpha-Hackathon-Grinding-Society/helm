@@ -327,3 +327,17 @@ def test_the_late_answers_are_stated_as_the_uptime_report_has_them(guard, capsys
     doc.write_text(sentence.replace(f"{len(uptime['lateAnswers'])} of the", "3 of the", 1) + "\n")
     assert module.main() == 1
     assert "must state the late answers as docs/UPTIME.md does" in capsys.readouterr().err
+
+
+def test_a_benchmark_provenance_figure_that_disagrees_with_the_backtest_fails(guard, capsys):
+    """The labels say which bars -13.78% and -13.91% come from; each must be the backtest's own."""
+    module, _ = guard
+    (module.ROOT / "agent" / "models").mkdir(parents=True, exist_ok=True)
+    shutil.copy(REPO_ROOT / "agent" / "models" / "metrics.json", module.ROOT / "agent" / "models" / "metrics.json")
+    bench = module.ROOT / "docs" / "BENCHMARK.md"
+    text = (REPO_ROOT / "docs" / "BENCHMARK.md").read_text()
+    bench.write_text(text)
+    assert module.main() == 0
+    bench.write_text(text.replace("The -13.91% in the strategy tables", "The -13.78% in the strategy tables", 1))
+    assert module.main() == 1
+    assert "the strategies' LP price factor says -13.78, agent/models/metrics.json gives -13.91" in capsys.readouterr().err

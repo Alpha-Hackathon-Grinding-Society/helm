@@ -38,6 +38,7 @@ DOCS = [
     # Generated, but read like any other document: their counts and label must be the registry's.
     ROOT / "docs" / "FORECAST-GRADING.md",
     ROOT / "docs" / "FORECAST-SIGNIFICANCE.md",
+    ROOT / "docs" / "BENCHMARK.md",
 ] + [Path(extra) for extra in os.environ.get("HELM_CLAIMS_EXTRA", "").split(":") if extra]
 # The documents that must state the headline facts in full (uptime pair, snapshot label,
 # forecast-skill sentence). SUBMISSION.md qualifies only when it is passed in HELM_CLAIMS_EXTRA.
@@ -463,6 +464,33 @@ def main() -> int:
             failures.append(
                 f"ledger snapshot and chain record disagree: on chain only {sorted(chain_posted - ids)[:10]}, in snapshot only {sorted(ids - chain_posted)[:10]}"
             )
+
+    # The backtest report's provenance labels: each full-range LP figure and the history size it
+    # names must be the backtest's own (agent/models/metrics.json), so a label cannot drift from
+    # the run it describes.
+    bench = ROOT / "docs" / "BENCHMARK.md"
+    metrics_path = ROOT / "agent" / "models" / "metrics.json"
+    if bench.exists() and metrics_path.exists():
+        metrics = json.loads(metrics_path.read_text())
+        window = metrics["evaluationWindow"]
+        endpoints = (window["priceEnd"] / window["priceStart"]) ** 0.5 * 100 - 100
+        strategies = metrics["strategies"]["model_contract"]["lp_price_factor"] * 100 - 100
+        tail_fall = (1 - metrics["strategies"]["model_contract"]["lp_price_factor"] ** 2) * 100
+        text = bench.read_text()
+        for number, line in enumerate(text.splitlines(), 1):
+            if not line.startswith("**Provenance.**"):
+                continue
+            for pattern, want, what in (
+                (r"This (-\d+\.\d+)% is measured between the evaluation window's two endpoint bars", f"{endpoints:.2f}", "the endpoint-bar LP move"),
+                (r"The (-\d+\.\d+)% in the strategy tables", f"{strategies:.2f}", "the strategies' LP price factor"),
+                (r"the price fell (\d+\.\d+)%\.", f"{tail_fall:.2f}", "the price fall over the strategies' bars"),
+                (r"the (\d+) bars it used", str(metrics["historyBars"]), "historyBars"),
+                (r"\((\d+) bars, 19:45 UTC", str(metrics["historyBars"]), "historyBars"),
+            ):
+                for match in re.finditer(pattern, line):
+                    checked += 1
+                    if match.group(1) != want:
+                        failures.append(f"{relname(bench)}:{number}: {what} says {match.group(1)}, agent/models/metrics.json gives {want}")
 
     # Uptime is stated from the chain or not at all. The agent runs on a laptop with documented
     # host gaps, so no document may call the run continuous or claim a 24-hour run; "the last 24
