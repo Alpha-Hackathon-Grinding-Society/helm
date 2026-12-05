@@ -298,7 +298,7 @@ Without `--status`, the command prints progress and a final per-cycle summary. T
 
 `VaultState` contains the vault address, owner, agent, pause and limits flags, total value, LP and lending shares, current LP share and range width, last requested and executed cycle ids, price, rate, and the eight limit fields. `ReactiveState` contains the enforcer address, cycle and pending-cycle ids, current LP share, volatility, rate, fee APR, last executed cycle id, graded-forecast count, limits and pause flags, fee-edge-measured flag, and fee edge. The response has `cache-control: no-store`.
 
-A judge can compare the same fields with `cast call` or direct JSON-RPC calls to Base Sepolia and Lasna. `errors` names the chain that could not be read; the corresponding state object is `null`.
+Anyone can compare the same fields with `cast call` or direct JSON-RPC calls to Base Sepolia and Lasna. `errors` names the chain that could not be read; the corresponding state object is `null`.
 
 ### `GET /proof.json`
 

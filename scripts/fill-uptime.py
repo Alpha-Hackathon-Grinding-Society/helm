@@ -11,13 +11,16 @@ so a refresh never leaves an old figure behind. The claims guard checks the resu
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ["README.md", "JUDGES.md", "docs/SUBMISSION.md", "STATUS.md"]
+DOCS = ["README.md", "VERIFY.md"]
+# The operator's private notes (outside the repository), if listed, get the same figures.
+EXTRA = [extra for extra in os.environ.get("HELM_CLAIMS_EXTRA", "").split(":") if extra]
 PAIR = re.compile(r"answered \d+ of \d+ cycles over the whole run \(\d+%\); \d+ of \d+ since the host fix at cycle \d+ \(\d+%\)")
 LABEL = re.compile(r"cycles \d+–\d+, taken \d\d:\d\d UTC on \d{1,2} [A-Z][a-z]+ \d{4}")
 
@@ -42,8 +45,10 @@ def main() -> int:
         return 1
     meta = json.loads((ROOT / "agent" / "ledger" / "snapshots" / "snapshot.json").read_text())
     pair, label = headline(uptime), snapshot_label(meta)
-    for rel in DOCS:
-        path = ROOT / rel
+    for rel in DOCS + EXTRA:
+        path = ROOT / rel  # an absolute EXTRA path stays absolute
+        if not path.exists():
+            continue
         text = path.read_text()
         text = PAIR.sub(pair, text.replace("{{UPTIME_HEADLINE}}", pair))
         text = LABEL.sub(label, text.replace("{{LEDGER_SNAPSHOT}}", label))

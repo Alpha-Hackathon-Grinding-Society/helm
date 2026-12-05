@@ -273,7 +273,7 @@ export default async function BacktestPage() {
                 <strong>What Helm claims.</strong> Not that it beats a perfect rate ticker.
                 That it holds a position a fixed allocation cannot hold, with an on-chain
                 guarantee that the model cannot overstep — and that the comparison is in
-                the report precisely so a judge does not have to take Helm&apos;s word for
+                the report precisely so a reader does not have to take Helm&apos;s word for
                 it.
               </div>
             </>

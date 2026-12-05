@@ -1,6 +1,6 @@
 # Security notes
 
-This is a testnet artefact built during the Reactive Omni Buildathon. It holds mock
+This is a testnet artefact. It holds mock
 assets, it has not been audited, and it should not be used with real money. What follows
 is what the code actually enforces, what it trusts, and where those choices would have to
 change before any of it touched a real balance.
@@ -58,5 +58,5 @@ change before any of it touched a real balance.
 
 ## Reporting
 
-This is a buildathon entry with no bug bounty and no production deployment. If you find a
+This is a testnet project with no bug bounty and no production deployment. If you find a
 problem, open an issue on the repository; the evidence and the code are meant to be read.

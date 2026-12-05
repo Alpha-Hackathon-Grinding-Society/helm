@@ -173,7 +173,7 @@
       "from": 518,
       "to": 521,
       "cause": "the VM ran out of memory",
-      "detail": "Two ffmpeg renders of this entry's demo film, run by the operator on the same VM, held about 1.0 GB and 0.9 GB. The journal logs 'Under memory pressure' from 14:50 UTC on 4 December and is silent from 14:58 to 16:22 UTC (85 minutes) while the kernel thrashed with swap exhausted ('Free swap = 0kB'). There was no clock jump and no Windows sleep event: the VM was running but starved. At 16:22:32 the OOM killer ended it by killing an unrelated service; the same agent process (pid 368, no restart) skipped the four closed cycles ('cycle 518: skipped, the freshness window closed 4697s ago') and answered cycle 522. Fixed by giving the agent OOMScoreAdjust=-800 (cd0c69f) and running renders under a memory cap.",
+      "detail": "Two ffmpeg renders of the demo film, run by the operator on the same VM, held about 1.0 GB and 0.9 GB. The journal logs 'Under memory pressure' from 14:50 UTC on 4 December and is silent from 14:58 to 16:22 UTC (85 minutes) while the kernel thrashed with swap exhausted ('Free swap = 0kB'). There was no clock jump and no Windows sleep event: the VM was running but starved. At 16:22:32 the OOM killer ended it by killing an unrelated service; the same agent process (pid 368, no restart) skipped the four closed cycles ('cycle 518: skipped, the freshness window closed 4697s ago') and answered cycle 522. Fixed by giving the agent OOMScoreAdjust=-800 (cd0c69f) and running renders under a memory cap.",
       "fixedIn": "cd0c69f",
       "kind": "host"
     },

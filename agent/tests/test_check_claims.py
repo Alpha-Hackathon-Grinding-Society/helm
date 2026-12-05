@@ -1,8 +1,8 @@
 """The count guard must catch the phrasings that drifted past it.
 
-On 3 December the guard reported success while JUDGES.md still said "248 of 322, in
-thirteen windows" and "answered 73 of 74 cycles", SCORING.md said "73 complete cycles out of
-322 opened", and SUBMISSION.md said the measured veto "fired eight times" — none of them
+On 3 December the guard reported success while the judge guide still said "248 of 322, in
+thirteen windows" and "answered 73 of 74 cycles", the scorecard said "73 complete cycles out of
+322 opened", and the submission text said the measured veto "fired eight times" — none of them
 matched a pattern. These tests run `scripts/check-claims.py` against the real registry and
 records with a document made of exactly those sentences, and require it to fail on the stale
 text and pass on the current one.
@@ -166,7 +166,7 @@ def test_a_stale_test_badge_fails(guard, capsys):
 
 
 def test_forecast_skill_must_be_stated_as_the_test_decides(guard, capsys):
-    """'Beats' is rejected; the README, the submission and JUDGES must carry the tested sentence."""
+    """'Beats' is rejected; the README and VERIFY.md must carry the tested sentence."""
     module, doc = guard
     sentence = "comparable to simple baselines on 139 live forecasts; the difference is not statistically significant"
     significance = json.loads((REPO_ROOT / "docs" / "FORECAST-SIGNIFICANCE.json").read_text())
@@ -248,3 +248,15 @@ def test_the_ledger_snapshot_must_be_its_metadata_and_agree_with_the_chain(guard
     assert module.main() == 1
     err = capsys.readouterr().err
     assert "digest" in err and "ledger snapshot and chain record disagree" in err
+
+
+def test_a_registry_table_row_with_a_stale_value_fails(guard, capsys):
+    """On 5 December the README's run table said '| Cycles opened on chain | **536** |' while the
+    registry said 550, and no phrase pattern read the table form."""
+    module, doc = guard
+    cycles = registry("Cycles opened on chain")
+    doc.write_text(f"| Cycles opened on chain | **{cycles - 14}** |\n")
+    assert module.main() == 1
+    assert "Cycles opened on chain" in capsys.readouterr().err
+    doc.write_text(f"| Cycles opened on chain | **{cycles}** |\n")
+    assert module.main() == 0

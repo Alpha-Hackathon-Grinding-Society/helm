@@ -236,11 +236,7 @@ def test_the_evaluation_window_matches_the_market_move_the_documents_quote() -> 
         "the evaluation window's priceChange is not its own price ratio"
     )
     quoted = f"{abs(expected):.2f}%"
-    for path in (
-        README_PATH,
-        REPO_ROOT / "docs" / "BRIEF.md",
-        REPO_ROOT / "docs" / "DEMO-SCRIPT.md",
-    ):
+    for path in (README_PATH,):
         text = path.read_text().replace(MINUS, "-")
         assert quoted in text, (
             f"{path} does not quote the {quoted} market move the metrics file records"

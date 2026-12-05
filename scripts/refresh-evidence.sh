@@ -37,11 +37,18 @@ LIVE_GAPS="agent/ledger/host-gaps.jsonl"
 SNAP_DIR="agent/ledger/snapshots"
 LOG_DIR="$(mktemp -d)"
 
+# The operator's private notes live outside the repository; when present they are filled and
+# guarded with the same figures (HELM_CLAIMS_EXTRA), so they describe the same moment.
+PRIVATE="${HELM_PRIVATE:-$HOME/helm-private}"
+EXTRA=()
+for f in "$PRIVATE/docs/SUBMISSION.md" "$PRIVATE/STATUS.md"; do [[ -f "$f" ]] && EXTRA+=("$f"); done
+export HELM_CLAIMS_EXTRA="$(IFS=:; echo "${EXTRA[*]}")"
+
 # Every file this run may write, backed up first and restored on failure.
 WRITES=(
   agent/ledger/chain-events.jsonl docs/EVIDENCE.md docs/VETOES.md docs/CLAIMS.md
   docs/UPTIME.json docs/UPTIME.md deployments/base-sepolia.json
-  README.md JUDGES.md docs/SUBMISSION.md STATUS.md docs/SCORING.md docs/EVENT-RULES.md
+  README.md VERIFY.md docs/ARCHITECTURE.md docs/SECURITY.md docs/DEPLOYMENTS.md "${EXTRA[@]}"
   "$SNAP_DIR/cycles-v2.snapshot.jsonl" "$SNAP_DIR/host-gaps.snapshot.jsonl" "$SNAP_DIR/snapshot.json"
 )
 BACKUP="$(mktemp -d)"

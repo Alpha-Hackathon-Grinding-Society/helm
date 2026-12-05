@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Fail when a published count drifts away from the generated claims registry.
 
-`docs/CLAIMS.md` is generated from the artifacts. The prose that quotes it — README,
-JUDGES, the submission text, the scorecard and the status handoff — is written by hand,
-and hand-written counts go stale. This script reads the canonical values out of
+`docs/CLAIMS.md` is generated from the artifacts. The prose that quotes it — the README,
+VERIFY.md and the product docs — is written by hand, and hand-written counts go stale. This script reads the canonical values out of
 `docs/CLAIMS.md` and checks every number in a known count phrase against them.
 
 It is deliberately narrow: it checks the quantities that have actually drifted in review
@@ -15,10 +14,14 @@ Exit 0 when every phrase agrees with the registry, exit 1 with each disagreement
 
 Usage:
     scripts/check-claims.py
+
+Documents kept outside the repository (the operator's private notes) can be checked with the
+same rules by listing them, colon-separated, in HELM_CLAIMS_EXTRA. A fresh clone needs none.
 """
 from __future__ import annotations
 
 import json
+import os
 import re
 from urllib.parse import urlparse
 import sys
@@ -28,12 +31,22 @@ ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = ROOT / "docs" / "CLAIMS.md"
 DOCS = [
     ROOT / "README.md",
-    ROOT / "JUDGES.md",
-    ROOT / "STATUS.md",
-    ROOT / "docs" / "SUBMISSION.md",
-    ROOT / "docs" / "SCORING.md",
-    ROOT / "docs" / "EVENT-RULES.md",
-]
+    ROOT / "VERIFY.md",
+    ROOT / "docs" / "ARCHITECTURE.md",
+    ROOT / "docs" / "SECURITY.md",
+    ROOT / "docs" / "DEPLOYMENTS.md",
+] + [Path(extra) for extra in os.environ.get("HELM_CLAIMS_EXTRA", "").split(":") if extra]
+# The documents that must state the headline facts in full (uptime pair, snapshot label,
+# forecast-skill sentence). SUBMISSION.md qualifies only when it is passed in HELM_CLAIMS_EXTRA.
+HEADLINE_DOCS = ("README.md", "VERIFY.md", "SUBMISSION.md")
+
+
+def relname(path: Path) -> str:
+    """A repository-relative name, or the full path for a document kept outside it."""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
 
 # A line describes the finished v1 run only if it carries this exact marker. There is no
 # keyword skip: a line that mentions "v1", "historical" or "at the time" without the marker
@@ -155,6 +168,31 @@ def main() -> int:
 
     failures: list[str] = []
     checked = 0
+
+    # A table row that uses a registry label must carry the registry's value. This is the form
+    # that drifted past the phrase patterns on 5 December ("| Cycles opened on chain | **536** |"
+    # while the registry said 550).
+    registry_rows = {
+        m.group(1).strip(): int(m.group(2))
+        for m in re.finditer(r"^\| ([^|\n]+?) \| \*\*(\d+)[^*\n]*\*\*", registry, re.MULTILINE)
+        if not m.group(1).strip().startswith("`")
+    }
+    for path in DOCS:
+        try:
+            lines = path.read_text().splitlines()
+        except FileNotFoundError:
+            continue
+        for number, line in enumerate(lines, 1):
+            if HISTORICAL_MARKER in line:
+                continue
+            match = re.match(r"^\| ([^|]+?) \| \*\*(\d+)", line)
+            if match and match.group(1).strip() in registry_rows:
+                label, found = match.group(1).strip(), int(match.group(2))
+                checked += 1
+                if found != registry_rows[label]:
+                    failures.append(
+                        f"{relname(path)}:{number}: '{match.group(0)}' says {found}, registry {label!r} is {registry_rows[label]}"
+                    )
     words = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
     outages = json.loads((ROOT / "deployments" / "outages.json").read_text())
     evidence = (ROOT / "docs" / "EVIDENCE.md").read_text()
@@ -184,7 +222,7 @@ def main() -> int:
                     checked += 1
                     if found != canonical[key]:
                         failures.append(
-                            f"{path.relative_to(ROOT)}:{number}: {match.group(0)!r} says "
+                            f"{relname(path)}:{number}: {match.group(0)!r} says "
                             f"{found}, record {key} is {canonical[key]}"
                         )
     for path in DOCS:
@@ -202,7 +240,7 @@ def main() -> int:
                         checked += 1
                         if found != canonical[key]:
                             failures.append(
-                                f"{path.relative_to(ROOT)}:{number}: {match.group(0)!r} says "
+                                f"{relname(path)}:{number}: {match.group(0)!r} says "
                                 f"{found}, registry {key} is {canonical[key]}"
                             )
 
@@ -220,7 +258,7 @@ def main() -> int:
                 checked += 1
                 if float(token.replace(",", "")) not in v1_numbers:
                     failures.append(
-                        f"{path.relative_to(ROOT)}:{number}: {token!r} on a {HISTORICAL_MARKER} line "
+                        f"{relname(path)}:{number}: {token!r} on a {HISTORICAL_MARKER} line "
                         f"is not a value in deployments/v1-frozen.json"
                     )
 
@@ -247,7 +285,7 @@ def main() -> int:
                     checked += 1
                     if int(match.group(1)) != expected:
                         failures.append(
-                            f"{path.relative_to(ROOT)}:{number}: {match.group(0)!r} says {match.group(1)}, "
+                            f"{relname(path)}:{number}: {match.group(0)!r} says {match.group(1)}, "
                             f"docs/FORECAST-GRADING.json says {expected}"
                         )
             for pattern, expected in grading_rows:
@@ -256,7 +294,7 @@ def main() -> int:
                         checked += 1
                         if abs(float(match.group(group).replace(",", "")) - expected[name]) > 0.05:
                             failures.append(
-                                f"{path.relative_to(ROOT)}:{number}: {name} error {match.group(group)} "
+                                f"{relname(path)}:{number}: {name} error {match.group(group)} "
                                 f"is not {expected[name]} in docs/FORECAST-GRADING.json"
                             )
 
@@ -279,8 +317,8 @@ def main() -> int:
             text = path.read_text()
         except FileNotFoundError:
             continue
-        rel = str(path.relative_to(ROOT))
-        if path.name in ("README.md", "JUDGES.md", "SUBMISSION.md"):
+        rel = relname(path)
+        if path.name in HEADLINE_DOCS:
             checked += 1
             if skill not in text:
                 failures.append(f"{rel}: does not state forecast skill as the test decides: {skill!r}")
@@ -335,13 +373,13 @@ def main() -> int:
                 text = path.read_text()
             except FileNotFoundError:
                 continue
-            rel = str(path.relative_to(ROOT))
+            rel = relname(path)
             for number, line in enumerate(text.splitlines(), 1):
                 for match in label_rx.finditer(line):
                     checked += 1
                     if match.group(0) != label:
                         failures.append(f"{rel}:{number}: {match.group(0)!r} is not the committed snapshot's {label!r}")
-            if path.name in ("README.md", "JUDGES.md", "SUBMISSION.md"):
+            if path.name in HEADLINE_DOCS:
                 checked += 1
                 if label not in text:
                     failures.append(f"{rel}: does not name the ledger snapshot it was written from: {label!r}")
@@ -359,7 +397,7 @@ def main() -> int:
     # Uptime is stated from the chain or not at all. The agent runs on a laptop with documented
     # host gaps, so no document may call the run continuous or claim a 24-hour run; "the last 24
     # hours" names a window and is allowed. Once the host fix is recorded, the post-fix answered
-    # share is the headline: README, JUDGES and SUBMISSION must state it as docs/UPTIME.json has it.
+    # share is the headline: README and VERIFY must state it as docs/UPTIME.json has it.
     uptime_path = ROOT / "docs" / "UPTIME.json"
     uptime = json.loads(uptime_path.read_text()) if uptime_path.exists() else None
     banned = re.compile(
@@ -381,7 +419,7 @@ def main() -> int:
             text = path.read_text()
         except FileNotFoundError:
             continue
-        rel = str(path.relative_to(ROOT))
+        rel = relname(path)
         for number, line in enumerate(text.splitlines(), 1):
             for match in banned.finditer(line):
                 checked += 1
@@ -405,7 +443,7 @@ def main() -> int:
                     failures.append(
                         f"{rel}:{number}: a post-fix figure must be stated as docs/UPTIME.json's whole-run and post-fix pair: {headline!r}"
                     )
-        if headline and path.name in ("README.md", "JUDGES.md", "SUBMISSION.md"):
+        if headline and path.name in HEADLINE_DOCS:
             checked += 1
             if headline not in text:
                 failures.append(f"{rel}: does not state the uptime headline {headline!r}")
@@ -428,7 +466,7 @@ def main() -> int:
                     checked += 1
                     if host != live_host:
                         failures.append(
-                            f"{path.relative_to(ROOT)}:{number}: links {host}, but the live dashboard is {live_host}"
+                            f"{relname(path)}:{number}: links {host}, but the live dashboard is {live_host}"
                         )
 
     if failures:

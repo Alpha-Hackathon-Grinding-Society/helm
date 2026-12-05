@@ -6,7 +6,7 @@ name: CI
 # `agent/models/metrics.json`, so a doc that disagrees with the run fails here.
 #
 # One more job checks the other direction: `scripts/check-claims.py` compares the counts
-# quoted in the README, JUDGES, STATUS and the submission docs with the generated
+# quoted in the README, VERIFY.md and the product docs with the generated
 # `docs/CLAIMS.md`, so a count that was right yesterday cannot quietly go stale.
 #
 # Deliberately not included: `forge fmt --check` (the tree is not formatted to the

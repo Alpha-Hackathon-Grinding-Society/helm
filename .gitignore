@@ -51,3 +51,21 @@ dashboard/public/helm-demo.mp4
 
 # the agent's liveness stamp for host-gap detection (agent/helm_agent/hostgap.py)
 agent/ledger/heartbeat
+
+# Process and contest-internal files live outside the repository (/home/unify/helm-private/).
+/STATUS.md
+/Helm-PRD.pdf
+/JUDGES.md
+/capsule-vs-winners.md
+/audit-final/
+/FINAL-CHECKLIST.md
+/docs/FINAL-CHECKLIST.md
+/docs/DEMO-SCRIPT.md
+/docs/SUBMISSION.md
+/docs/SCORING.md
+/docs/COMPETITIVE-SCAN.md
+/docs/EVENT-RULES.md
+/docs/judge-report.md
+/docs/BRIEF.md
+/docs/SKILL-MAP.md
+/*.m4a

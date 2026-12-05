@@ -1,4 +1,4 @@
-# For judges: ten minutes, every claim checkable
+# Verify Helm: ten minutes, every claim checkable
 
 Helm is a stablecoin vault on Base Sepolia whose allocation is proposed by a model and
 **decided by a Reactive contract on Lasna**. The model asks for a liquidity position; the
@@ -17,7 +17,7 @@ chain, and the override is in the events.**
 | Machine-readable proof | <https://helmtheta.vercel.app/proof.json> |
 | On-chain evidence, every cycle | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) |
 | Every number, and what it is read from | [`docs/CLAIMS.md`](docs/CLAIMS.md) |
-| Demo video (under three minutes) | [`docs/helm-demo.mp4`](docs/helm-demo.mp4) |
+| Demo video | [`docs/helm-demo.mp4`](docs/helm-demo.mp4) |
 
 The repository is <https://github.com/Alpha-Hackathon-Grinding-Society/helm>.
 
@@ -87,15 +87,6 @@ cd dashboard && npm test                        # 70 tests
    the ones caused by this build's own bugs.
 9. **Run the one command.** It should print a pass count and exit zero.
 
-## What each criterion should be judged on
-
-| Criterion | The evidence | Where |
-| --- | --- | --- |
-| **Execution** | Two chains, one `cycleId`. Every cycle Helm has opened is in the evidence table, with the full ones complete end to end and the expired ones explained. Every hash is re-readable on the explorers. The live counts are generated in `docs/CLAIMS.md`. | `docs/EVIDENCE.md`, `/proof.json`, `scripts/verify-deployment.sh` |
-| **Integration** | The enforcer is not a forwarder. It holds the limits, judges each proposal, vetoes on a fee edge it measured itself, exits on volatility, and only mirrors a position after the vault confirms it (`PositionSynced`). Nine subscriptions, listed with topic hashes. The measured veto fired 104 times on chain (`docs/VETOES.md`). The first eight: cycles 307 and 308 emitted `ProposalClamped` with the `ECONOMIC_VETO` bit after 22 fee samples measured 33 and 12 bps against 300 bps of lending, and every cycle from 317 to 322 measured 1 bps; volatility was 412 bps — under the exit. | `contracts/src/HelmReactive.sol`, `/proof.json` → `integration`, `docs/CLAIMS.md` |
-| **Usefulness** | "Best rate now" is wrong an hour later. The backtest compares Helm with the best-rate baseline on 23.5 days of real Base mainnet swaps: Helm −4.96%, best rate now −25.66%. Helm loses to all-lending by 5.15 points and that is published too. | `README.md` §Backtest, `docs/BENCHMARK.md`, `agent/models/metrics.json` |
-| **Craft** | 56 Foundry, 185 Python, 70 dashboard tests; a one-command reproduction of the backtest; a generated claims registry; a live dashboard that reads the chain; a demo under three minutes. | the three commands above, `scripts/reproduce-backtest.sh` |
-
 ## What it costs to run
 
 Measured, not estimated. The reserve and balance move as the loop runs; these are the
@@ -130,7 +121,7 @@ mainnet bars, time-compressed, that the contract moved funds in and out on. They
 `docs/EVIDENCE.md`. The contract's reactions to them are real transactions on real chains.
 None of the twenty-seven is a return, and none is counted as one.
 
-## Limits this entry does not hide
+## Limits
 
 - **The mock pools are mocks.** The lending and LP venues on Base Sepolia are contracts
   written for this build. The price history the model trains on is real Base mainnet

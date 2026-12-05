@@ -1,6 +1,6 @@
 # Helm deployment record
 
-This is the judge-facing record of Helm's live testnet deployment.
+This is the record of Helm's live testnet deployment.
 Every address below is a testnet address and must be read with its network name.
 The canonical deployment record is `deployments/base-sepolia.json`.
 The generated claims and evidence are in `docs/CLAIMS.md` and `docs/EVIDENCE.md`.

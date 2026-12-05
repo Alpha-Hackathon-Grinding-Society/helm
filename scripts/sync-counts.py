@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DRIFT = re.compile(r"^(\S+?):(\d+): '(.+)' says (\d+), (?:registry|record) \S+ is (\d+)$")
+DRIFT = re.compile(r"^(\S+?):(\d+): '(.+)' says (\d+), (?:registry|record) .+? is (\d+)$")
 
 
 def main() -> int:

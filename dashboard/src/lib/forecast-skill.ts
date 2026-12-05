@@ -3,7 +3,7 @@ export type Significance = { results: Record<string, Comparison>; allLower: bool
 
 /**
  * The one sentence the site may say about forecast skill, from the committed significance test
- * (scripts/forecast-significance.py). The README, the submission and JUDGES.md say the same
+ * (scripts/forecast-significance.py). The README and VERIFY.md say the same
  * sentence; the claims guard checks them.
  */
 export function forecastSkillSentence(significance: Significance | null): string | null {
