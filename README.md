@@ -314,8 +314,7 @@ agent/.venv/bin/python scripts/uptime.py             # whole run, last 24 hours 
 
 With a committed snapshot present, `uptime.py` counts up to the snapshot's last cycle so the
 figures match it; delete `agent/ledger/snapshots/snapshot.json` in your clone to count up to the
-chain head. `bash scripts/refresh-evidence.sh` runs the whole refresh (snapshot, scan,
-collector, uptime, registry, guard, tests, gate) by hand.
+chain head.
 
 ### Run the dashboard
 
