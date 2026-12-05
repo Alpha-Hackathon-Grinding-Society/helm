@@ -23,7 +23,7 @@ import { readHealthReport } from "@/lib/health-cache";
 import { AgentBanner } from "@/components/agent-banner";
 import { MISSED_LABEL, missedBreakdown } from "@/lib/missed-cycles";
 import { readOutageWindows } from "@/lib/missed-cycles-file";
-import { committedRecordNote, ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
+import { committedRecordNote, ledgerSnapshotLabel, publishedLedger } from "@/lib/ledger-snapshot";
 import { gradedInRecord } from "@/lib/forecasts-graded";
 import {
   AddressLink,
@@ -673,7 +673,7 @@ export default async function OverviewPage() {
       <section className="section">
         <Panel
           title="Recent cycles"
-          eyebrow={`agent ledger · ${deployment.ledger}`}
+          eyebrow={`agent ledger · ${publishedLedger(deployment)}`}
           flush
           actions={
             <Link className="button" href="/cycles">

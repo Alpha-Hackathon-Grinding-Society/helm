@@ -15,7 +15,7 @@ import { ReplayTarget } from "@/components/replay-target";
 import { Badge, EmptyState, Panel, TxLink, bpsLabel, bpsPct, timeLabel } from "@/components/bits";
 import { missedReason, type OutageWindow } from "@/lib/missed-cycles";
 import { readOutageWindows } from "@/lib/missed-cycles-file";
-import { committedRecordNote, ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
+import { committedRecordNote, ledgerSnapshotLabel, publishedLedger } from "@/lib/ledger-snapshot";
 import { readChainStateWithTimeout } from "@/lib/chain";
 
 /** An unanswered cycle says which kind of miss it was: host gap, the agent's choice, or its error. */
@@ -274,7 +274,7 @@ export default async function CyclesPage() {
 
       <p className="small faint" style={{ marginTop: "var(--space-5)" }}>
         The same records are committed to the repository, so this page can be checked
-        against the file with <code>git log -p {deployment.ledger}</code>.{" "}
+        against the file with <code>git log -p {publishedLedger(deployment)}</code>.{" "}
         <Link href="/policy">What the contract checked on each cycle →</Link>
       </p>
 

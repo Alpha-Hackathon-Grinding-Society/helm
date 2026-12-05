@@ -20,3 +20,12 @@ export function committedRecordNote(
   const head = `Showing the committed record to cycle ${meta.cycles.to}, taken at ${hhmm} UTC on ${day}.`;
   return liveCycleId != null ? `${head} The chain is at cycle ${liveCycleId}.` : head;
 }
+
+/**
+ * The file a published page reads its cycle rows from: the committed snapshot when there is one,
+ * otherwise the agent's ledger. Pages that tell a reader where to check the rows name this file,
+ * because the live ledger keeps growing on the host and is not what the page shows.
+ */
+export function publishedLedger(deployment: { ledger?: string; ledgerSnapshot?: string }): string | undefined {
+  return deployment.ledgerSnapshot ?? deployment.ledger;
+}

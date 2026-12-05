@@ -10,6 +10,7 @@ import {
   loadChainSnapshotMeta,
 } from "@/lib/deployment";
 import { readChainStateWithTimeout } from "@/lib/chain";
+import { publishedLedger } from "@/lib/ledger-snapshot";
 import { buildIntegrationLegs, buildSubscriptions } from "@/lib/integration";
 
 export const dynamic = "force-dynamic";
@@ -128,14 +129,15 @@ export async function GET() {
         // chain's view is in `onChain`. Each block says which record it is read from, and
         // the published build is filtered to the committed chain snapshot's window so the
         // answered count cannot describe a later moment than the evidence beside it.
-        scope: `agent ledger: ${deployment.ledger}, filtered to the cycles in the committed chain snapshot. Newer answers appear at the next collection; the chain-scoped counts are in onChain.`,
+        scope: `agent ledger: ${publishedLedger(deployment)}, filtered to the cycles in the committed chain snapshot. Newer answers appear at the next collection; the chain-scoped counts are in onChain.`,
         count: cycles.length,
         clampedCount: clamped.length,
         executedCount: cycles.filter((cycle) => cycle.chain.rebalance).length,
-        ledger: deployment.ledger,
+        ledger: publishedLedger(deployment),
         freshness: {
           lastAnswerAgeSec: freshness.ageSec,
           stale: freshness.stale,
+          basis: "age of the newest answer in the committed record above, not of the live agent; the agent's live status is live.agent",
         },
         log: cycles,
       },

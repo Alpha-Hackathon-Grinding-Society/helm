@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ledgerSnapshotLabel } from "../src/lib/ledger-snapshot.ts";
+import { readFileSync } from "node:fs";
+import { ledgerSnapshotLabel, publishedLedger } from "../src/lib/ledger-snapshot.ts";
 
 test("the snapshot label names its cycle range and its UTC time", () => {
   assert.equal(
@@ -18,4 +19,12 @@ test("the committed-record note is informational: the record's last cycle, its t
   );
   assert.equal(committedRecordNote(meta, null), "Showing the committed record to cycle 567, taken at 06:00 UTC on 5 December 2026.");
   assert.doesNotMatch(committedRecordNote(meta, 571), /stale|warning|error/i);
+});
+
+test("pages name the committed snapshot as the file they read, not the growing live ledger", () => {
+  const deployment = JSON.parse(
+    readFileSync(new URL("../../deployments/base-sepolia.json", import.meta.url), "utf8"),
+  ) as { ledger: string; ledgerSnapshot?: string };
+  assert.equal(publishedLedger(deployment), "agent/ledger/snapshots/cycles-v2.snapshot.jsonl");
+  assert.equal(publishedLedger({ ledger: "agent/ledger/cycles-v2.jsonl" }), "agent/ledger/cycles-v2.jsonl");
 });
