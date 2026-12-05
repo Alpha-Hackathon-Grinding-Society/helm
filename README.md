@@ -308,7 +308,7 @@ Forecasts have a large absolute error at this one-hour horizon for every method:
 | Node.js | **24** (`.nvmrc`) | the dashboard; Node 22 builds without type stripping fail with `ERR_NO_TYPESCRIPT` |
 
 ```bash
-git clone https://github.com/Alpha-Hackathon-Grinding-Society/helm.git && cd helm
+git clone https://github.com/unifyWeb3/helm.git && cd helm
 (cd contracts && forge build)           # writes contracts/out, which the bytecode check compares
 (cd agent && uv sync --extra dev)       # creates agent/.venv, which the gate and pytest use
 (cd dashboard && npm ci)

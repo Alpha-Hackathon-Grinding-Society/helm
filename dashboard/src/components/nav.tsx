@@ -25,7 +25,7 @@ export function Nav() {
       <Link className="nav-try" href="/try" aria-current={pathname.startsWith("/try") ? "page" : undefined}>
         Try your limits
       </Link>
-      <a href="https://github.com/Alpha-Hackathon-Grinding-Society/helm" target="_blank" rel="noreferrer">
+      <a href="https://github.com/unifyWeb3/helm" target="_blank" rel="noreferrer">
         GitHub ↗
       </a>
     </nav>

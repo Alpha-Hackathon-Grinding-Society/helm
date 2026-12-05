@@ -19,7 +19,7 @@ chain, and the override is in the events.**
 | Every number, and what it is read from | [`docs/CLAIMS.md`](docs/CLAIMS.md) |
 | Demo video | [`docs/helm-demo.mp4`](docs/helm-demo.mp4) |
 
-The repository is <https://github.com/Alpha-Hackathon-Grinding-Society/helm>.
+The repository is <https://github.com/unifyWeb3/helm>.
 
 ## One command
 

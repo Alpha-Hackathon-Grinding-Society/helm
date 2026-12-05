@@ -467,7 +467,7 @@ export default async function OverviewPage() {
                     {count(missedTotal)}: {count(missed.host)} {MISSED_LABEL.host} · {count(missed.error)}{" "}
                     {MISSED_LABEL.error} · {count(missed.declined)} {MISSED_LABEL.declined} · {count(missed.undiagnosed)}{" "}
                     {MISSED_LABEL.undiagnosed}{" "}
-                    <a href="https://github.com/Alpha-Hackathon-Grinding-Society/helm/blob/main/deployments/outages.json">
+                    <a href="https://github.com/unifyWeb3/helm/blob/main/deployments/outages.json">
                       windows ↗
                     </a>
                   </dd>
@@ -478,7 +478,7 @@ export default async function OverviewPage() {
                   <dt>Forecast skill</dt>
                   <dd>
                     {forecastSkill}{" "}
-                    <a href="https://github.com/Alpha-Hackathon-Grinding-Society/helm/blob/main/docs/FORECAST-SIGNIFICANCE.md">
+                    <a href="https://github.com/unifyWeb3/helm/blob/main/docs/FORECAST-SIGNIFICANCE.md">
                       test ↗
                     </a>
                   </dd>
