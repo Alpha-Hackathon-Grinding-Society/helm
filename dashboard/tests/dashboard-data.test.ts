@@ -67,20 +67,27 @@ test("the dashboard reads the ledger the deployment record names", () => {
   const record = liveRecord();
   assert.ok(record.ledger, "the deployment record does not name its ledger");
 
+  // With a committed snapshot named, the dashboard reads the snapshot, never the live file.
+  const expected = record.ledgerSnapshot ?? record.ledger;
   const resolved = ledgerPathFor(record);
   assert.equal(
     path.basename(resolved),
-    path.basename(record.ledger),
+    path.basename(expected),
     "the loader resolved to a file the deployment record does not name",
   );
   assert.ok(
-    existsSync(path.join(REPO_ROOT, record.ledger)),
-    `the named ledger ${record.ledger} is not in the repository`,
+    existsSync(path.join(REPO_ROOT, expected)),
+    `the named ledger ${expected} is not in the repository`,
   );
   assert.ok(
     !resolved.endsWith("agent/ledger/cycles.jsonl"),
     "the loader fell back to a hard-coded filename instead of the named ledger",
   );
+});
+
+test("a named ledger snapshot is read instead of the live ledger", () => {
+  const resolved = ledgerPathFor({ ledger: "agent/ledger/cycles-v2.jsonl", ledgerSnapshot: "agent/ledger/snapshots/cycles-v2.snapshot.jsonl" });
+  assert.ok(!resolved.endsWith("agent/ledger/cycles-v2.jsonl"), "the loader read the live ledger although a snapshot is named");
 });
 
 test("a deployment record without a ledger is an error, not a silent default", () => {
