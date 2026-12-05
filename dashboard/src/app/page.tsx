@@ -24,6 +24,7 @@ import { AgentBanner } from "@/components/agent-banner";
 import { MISSED_LABEL, missedBreakdown } from "@/lib/missed-cycles";
 import { readOutageWindows } from "@/lib/missed-cycles-file";
 import { ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
+import { gradedInRecord } from "@/lib/forecasts-graded";
 import {
   AddressLink,
   Badge,
@@ -454,7 +455,11 @@ export default async function OverviewPage() {
                 {reactive.feeEdgeMeasured ? bpsLabel(reactive.feeEdgeBps) : "not measured"}
               </dd>
               <dt>Forecasts graded</dt>
-              <dd>{count(reactive.gradedForecasts)}</dd>
+              <dd>
+                {count(gradedInRecord(chainCycles, ledgerSnapshot?.cycles.to))} in the committed record
+                {ledgerSnapshot ? ` (${ledgerSnapshotLabel(ledgerSnapshot)})` : ""}{" "}
+                <span className="faint">· {count(reactive.gradedForecasts)} on chain now</span>
+              </dd>
               {missedTotal ? (
                 <>
                   <dt>Cycles missed</dt>

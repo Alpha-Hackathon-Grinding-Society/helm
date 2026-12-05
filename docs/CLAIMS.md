@@ -19,7 +19,7 @@ This file collects the measurements Helm quotes: the on-chain record, the backte
 | `via_ir` | false |
 | Foundry tests passing | **56** |
 | Python tests passing | **193** |
-| Dashboard tests passing | **70** |
+| Dashboard tests passing | **72** |
 
 ## Deployment
 
