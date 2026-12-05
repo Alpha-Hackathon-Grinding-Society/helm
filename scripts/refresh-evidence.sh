@@ -14,7 +14,8 @@
 #    4. the measured-veto split;
 #    5. the uptime script (whole run, last 24 h, since the host fix);
 #    6. the claims registry;
-#    7. the uptime pair and the snapshot label written into the documents;
+#    7. the uptime pair and the snapshot label written into the documents, and every count
+#       phrase the guard checks brought up to the registry (scripts/sync-counts.py);
 #    8. the claims guard;
 #    9. the three test suites;
 #   10. the deployment gate;
@@ -40,7 +41,7 @@ LOG_DIR="$(mktemp -d)"
 WRITES=(
   agent/ledger/chain-events.jsonl docs/EVIDENCE.md docs/VETOES.md docs/CLAIMS.md
   docs/UPTIME.json docs/UPTIME.md deployments/base-sepolia.json
-  README.md JUDGES.md docs/SUBMISSION.md STATUS.md
+  README.md JUDGES.md docs/SUBMISSION.md STATUS.md docs/SCORING.md docs/EVENT-RULES.md
   "$SNAP_DIR/cycles-v2.snapshot.jsonl" "$SNAP_DIR/host-gaps.snapshot.jsonl" "$SNAP_DIR/snapshot.json"
 )
 BACKUP="$(mktemp -d)"
@@ -135,6 +136,9 @@ tail -2 "$LOG_DIR/claims.log"
 
 step "7/10 fill the uptime pair and the snapshot label"
 "$PY" scripts/fill-uptime.py
+
+step "7b/10 bring the checked count phrases up to the registry"
+"$PY" scripts/sync-counts.py | tee "$LOG_DIR/sync-counts.log" | tail -5
 
 step "8/10 claims guard"
 "$PY" scripts/check-claims.py 2>&1 | tee "$LOG_DIR/guard.log" | tail -3
