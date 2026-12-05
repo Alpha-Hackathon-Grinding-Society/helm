@@ -11,7 +11,7 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const { count, bpsLabel } = (await import("../src/lib/format.ts" as string)) as any;
+const { count, bpsLabel, points } = (await import("../src/lib/format.ts" as string)) as any;
 const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
 
 test("the key-value grid bounds its label column, so values never collapse", () => {
@@ -37,4 +37,8 @@ test("counts use one format with thousands separators", () => {
   assert.equal(count(9860720), "9,860,720");
   assert.equal(count(63), "63");
   assert.equal(bpsLabel(1200), "1,200 bps");
+});
+
+test("a gap between two returns is stated in percentage points, not as a percentage", () => {
+  assert.equal(points(0.207), "20.70 percentage points");
 });

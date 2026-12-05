@@ -37,3 +37,8 @@ export function count(value: number): string {
 export function bpsLabel(value: number): string {
   return `${count(value)} bps`;
 }
+
+/** A difference between two returns, in percentage points, not a percentage of either. */
+export function points(value: number, digits = 2): string {
+  return `${(value * 100).toFixed(digits)} percentage points`;
+}

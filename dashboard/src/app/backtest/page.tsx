@@ -2,6 +2,7 @@ import Link from "next/link";
 import { loadMetrics, type StrategyMetrics } from "@/lib/deployment";
 import { EquityChart, type Series } from "@/components/equity-chart";
 import { EmptyState, Panel, timeLabel } from "@/components/bits";
+import { points } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -212,7 +213,7 @@ export default async function BacktestPage() {
               <div className={`note ${wins ? "" : "warn"}`}>
                 {wins ? (
                   <>
-                    <strong>Helm beats best rate now by {pct(-gap)} over the evaluation
+                    <strong>Helm beats best rate now by {points(-gap)} over the evaluation
                     window.</strong> The baseline trades {baseline.trades} times and pays $
                     {baseline.rebalance_cost.toFixed(0)} of costs to do it; Helm traded{" "}
                     {model.trades} times and paid ${model.rebalance_cost.toFixed(0)}.
@@ -220,7 +221,7 @@ export default async function BacktestPage() {
                 ) : (
                   <>
                     <strong>
-                      Helm loses to best rate now by {pct(gap)} over the evaluation window.
+                      Helm loses to best rate now by {points(gap)} over the evaluation window.
                     </strong>{" "}
                     That is the honest number and it is not small.
                   </>
