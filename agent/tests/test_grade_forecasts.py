@@ -75,3 +75,22 @@ def test_a_cycle_whose_next_hour_is_not_in_the_history_is_skipped():
     snap["forecasts"].append({"cycleId": 999, "lastBarTs": rows[-1]["ts"], "forecastVolBps": 1.0, "forecastYieldBps": 1.0})
     snap["events"].append({"cycleId": 999, "onChainVolErrBps": 0, "onChainRealizedVolBps": 0})
     assert 999 in module.grade(snap)["skipped"]
+
+
+def test_a_bar_that_is_still_filling_is_not_used():
+    """On 5 December a re-grade read the 06:30 bar at 06:38, while the agent was still filling
+    it (113 of its 384 swaps), and graded cycle 566 against it; a later run gave another answer."""
+    module = load()
+    rows = bars(n=10)
+    last = rows[-1]["ts"]
+    assert module.closed_bars(rows, now=last + 899) == rows[:-1]
+    assert module.closed_bars(rows, now=last + 900) == rows
+
+
+def test_the_committed_report_reproduces_from_the_committed_inputs():
+    """The re-grade depends only on the committed inputs, not on the live history file."""
+    import json
+
+    inputs = json.loads((REPO_ROOT / "agent" / "data" / "forecast-grading-inputs.json").read_text())
+    module = load()
+    assert module.grade(inputs)["gradedHere"] == json.loads((REPO_ROOT / "docs" / "FORECAST-GRADING.json").read_text())["gradedHere"]

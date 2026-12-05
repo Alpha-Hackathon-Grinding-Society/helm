@@ -176,7 +176,7 @@ def build_inputs(events: list[dict], ledger: Path, extra: dict) -> dict:
             "forecastVolBps": round(float(model["forecastVolBps"]), 4),
             "forecastYieldBps": round(float(model["forecastYieldBps"]), 4),
         })
-    history = [json.loads(line) for line in HISTORY.read_text().splitlines() if line.strip()]
+    history = closed_bars([json.loads(line) for line in HISTORY.read_text().splitlines() if line.strip()])
     first = min(f["lastBarTs"] for f in forecasts)
     index = next(i for i, b in enumerate(history) if b["ts"] >= first)
     bars = history[max(0, index - WARMUP_BARS):]
@@ -184,6 +184,19 @@ def build_inputs(events: list[dict], ledger: Path, extra: dict) -> dict:
                 "forecasts": forecasts, "bars": bars}
     SNAPSHOT.write_text(json.dumps(snapshot, separators=(",", ":")) + "\n")
     return snapshot
+
+
+def closed_bars(history: list[dict], now: float | None = None) -> list[dict]:
+    """The bars whose interval has ended. The agent writes the current bar while it is still
+    filling: on 5 December a re-grade read the 06:30 bar at 06:38, with 113 of its 384 swaps,
+    and graded cycle 566 against it. A bar is used only once its interval is over."""
+    import time
+
+    if len(history) < 2:
+        return history
+    step = history[1]["ts"] - history[0]["ts"]
+    now = time.time() if now is None else now
+    return [bar for bar in history if bar["ts"] + step <= now]
 
 
 def to_bars(rows: list[dict]) -> list[Bar]:
