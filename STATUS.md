@@ -91,6 +91,8 @@ the pair and the snapshot label, guard, three suites, gate, summary). It never c
 restores everything on a failed step. The live ledger is never moved, locked, renamed or
 staged; nothing runs the refresh on a schedule.
 
+**Checkpoint done** (snapshot 1 of 2): ledger copied at 00:46:35 UTC on 5 December, cycles 1 to 550, committed in `ab1aa23` and pushed to both remotes (GitHub API: both heads `ab1aa23`). The refresh passed all ten steps (scan 0 findings, guard 205 phrases, suites 56/185/70, gate 31/31). The live site redeployed from the push; fetched logged out at 01:04 UTC it names the same snapshot, its committed-record line reads 174 of 550 answered and 169 clamped (equal to `docs/CLAIMS.md`), and `/api/health` answers 200. Two earlier attempts stopped on the guard and on a stale dashboard test, restored every file, and committed nothing (fixed in `53e4267`, `62e38a0`, `2a26715`).
+
 Tomorrow, in order: run the refresh at about 08:00 UTC; review and commit the snapshot with
 its cycle range and UTC time in the message; push to both remotes; redeploy the dashboard;
 verify the live site logged out; final judge run on the live site and the repository. The
