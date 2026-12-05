@@ -90,16 +90,17 @@ cd dashboard && npm test                        # 74 tests
 
 ## What it costs to run
 
-Measured, not estimated. The reserve and balance move as the loop runs; these are the
-readings on 2026-11-30 and the live values are `reserveCallsRemaining()` and
-`cast balance` on the enforcer.
+Measured, not estimated. The per-call cost was measured on 2026-11-30. The reserve moves as the
+loop runs and is topped up by hand; the reading below is from 08:13 UTC on 5 December 2026, and
+the live values are `reserveCallsRemaining()` and `cast balance` on the enforcer (the gate prints
+the first).
 
 | Item | Measured | Notes |
 | --- | --- | --- |
 | lREACT per `react()` call | 0.0125 lREACT | 0.013 is budgeted in the contract, so the runway is never optimistic |
 | Calls per cycle | 2 if the proposal is a no-trade, 4–5 if it executes | cron tick + proposal, then position sync, swap and rate updates |
-| Reserve | 561 budgeted calls | read from `reserveCallsRemaining()` on 2026-12-02 |
-| Runway at the 1,000-block cadence | 2–5 days | 3.5 cycles/h; the low end assumes every cycle executes |
+| Reserve | 1,060 budgeted calls | read from `reserveCallsRemaining()` at 08:13 UTC on 5 December 2026 |
+| Runway at the 1,000-block cadence | about 2.5–6 days | 3.5 cycles/h at 2–5 calls a cycle; the low end assumes every cycle executes |
 | Base Sepolia gas, rebalance | 429,526 gas ≈ 0.0000026 ETH | at the 0.006 gwei measured on cycle 7 |
 | Base Sepolia gas, autonomous exit | 258,096 gas ≈ 0.0000015 ETH | cycle 8 |
 | Callback gas limit | 2,000,000 | four times the measured rebalance, because 400,000 was too tight |
