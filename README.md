@@ -61,8 +61,9 @@ limit between the model and the money:
 ## Demo video
 
 <https://helmtheta.vercel.app/helm-demo.mp4> (the committed file is
-[`docs/helm-demo.mp4`](docs/helm-demo.mp4), sha256 `88ea643b…cc64`). It shows cycle 7 clamped
-on chain, the transactions on both explorers, `/try`, and the backtest.
+[`docs/helm-demo.mp4`](docs/helm-demo.mp4), sha256 `c40b8078…e52c`). A narrated 2:15 film: what
+stops the agent on its worst day, one cycle across both chains, cycle 7 clamped on both explorers,
+`/try`, the v1 outage, forecast grading and the backtest, and the gaps in the run.
 
 ## How it works
 
