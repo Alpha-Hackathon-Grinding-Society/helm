@@ -15,7 +15,8 @@ import { ReplayTarget } from "@/components/replay-target";
 import { Badge, EmptyState, Panel, TxLink, bpsLabel, bpsPct, timeLabel } from "@/components/bits";
 import { missedReason, type OutageWindow } from "@/lib/missed-cycles";
 import { readOutageWindows } from "@/lib/missed-cycles-file";
-import { ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
+import { committedRecordNote, ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
+import { readChainStateWithTimeout } from "@/lib/chain";
 
 /** An unanswered cycle says which kind of miss it was: host gap, the agent's choice, or its error. */
 function missedText(cycleId: number, waitedSec: number, windows: OutageWindow[]): string {
@@ -30,10 +31,12 @@ export default async function CyclesPage() {
   const deployment = await loadDeployment();
   const outages = readOutageWindows();
   const ledgerSnapshot = await loadLedgerSnapshotMeta();
-  const [cycles, chainCycles, scenarios] = await Promise.all([
+  const [cycles, chainCycles, scenarios, live] = await Promise.all([
     loadCycles(deployment),
     loadChainCycles(),
     loadScenarios(),
+    // Only the enforcer's current cycle id is used here, for the committed-record note.
+    readChainStateWithTimeout(deployment, 8_000).catch(() => null),
   ]);
   // The chain record is the authority on proposals clamped: it contains every proposal
   // the contract judged, not only the ones the agent logged. The agent-ledger copy is
@@ -70,6 +73,11 @@ export default async function CyclesPage() {
               : deployment.ledger}
           </div>
           <h1 style={{ marginTop: 4 }}>Cycle log</h1>
+          {ledgerSnapshot ? (
+            <p className="tiny dim" style={{ marginTop: "var(--space-2)" }}>
+              {committedRecordNote(ledgerSnapshot, live?.reactive?.cycleId ?? null)}
+            </p>
+          ) : null}
         </div>
         <div className="row">
           <Badge kind="plain">{cycles.length} answered by the agent</Badge>

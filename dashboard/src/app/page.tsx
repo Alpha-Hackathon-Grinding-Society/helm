@@ -23,7 +23,7 @@ import { readHealthReport } from "@/lib/health-cache";
 import { AgentBanner } from "@/components/agent-banner";
 import { MISSED_LABEL, missedBreakdown } from "@/lib/missed-cycles";
 import { readOutageWindows } from "@/lib/missed-cycles-file";
-import { ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
+import { committedRecordNote, ledgerSnapshotLabel } from "@/lib/ledger-snapshot";
 import { gradedInRecord } from "@/lib/forecasts-graded";
 import {
   AddressLink,
@@ -504,33 +504,23 @@ export default async function OverviewPage() {
             judged&rdquo; comes from the committed chain record.
           </p>
 
-          {freshness.stale ? (
-            <div className="note error" style={{ marginTop: "var(--space-3)" }}>
-              <strong>
-                <StatusDot state="bad">snapshot stale</StatusDot>
-              </strong>{" "}
+          {ledgerSnapshot ? (
+            <p className="tiny dim" style={{ marginTop: "var(--space-3)" }}>
+              {committedRecordNote(ledgerSnapshot, reactive?.cycleId ?? null)} This page reads the
+              evidence committed to the repository; the contract opens a cycle every 1,000 Lasna
+              blocks, about 17 minutes.
+            </p>
+          ) : (
+            <p className="tiny dim" style={{ marginTop: "var(--space-3)" }}>
               {cycles.length === 0
                 ? "No cycle has been answered yet in the committed ledger."
                 : `The last answer in the committed ledger was ${
                     freshness.ageSec != null ? Math.round(freshness.ageSec / 60) : "?"
-                  } minutes ago — that is the snapshot's age, not the running agent's.`}{" "}
-              This page reads the evidence committed to the repository, not the agent
-              process. The contract opens a cycle every 1,000 Lasna blocks — about 17
-              minutes — and refuses a proposal that arrives after 600 seconds.{" "}
+                  } minutes before this page was read.`}
               {evidence.behindCycles > 0
-                ? `The chain has opened ${evidence.behindCycles} more ${
+                ? ` The chain has opened ${evidence.behindCycles} more ${
                     evidence.behindCycles === 1 ? "cycle" : "cycles"
                   } since the committed record was written.`
-                : ""}
-            </div>
-          ) : (
-            <p className="tiny faint" style={{ marginTop: "var(--space-3)" }}>
-              <StatusDot state="live">snapshot fresh</StatusDot> The last answer in the
-              committed ledger was{" "}
-              {freshness.ageSec != null ? `${Math.round(freshness.ageSec / 60)} minutes` : "a moment"}{" "}
-              ago.
-              {evidence.behindCycles > 0
-                ? ` The committed chain record is ${evidence.behindCycles} cycles behind the chain.`
                 : ""}
             </p>
           )}

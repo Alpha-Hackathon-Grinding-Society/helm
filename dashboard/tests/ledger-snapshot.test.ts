@@ -8,3 +8,14 @@ test("the snapshot label names its cycle range and its UTC time", () => {
     "cycles 1–539, taken 21:27 UTC on 4 December 2026",
   );
 });
+
+test("the committed-record note is informational: the record's last cycle, its time, the chain's cycle", async () => {
+  const { committedRecordNote } = await import("../src/lib/ledger-snapshot.ts");
+  const meta = { takenAt: "2026-12-05T06:00:50Z", cycles: { from: 1, to: 567 } };
+  assert.equal(
+    committedRecordNote(meta, 571),
+    "Showing the committed record to cycle 567, taken at 06:00 UTC on 5 December 2026. The chain is at cycle 571.",
+  );
+  assert.equal(committedRecordNote(meta, null), "Showing the committed record to cycle 567, taken at 06:00 UTC on 5 December 2026.");
+  assert.doesNotMatch(committedRecordNote(meta, 571), /stale|warning|error/i);
+});
