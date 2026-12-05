@@ -63,8 +63,9 @@ cd dashboard && npm test                        # 74 tests
 3. **Find cycle 307.** The model asked for 9,304 bps. The fee APR the contract had measured
    itself was 33 bps against a 300 bps lending rate, so it vetoed to zero
    ([`ProposalClamped`, mask 33](https://lasna.reactscan.net/tx/0x2c5ce4114a8b8978b19ac441ee58b6fdeda9f982d7e379eee6949ad6d8504d31)).
-   That is an on-chain decision the model did not make. (Cycles 1–6 were also vetoed, but
-   before the contract had measured any fee edge; an unmeasured edge counts as none.)
+   That is an on-chain decision the model did not make. (Cycles 1–6 and 411 were also vetoed, but
+   before the contract had measured any fee edge; an unmeasured edge counts as none;
+   [`docs/VETOES.md`](docs/VETOES.md).)
 4. **Find cycle 8.** The price shock is live; the contract opened no proposal window and
    pulled the vault out on its own (`AutonomousExit`).
 5. **Follow the replay, cycles 412 → 419.** Sixteen real Base mainnet ETH/USDC bars were
