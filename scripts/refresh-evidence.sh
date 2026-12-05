@@ -146,7 +146,7 @@ step "8/10 claims guard"
 step "9/10 test suites"
 (cd contracts && forge test) > "$LOG_DIR/forge.log" 2>&1
 grep -E "tests passed|Ran [0-9]+ test suites" "$LOG_DIR/forge.log" | tail -1
-(cd agent && .venv/bin/python -m pytest tests -q) > "$LOG_DIR/pytest.log" 2>&1
+(cd agent && .venv/bin/python -m pytest tests) > "$LOG_DIR/pytest.log" 2>&1
 tail -1 "$LOG_DIR/pytest.log"
 (cd dashboard && npm test) > "$LOG_DIR/npm-test.log" 2>&1
 grep -E "^ℹ (pass|fail)" "$LOG_DIR/npm-test.log"
