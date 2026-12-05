@@ -172,7 +172,7 @@ export default async function OverviewPage() {
             The model proposes. <span>The contract decides.</span>
           </h1>
           <p className="hero-sub">
-            Every cycle a neural network writes down how much of the vault should sit in
+            For each cycle it answers, a neural network writes down how much of the vault should sit in
             the liquidity position. A <strong>Reactive smart contract on Lasna</strong>{" "}
             checks that number against the owner&apos;s limits, refuses anything stale or
             over-sized, and sends what survives to the vault on Base Sepolia. The agent

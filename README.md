@@ -11,7 +11,7 @@
 
 ### The model proposes. **The contract decides.**
 
-A neural network proposes how much of a stablecoin vault goes into liquidity every cycle. A
+For each cycle it answers, a neural network proposes how much of a stablecoin vault goes into liquidity. A
 **Reactive contract checks each proposal on-chain** and clamps, refuses or vetoes it before any
 funds move. The agent holds no funds and cannot move them; if it goes silent, the money stays
 put. Running on **Reactive Lasna** and **Base Sepolia** testnets.
@@ -272,8 +272,8 @@ closed: no proposal, no callback that moved funds, no manual intervention.
 | Vault and callbacks | Deployed on Base Sepolia; money-moving calls are accepted only from the Reactive callback proxy and the enforcer | Testnet funds; unaudited code, so no mainnet |
 | Lending and liquidity positions | Real contracts the vault calls | Helm's own mock pools, not Aave or Uniswap |
 | Market events on the live pool | Each one triggers the real loop | Scripted and labelled: the testnet pool has no organic traders |
-| The model | A NumPy network trained on real Base mainnet ETH/USDC history, running in the agent every cycle | Small; loses to plain lending on the one falling-market window we could backtest |
-| On-chain forecast grading | `ForecastGraded` runs live on every cycle | Its running error compares two scales and two markets, so the skill measure is the off-chain re-grade |
+| The model | A NumPy network trained on real Base mainnet ETH/USDC history, running in the agent on each cycle it answers | Small; loses to plain lending on the one falling-market window we could backtest |
+| On-chain forecast grading | `ForecastGraded` runs live: the contract grades the previous answered cycle's forecast each time it judges a new proposal | Its running error compares two scales and two markets, so the skill measure is the off-chain re-grade |
 | Plain-English explanations | Claude, paid per call through Kite Passport; it never chooses an amount | Falls back to a deterministic template when the paid call fails; in the committed evidence snapshot, 66 of 191 answered cycles had an explanation from the language model |
 | Where the agent runs | A personal Windows laptop under WSL, as a systemd service; every cycle it answers is on chain | A host restart pauses it until someone logs in, and it has documented host gaps, mostly in cycles 196–299, 353–396, 413–416 and 450–530 ([`docs/UPTIME.md`](docs/UPTIME.md)). It answered 191 of 566 cycles over the whole run (34%); 31 of 31 since the host fix at cycle 537 (100%). Missed cycles are written off by the contract without moving funds. A production deployment would run the agent on a hosted VM |
 | Setting the limits | Enforced by the contract | Set with `scripts/set-limits.sh`; there is no wallet flow in the dashboard |
