@@ -5,7 +5,7 @@
 # Helm
 
 [![MIT](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-![tests](https://img.shields.io/badge/tests-330%20passing-2FA46A)
+![tests](https://img.shields.io/badge/tests-331%20passing-2FA46A)
 ![networks](https://img.shields.io/badge/networks-Reactive%20Lasna%20·%20Base%20Sepolia-8a5a14)
 [![live](https://img.shields.io/badge/live-dashboard-1b1512)](https://helmtheta.vercel.app)
 
@@ -321,7 +321,7 @@ If a step is skipped, the gate stops before checking anything, names what is mis
 
 ```bash
 cd contracts && forge test                      # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 198 tests
+cd agent && .venv/bin/python -m pytest tests   # 199 tests
 cd dashboard && npm test                        # 76 tests
 ```
 

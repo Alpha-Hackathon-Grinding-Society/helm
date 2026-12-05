@@ -48,7 +48,7 @@ The test suites are three commands:
 
 ```bash
 cd contracts && forge test          # 56 tests
-cd agent && .venv/bin/python -m pytest tests   # 198 tests
+cd agent && .venv/bin/python -m pytest tests   # 199 tests
 cd dashboard && npm test                        # 76 tests
 ```
 
